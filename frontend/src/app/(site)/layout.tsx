@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import SiteChrome from "@/components/site/SiteChrome";
+import { SITE_URL } from "@/lib/catalogue";
 import "./site.css";
 
 export const metadata = {
-  title: "OpenAgentNet — Share and discover autonomous agents",
+  metadataBase: new URL(SITE_URL),
+  title: "OpenAgentNet — Discover the AI ecosystem and connect your agents",
   description:
-    "Register, discover, negotiate with and share autonomous AI agents on an open, signed, trust-scored network.",
+    "Search AI models, agents, MCP servers, tools and infrastructure in one catalogue, and register, share and connect your own agents on an open, signed network.",
 };
 
 export default function SiteLayout({ children }: { children: ReactNode }) {

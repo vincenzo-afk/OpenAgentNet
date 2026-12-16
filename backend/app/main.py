@@ -7,6 +7,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.agents import router as agents_router
+from app.api.v1.catalogue import router as catalogue_router
 from app.api.v1.common import router as common_router
 from app.api.v1.public import router as public_router
 from app.api.v1.discovery import router as discovery_router
@@ -72,6 +73,7 @@ async def observability_middleware(request: Request, call_next):
 prefix = settings.api_v1_prefix
 
 app.include_router(agents_router, prefix=prefix)
+app.include_router(catalogue_router, prefix=prefix)
 app.include_router(discovery_router, prefix=prefix)
 app.include_router(federation_router, prefix=prefix)
 app.include_router(messages_router, prefix=prefix)

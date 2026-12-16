@@ -1,0 +1,264 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CopyButton } from "@/components/site/Effects";
+import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { getCategory, getResource, label, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
+
+type Props = { params: Promise<{ slug: string }> };
+
+const REGISTRY_URL: Record<string, (name: string) => string> = {
+  npm: (n) => `https://www.npmjs.com/package/${n}`,
+  pypi: (n) => `https://pypi.org/project/${n}/`,
+};
+
+const RELATION_TEXT: Record<string, [string, string]> = {
+  // relation: [as seen from the source, as seen from the target]
+  built_on: ["Built on", "Used by"],
+  runs_model: ["Runs", "Runs on"],
+  integrates_with: ["Integrates with", "Integrated by"],
+  uses_model: ["Uses model", "Used by"],
+  hosted_by: ["Hosted by", "Hosts"],
+  evaluated_by: ["Evaluated by", "Evaluates"],
+};
+
+const safe = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const r = await getResource(slug);
+  if (!r) return { title: "Resource not found — OpenAgentNet" };
+  const title = `${r.name}${r.publisher ? ` by ${r.publisher}` : ""} — OpenAgentNet`;
+  return {
+    title,
+    description: r.summary || `${r.name}: ${r.resource_type.replace(/-/g, " ")} in the OpenAgentNet catalogue.`,
+    alternates: { canonical: `/r/${r.slug}` },
+    openGraph: { title, description: r.summary, type: "article", url: `${SITE_URL}/r/${r.slug}` },
+    robots: r.maintenance_status === "archived" ? { index: true, follow: true } : undefined,
+  };
+}
+
+function formatValue(v: unknown): string {
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v)) return v.map((x) => label(String(x))).join(", ");
+  if (typeof v === "number") return v.toLocaleString();
+  return label(String(v));
+}
+
+function OfficialLinks({ r }: { r: ResourceDetail }) {
+  const links: [string, string | null][] = [
+    ["Website", safe(r.website_url)],
+    ["Source code", safe(r.repo_url)],
+    ["Documentation", safe(r.docs_url)],
+    ["API", safe(r.api_url)],
+    ["Download", safe(r.download_url)],
+    ...Object.entries(r.package || {}).map(
+      ([reg, name]) => [`${reg} package`, REGISTRY_URL[reg]?.(name) ?? null] as [string, string | null],
+    ),
+  ];
+  const shown = links.filter(([, url]) => url);
+  if (!shown.length) return null;
+  return (
+    <div className="s-res-links">
+      {shown.map(([text, url]) => (
+        <a key={text} href={url!} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-ghost">
+          {text} ↗
+        </a>
+      ))}
+    </div>
+  );
+}
+
+export default async function ResourcePage({ params }: Props) {
+  const { slug } = await params;
+  const r = await getResource(slug);
+  if (!r) notFound();
+  const cat = await getCategory(r.resource_type);
+  const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
+  const specs = Object.entries(r.attributes).filter(([k, v]) => k !== "hf_id" && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": r.resource_type === "models" || r.resource_type === "datasets" ? "CreativeWork" : "SoftwareApplication",
+    name: r.name,
+    description: r.summary,
+    url: `${SITE_URL}/r/${r.slug}`,
+    ...(r.publisher ? { publisher: { "@type": "Organization", name: r.publisher } } : {}),
+    ...(r.license ? { license: r.license } : {}),
+    ...(r.version ? { softwareVersion: r.version } : {}),
+    ...(safe(r.repo_url) ? { codeRepository: r.repo_url } : {}),
+    ...(r.resource_type !== "models" ? { applicationCategory: cat?.name } : {}),
+  };
+
+  return (
+    <div className="s-page s-resource">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <nav className="s-crumbs" aria-label="Breadcrumb">
+        <Link href="/explore">Explore</Link> <span>/</span>{" "}
+        <Link href={`/explore/${r.resource_type}`}>{cat?.name || r.resource_type}</Link>
+      </nav>
+
+      <header className="s-res-head">
+        <div className="s-res-badges">
+          {r.categories.map((c) => (
+            <Link key={c} href={`/explore/${c}`}>
+              {c.replace(/-/g, " ")}
+            </Link>
+          ))}
+          {r.maintenance_status === "archived" && <span className="s-res-flag">archived</span>}
+        </div>
+        <h1>{r.name}</h1>
+        {r.publisher && <p className="s-res-pub">by {r.publisher}</p>}
+        <p className="s-lead">{r.summary}</p>
+        <OfficialLinks r={r} />
+        {r.network_agent_id && (
+          <p className="s-note">
+            This is also a live agent on the OpenAgentNet network:{" "}
+            <Link href={`/hub?agent=${r.network_agent_id}`}>try it in the hub →</Link>
+          </p>
+        )}
+      </header>
+
+      <div className="s-res-body">
+        <div>
+          {r.description && (
+            <section className="s-res-section">
+              <h2>About</h2>
+              <p className="s-prose">{r.description}</p>
+            </section>
+          )}
+
+          {r.install && (
+            <section className="s-res-section">
+              <h2>Install</h2>
+              <div className="s-code">
+                <CopyButton value={r.install} />
+                <pre>{r.install}</pre>
+              </div>
+              <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {specs.length > 0 && (
+            <section className="s-res-section">
+              <h2>Technical details</h2>
+              <dl className="s-specs">
+                {specs.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{facetLabels.get(k) || k.replace(/_/g, " ")}</dt>
+                    <dd>{formatValue(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {r.relations.length > 0 && (
+            <section className="s-res-section">
+              <h2>Connections</h2>
+              <ul className="s-rel">
+                {r.relations.map((rel, i) => {
+                  const [outText, inText] = RELATION_TEXT[rel.relation] || [rel.relation, rel.relation];
+                  return (
+                    <li key={i}>
+                      <span>{rel.direction === "out" ? outText : inText}</span>
+                      <Link href={`/r/${rel.resource.slug}`}>{rel.resource.name}</Link>
+                      {safe(rel.evidence_url) && (
+                        <a href={rel.evidence_url!} target="_blank" rel="noopener noreferrer" className="s-rel-ev">
+                          evidence ↗
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="s-res-side">
+          <section className="s-res-card">
+            <h2>License & pricing</h2>
+            <dl className="s-specs is-compact">
+              <div>
+                <dt>License</dt>
+                <dd>{r.license ? r.license : "Not identified"}</dd>
+              </div>
+              <div>
+                <dt>Type</dt>
+                <dd>{label(r.license_class)}</dd>
+              </div>
+              <div>
+                <dt>Pricing</dt>
+                <dd>{label(r.pricing)}</dd>
+              </div>
+              {r.version && (
+                <div>
+                  <dt>Version</dt>
+                  <dd>{r.version}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Maintenance</dt>
+                <dd>{label(r.maintenance_status)}</dd>
+              </div>
+            </dl>
+            {r.license_class === "open-weight" && (
+              <p className="s-hint">Weights are public, but the license limits how they may be used. Read it before shipping.</p>
+            )}
+          </section>
+
+          <section className="s-res-card">
+            <h2>Verification</h2>
+            <p className="s-hint">
+              {r.verification.passed} of {r.verification.total} checks done. Being listed does not mean a resource is safe,
+              endorsed or production-ready.
+            </p>
+            <ul className="s-checks">
+              {r.verification.checks.map((c) => (
+                <li key={c.key} className={c.passed ? "is-ok" : ""}>
+                  <span aria-hidden>{c.passed ? "✓" : "·"}</span>
+                  {c.label}
+                  <span className="sr-only">{c.passed ? ": done" : ": not checked"}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="s-res-card">
+            <h2>Where this comes from</h2>
+            <p className="s-hint">{label(r.information_status)}</p>
+            <ul className="s-sources">
+              {r.sources.length ? (
+                r.sources.map((s) => (
+                  <li key={`${s.source}-${s.source_id}`}>
+                    {safe(s.source_url) ? (
+                      <a href={s.source_url!} target="_blank" rel="noopener noreferrer">
+                        {s.source} ↗
+                      </a>
+                    ) : (
+                      s.source
+                    )}
+                    {s.fetched_at && <small> · checked {new Date(s.fetched_at).toLocaleDateString("en")}</small>}
+                  </li>
+                ))
+              ) : (
+                <li>{r.source === "editorial" ? "OpenAgentNet editors, from the publisher's pages" : r.source}</li>
+              )}
+            </ul>
+            <Link href={`/explore/submit?kind=correction&slug=${r.slug}`} className="s-link">
+              Report a problem or claim this listing
+            </Link>
+          </section>
+        </aside>
+      </div>
+
+      {r.alternatives.length > 0 && (
+        <section className="s-res-section">
+          <h2>Alternatives</h2>
+          <ResourceGrid items={r.alternatives} />
+        </section>
+      )}
+    </div>
+  );
+}

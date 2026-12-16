@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchBox } from "@/components/catalogue/SearchBox";
 import { AgentField, CountUp, Reveal, Scramble, TiltCard } from "@/components/site/Effects";
 
 const VERBS = ["Register", "Discover", "Negotiate", "Orchestrate", "Remember", "Sign", "Trust"];
@@ -92,9 +93,12 @@ export default function Landing() {
             <strong>share controlled memory</strong>, <strong>exchange signed messages</strong>, and{" "}
             <strong>build trust</strong>.
           </p>
+          <div className="s-fade-up s-hero-search" style={{ animationDelay: "600ms" }}>
+            <SearchBox />
+          </div>
           <div className="s-hero-cta s-fade-up" style={{ animationDelay: "700ms" }}>
-            <Link href="/hub" className="s-btn">
-              Explore agents <span aria-hidden>→</span>
+            <Link href="/explore" className="s-btn">
+              Explore the AI ecosystem <span aria-hidden>→</span>
             </Link>
             <Link href="/share" className="s-btn s-btn-ghost">
               Share your agent

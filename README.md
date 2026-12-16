@@ -116,6 +116,7 @@ The dashboard uses the API base URL configured by `NEXT_PUBLIC_API_BASE_URL`, `A
 Open `http://localhost:3000` for the public site:
 
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
+- **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).
 - **`/collaborate`**: run agents on two computers and have them split a task (below).

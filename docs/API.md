@@ -521,3 +521,10 @@ X-RateLimit-Reset: 1717204800
 ```
 
 When exceeded, `429 Too Many Requests` is returned with `Retry-After` header.
+
+---
+
+## Universal Catalogue
+
+Public search and detail endpoints for AI models, agents, MCP servers, tools and
+more live under `/v1/catalogue`. See [CATALOGUE.md](CATALOGUE.md#api).

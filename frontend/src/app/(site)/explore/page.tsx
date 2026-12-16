@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
+import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { SearchBox } from "@/components/catalogue/SearchBox";
+import { getCategories, searchResources, type Params } from "@/lib/catalogue";
+
+export const metadata: Metadata = {
+  title: "Explore the AI ecosystem — OpenAgentNet",
+  description:
+    "Search AI models, agents, MCP servers, tools, skills, workflows, coding agents, frameworks and infrastructure in one catalogue, with links to every official source.",
+  alternates: { canonical: "/explore" },
+};
+
+const GROUP_ORDER = ["Models", "Agents", "Tools", "Build", "Infrastructure", "Data", "Operate", "Ecosystem"];
+
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : "";
+  const searching = Boolean(q) || Object.keys(params).some((k) => /^(f|min|max)\./.test(k));
+  const [cats, results] = await Promise.all([getCategories(), searching ? searchResources(params) : null]);
+
+  return (
+    <div className="s-page">
+      <section className="s-page-head s-explore-head">
+        <span className="s-eyebrow">Everything AI. One destination.</span>
+        <h1>
+          Explore the
+          <br />
+          <span className="s-outline-text">AI ecosystem.</span>
+        </h1>
+        <p className="s-lead">
+          Models, agents, MCP servers, tools, skills, workflows and the infrastructure behind them, each linked to
+          its official source. Describe what you need in plain words.
+        </p>
+        <SearchBox initial={q} large examples={!searching} />
+        {cats && (
+          <p className="s-count s-explore-total">
+            {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
+            <Link href="/explore/submit">Suggest a resource</Link>
+          </p>
+        )}
+      </section>
+
+      {!cats && !results && (
+        <p className="s-empty">
+          The catalogue API is not reachable right now. Start the backend, then load the starter set with{" "}
+          <code>python -m app.catalogue seed</code>.
+        </p>
+      )}
+
+      {searching && results && (
+        <section aria-label="Search results">
+          <Interpretation result={results} base="/explore" q={q} />
+          <SortBar base="/explore" params={params} total={results.total} />
+          {results.items.length ? (
+            <ResourceGrid items={results.items} />
+          ) : (
+            <p className="s-empty">
+              Nothing found. Try fewer words, or <Link href="/explore/submit">suggest a resource</Link>.
+            </p>
+          )}
+          <Pagination base="/explore" params={params} page={results.page} pages={results.pages} />
+        </section>
+      )}
+
+      {!searching && cats && (
+        <div className="s-cat-groups">
+          {GROUP_ORDER.map((group) => {
+            const list = cats.categories.filter((c) => c.group === group);
+            if (!list.length) return null;
+            return (
+              <section key={group} className="s-cat-group">
+                <h2>{group}</h2>
+                <div className="s-cat-grid">
+                  {list.map((c) => (
+                    <Link key={c.slug} href={`/explore/${c.slug}`} className="s-cat" data-hover>
+                      <span className="s-cat-count">{c.count ? c.count.toLocaleString() : "—"}</span>
+                      <h3>{c.name}</h3>
+                      <p>{c.description}</p>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

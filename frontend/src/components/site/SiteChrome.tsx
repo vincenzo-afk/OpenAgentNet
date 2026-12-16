@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 
 const LINKS = [
+  { href: "/explore", label: "Explore" },
   { href: "/hub", label: "Hub" },
   { href: "/share", label: "Share" },
   { href: "/collaborate", label: "Collaborate" },
   { href: "/connect", label: "Connect AI" },
-  { href: "/#protocol", label: "Protocol" },
   { href: "/dashboard", label: "Dashboard" },
 ];
 
