@@ -19,7 +19,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import service
-from app.catalogue.identity import normalize_url
+from app.catalogue.identity import normalize_url, slugify
 
 log = logging.getLogger(__name__)
 USER_AGENT = "OpenAgentNet-Catalogue/0.1 (+https://github.com/vincenzo-afk/OpenAgentNet)"
@@ -272,7 +272,122 @@ def _parse_dt(value: Any) -> datetime | None:
         return None
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, MCPRegistry)}
+class Smithery(Connector):
+    """Public MCP server listings from the Smithery registry (``registry.smithery.ai/servers``)."""
+
+    name = "smithery"
+    API = "https://registry.smithery.ai/servers"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        page, seen = 1, 0
+        while seen < limit:
+            data = await self._get(self.API, {"page": page, "pageSize": min(100, limit - seen)})
+            if not isinstance(data, dict) or not isinstance(data.get("servers"), list):
+                raise SourceUnavailable("smithery: unexpected response shape")
+            for entry in data["servers"]:
+                record = self.map(entry)
+                if record:
+                    seen += 1
+                    yield record
+            total_pages = (data.get("pagination") or {}).get("totalPages") or page
+            if page >= total_pages or not data["servers"]:
+                break
+            page += 1
+            await asyncio.sleep(self.delay)
+
+    @staticmethod
+    def map(entry: dict[str, Any]) -> dict[str, Any] | None:
+        qname = entry.get("qualifiedName")
+        if not qname or entry.get("unlisted") or entry.get("inactive"):
+            return None
+        homepage = entry.get("homepage")
+        repo = normalize_url(homepage) if homepage and "github.com/" in homepage else None
+        attrs: dict[str, Any] = {"remote": bool(entry.get("remote"))}
+        if entry.get("remote"):
+            attrs["install"] = ["remote"]
+            attrs["transports"] = ["streamable-http"]
+        return {
+            "name": entry.get("displayName") or qname,
+            "slug": "smithery-" + slugify(qname),
+            "resource_type": "mcp-servers",
+            "categories": ["mcp-servers"],
+            "subcategories": ["Community"],
+            "summary": (entry.get("description") or "").strip()[:500],
+            "publisher": qname.split("/")[0].lstrip("@"),
+            "repo_url": repo,
+            "website_url": None if repo else homepage,
+            "pricing": "unknown",
+            "attributes": attrs,
+            "popularity": int(entry.get("useCount") or 0),
+            "source": "smithery",
+            "source_id": qname,
+            "source_url": f"https://smithery.ai/server/{qname}",
+            "information_status": "extracted",
+            "released_at": _parse_dt(entry.get("createdAt")),
+        }
+
+
+class N8nTemplates(Connector):
+    """Workflow templates from n8n's public template library (``api.n8n.io/api/templates``)."""
+
+    name = "n8n-templates"
+    API = "https://api.n8n.io/api/templates/search"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        page, seen = 1, 0
+        while seen < limit:
+            rows = min(100, limit - seen)
+            data = await self._get(self.API, {"rows": rows, "page": page})
+            if not isinstance(data, dict) or not isinstance(data.get("workflows"), list):
+                raise SourceUnavailable("n8n-templates: unexpected response shape")
+            for entry in data["workflows"]:
+                record = self.map(entry)
+                if record:
+                    seen += 1
+                    yield record
+            if len(data["workflows"]) < rows:
+                break
+            page += 1
+            await asyncio.sleep(self.delay)
+
+    @staticmethod
+    def map(entry: dict[str, Any]) -> dict[str, Any] | None:
+        wid, name = entry.get("id"), (entry.get("name") or "").strip()
+        if not wid or not name or entry.get("price"):  # paid templates are not listed
+            return None
+        nodes = [n.get("displayName") for n in entry.get("nodes") or [] if isinstance(n, dict) and n.get("displayName")]
+        nodes = list(dict.fromkeys(nodes))
+        summary = (entry.get("description") or "").strip()
+        summary = summary.removeprefix("Quick overview").strip().split("\n")[0][:500] or name
+        user = entry.get("user") or {}
+        url = f"https://n8n.io/workflows/{wid}"
+        text = (name + " " + " ".join(nodes)).lower()
+        trigger = [t for t, words in (("webhook", ("webhook",)), ("schedule", ("schedule", "cron")),
+                                      ("chat", ("chat trigger", "chat")), ("event", ("trigger",)))
+                   if any(w in text for w in words)]
+        return {
+            "name": name,
+            "slug": f"n8n-template-{wid}",
+            "resource_type": "workflows",
+            "categories": ["workflows"],
+            "subcategories": ["n8n templates"],
+            "summary": summary,
+            "publisher": user.get("name") or user.get("username"),
+            "website_url": url,
+            "pricing": "free",
+            "tags": [n.lower() for n in nodes[:10]],
+            "attributes": {"platform": ["n8n"], "import_format": "json", "nodes": len(nodes),
+                           **({"trigger": trigger[:1]} if trigger else {})},
+            "popularity": int(entry.get("totalViews") or 0),
+            "source": "n8n-templates",
+            "source_id": str(wid),
+            "source_url": url,
+            "information_status": "extracted",
+            "released_at": _parse_dt(entry.get("createdAt")),
+        }
+
+
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, MCPRegistry, Smithery, N8nTemplates)}
 
 
 async def ingest(db: AsyncSession, connector: Connector, limit: int = 200) -> IngestStats:

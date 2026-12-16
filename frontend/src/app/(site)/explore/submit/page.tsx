@@ -117,14 +117,21 @@ function SubmitForm() {
           </label>
         </>
       )}
+      {kind === "claim" ? (
+        <p className="s-note s-span-2">
+          Publishers claim listings by proving control of the website or repository, then edit it directly.{" "}
+          <Link href={`/explore/claim?slug=${params.get("slug")}`}>Claim this listing →</Link>
+        </p>
+      ) : (
       <label className="s-span-2">
         {correcting ? "What should change? Include a link that shows it." : "Anything else? (optional)"}
         <textarea rows={4} maxLength={2000} required={Boolean(correcting)} value={form.note} onChange={set("note")} />
       </label>
+      )}
       {state.error && <p className="s-error s-span-2">{state.error}</p>}
       <div className="s-form-nav s-span-2">
         <span />
-        <button className="s-btn" disabled={state.busy}>
+        <button className="s-btn" disabled={state.busy || kind === "claim"}>
           {state.busy ? "Sending…" : "Send for review"}
         </button>
       </div>

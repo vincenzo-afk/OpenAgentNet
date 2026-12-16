@@ -107,6 +107,24 @@ def apply_package(resource: CatalogueResource, registry: str, info: dict[str, An
     return fields
 
 
+OSV_API = "https://api.osv.dev/v1/query"
+
+
+def integrity_check(resource: CatalogueResource, registry: str, name: str, info: dict[str, Any]) -> None:
+    """integrity_checked: the registry publishes checksums for every file of the latest release."""
+    if registry == "pypi":
+        files = info.get("urls") or []
+        ok = bool(files) and all((f.get("digests") or {}).get("sha256") for f in files)
+        note = (f"PyPI publishes SHA-256 digests for all {len(files)} files of {name}" if ok
+                else f"PyPI lists no checksummed files for the latest {name} release")
+    else:
+        dist = info.get("dist") or {}
+        ok = bool(dist.get("integrity") or dist.get("shasum"))
+        note = (f"npm publishes an integrity hash for {name}@{info.get('version')}" if ok
+                else f"npm lists no integrity hash for {name}")
+    mark(resource, "integrity_checked", ok, note)
+
+
 async def _record(db: AsyncSession, resource: CatalogueResource, source: str, source_id: str, url: str,
                   fields: dict[str, Any]) -> None:
     clean = {k: v for k, v in fields.items() if v not in (None, "")}
@@ -174,9 +192,27 @@ class Enricher:
                 continue
             fields = apply_package(resource, registry, data)
             await _record(db, resource, registry, name, url, fields)
+            integrity_check(resource, registry, name, data)
+            if fields.get("version"):
+                await self.osv(resource, registry, name, fields["version"])
             done = True
             await asyncio.sleep(self.delay)
         return done
+
+    async def osv(self, resource: CatalogueResource, registry: str, name: str, version: str) -> None:
+        """security_scanned: the published version has no known advisories in OSV.dev."""
+        ecosystem = {"pypi": "PyPI", "npm": "npm"}[registry]
+        try:
+            resp = await self.client.post(OSV_API, json={"package": {"name": name, "ecosystem": ecosystem},
+                                                         "version": version})
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"osv: {exc.__class__.__name__}") from exc
+        if resp.status_code >= 400:
+            raise SourceUnavailable(f"osv: HTTP {resp.status_code}")
+        vulns = [v.get("id") for v in (resp.json() or {}).get("vulns", []) if v.get("id")]
+        mark(resource, "security_scanned", not vulns,
+             f"OSV.dev lists no known vulnerabilities for {name} {version}" if not vulns
+             else f"OSV.dev lists {len(vulns)} advisories for {name} {version}: {', '.join(vulns[:5])}")
 
     async def links(self, resource: CatalogueResource) -> None:
         """source_checked: every official link answers with a non-error status."""

@@ -166,3 +166,101 @@ async def test_query_vector_disabled_and_embed_validates(monkeypatch):
         lambda r: httpx.Response(200, json={"data": [{"embedding": [0.0] * 3}]})))
     with pytest.raises(ValueError):
         await semantic.embed(["a"], bad)
+
+
+@pytest.mark.asyncio
+async def test_packages_check_integrity_and_osv():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "pypi.org":
+            return httpx.Response(200, json={"info": {"version": "1.0"}, "urls": [{"digests": {"sha256": "ab"}}]})
+        if req.url.host == "registry.npmjs.org":
+            return httpx.Response(200, json={"version": "2.0", "dist": {}})
+        if req.url.host == "api.osv.dev":
+            body = __import__("json").loads(req.content)
+            vulns = [{"id": "GHSA-x"}] if body["package"]["ecosystem"] == "npm" else []
+            return httpx.Response(200, json={"vulns": vulns})
+        return httpx.Response(404)
+
+    class DB:
+        async def execute(self, *_):
+            class R:
+                def scalar_one_or_none(self):
+                    return None
+            return R()
+
+        def add(self, _):
+            pass
+
+    enricher = Enricher(httpx.AsyncClient(transport=httpx.MockTransport(handler)), delay=0)
+    py = _resource(package={"pypi": "thing"})
+    await enricher.packages(DB(), py)
+    assert py.verification["integrity_checked"]["passed"] and py.verification["security_scanned"]["passed"]
+    js = _resource(package={"npm": "thing"})
+    await enricher.packages(DB(), js)
+    assert js.verification["integrity_checked"]["passed"] is False
+    assert "GHSA-x" in js.verification["security_scanned"]["note"]
+
+
+def test_new_connectors_map_records():
+    from app.catalogue.connectors import N8nTemplates, Smithery
+    from app.catalogue.service import prepare
+
+    s = Smithery.map({"qualifiedName": "@acme/search", "displayName": "Acme", "description": "d", "remote": True,
+                      "homepage": "https://github.com/acme/search", "useCount": 5})
+    assert prepare(s)["repo_url"] == "https://github.com/acme/search" and s["slug"] == "smithery-acme-search"
+    assert Smithery.map({"qualifiedName": "x", "unlisted": True}) is None
+    n = N8nTemplates.map({"id": 7, "name": "Chat with docs", "description": "Quick overview\nAnswers.\nMore",
+                          "nodes": [{"displayName": "Webhook"}, {"displayName": "Webhook"}], "price": 0})
+    p = prepare(n)
+    assert p["summary"] == "Answers." and p["attributes"]["nodes"] == 1 and p["attributes"]["trigger"] == ["webhook"]
+    assert N8nTemplates.map({"id": 8, "name": "Paid", "price": 20}) is None
+
+
+# ------------------------------------------------------------ publisher claims
+
+from app.catalogue import claims  # noqa: E402
+from app.core.security import decode_token  # noqa: E402
+
+
+@pytest.mark.asyncio
+async def test_claim_flow(monkeypatch):
+    r = _resource(slug="acme", website_url="https://acme.example/docs", repo_url="https://github.com/acme/tool")
+    assert claims.proof_urls(r) == ["https://acme.example/.well-known/openagentnet.txt",
+                                    "https://raw.githubusercontent.com/acme/tool/HEAD/.well-known/openagentnet.txt"]
+    sub, code = claims.new_claim(r, None)
+    sub.id = uuid.uuid4()
+    assert code not in str(sub.payload)  # only the hash is stored
+
+    async def public(host):
+        return True
+
+    monkeypatch.setattr(claims, "_is_public_host", public)
+    served = {"body": "nothing here"}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "raw.githubusercontent.com":
+            return httpx.Response(200, text=served["body"])
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    assert await claims.verify(r, sub, "oan-claim-wrong", client) is None
+    assert await claims.verify(r, sub, code, client) is None  # code not published yet
+    served["body"] = code + "\n"
+    result = await claims.verify(r, sub, code, client)
+    assert result and result["proof_url"].startswith("https://raw.githubusercontent.com/")
+    payload = decode_token(result["publisher_token"])
+    assert payload["scopes"] == ["catalogue:publish"] and payload["resource_slug"] == "acme"
+    assert sub.status == "accepted" and r.verification["publisher_checked"]["passed"]
+
+
+@pytest.mark.asyncio
+async def test_claim_never_fetches_private_or_plain_http():
+    assert await claims.fetch_proof("https://127.0.0.1/.well-known/openagentnet.txt") is None
+    assert await claims.fetch_proof("https://localhost/.well-known/openagentnet.txt") is None
+    assert await claims.fetch_proof("http://example.com/.well-known/openagentnet.txt") is None
+
+
+@pytest.mark.asyncio
+async def test_agent_tokens_cannot_publish():
+    with pytest.raises(HTTPException):
+        await require_scope("catalogue:publish")({"scopes": ["agent:all"]})

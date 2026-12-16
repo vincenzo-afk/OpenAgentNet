@@ -249,9 +249,15 @@ export default async function ResourcePage({ params }: Props) {
                 <li>{r.source === "editorial" ? "OpenAgentNet editors, from the publisher's pages" : r.source}</li>
               )}
             </ul>
-            <Link href={`/explore/submit?kind=correction&slug=${r.slug}`} className="s-link">
-              Report a problem or claim this listing
-            </Link>
+            <p>
+              <Link href={`/explore/submit?kind=correction&slug=${r.slug}`} className="s-link">
+                Report a problem
+              </Link>{" "}
+              ·{" "}
+              <Link href={`/explore/claim?slug=${r.slug}`} className="s-link">
+                I publish this — claim it
+              </Link>
+            </p>
           </section>
         </aside>
       </div>

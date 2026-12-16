@@ -174,6 +174,20 @@ async def get_collection(slug: str, db: DB) -> dict[str, Any]:
     return data
 
 
+@router.get("/changes")
+async def changes(
+    db: DB, category: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> dict[str, Any]:
+    """Most recently changed listings, newest first (powers the Atom feeds)."""
+    if category and category not in BY_SLUG:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown category '{category}'")
+    query = select(CatalogueResource).where(CatalogueResource.hidden.is_(False))
+    if category:
+        query = query.where(CatalogueResource.categories.contains([category]))
+    rows = (await db.execute(query.order_by(CatalogueResource.updated_at.desc()).limit(limit))).scalars().all()
+    return {"items": [service.card(r) for r in rows]}
+
+
 @router.get("/resources/{slug}")
 async def get_resource(slug: str, db: DB) -> dict[str, Any]:
     data = await service.get_resource(db, slug)
@@ -383,3 +397,101 @@ async def add_relation(slug: str, body: RelationIn, db: DB, _: Moderator) -> dic
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Both resources must exist and differ")
     await db.commit()
     return {"added": True}
+
+
+# --------------------------------------------------------------------------- #
+# Publishers: claim a listing by proving control of its website or repository #
+# --------------------------------------------------------------------------- #
+
+
+class ClaimIn(BaseModel):
+    resource_slug: Annotated[str, Field(max_length=200)]
+    contact: Annotated[str | None, Field(max_length=200)] = None
+
+
+@router.post("/claims", status_code=status.HTTP_201_CREATED)
+async def start_claim(body: ClaimIn, db: DB) -> dict[str, Any]:
+    from app.catalogue import claims
+
+    r = await _resource_or_404(db, body.resource_slug)
+    places = claims.proof_urls(r)
+    if not places:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            "This listing has no https website or GitHub repository to prove control of. "
+                            "Send a correction through Suggest a resource instead.")
+    sub, code = claims.new_claim(r, body.contact)
+    db.add(sub)
+    await db.flush()
+    await db.commit()
+    return {
+        "claim_id": str(sub.id),
+        "code": code,
+        "put_code_in_one_of": places,
+        "message": "Publish the code as the content of one of these files, then verify. The code is shown once.",
+    }
+
+
+class VerifyIn(BaseModel):
+    code: Annotated[str, Field(min_length=10, max_length=100)]
+
+
+@router.post("/claims/{claim_id}/verify")
+async def verify_claim(claim_id: str, body: VerifyIn, db: DB) -> dict[str, Any]:
+    import uuid as _uuid
+
+    from app.catalogue import claims
+
+    try:
+        sub = await db.get(CatalogueSubmission, _uuid.UUID(claim_id))
+    except ValueError:
+        sub = None
+    if sub is None or sub.kind != "claim":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Claim not found")
+    if sub.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Claim is already {sub.status}")
+    r = await _resource_or_404(db, sub.resource_slug or "")
+    result = await claims.verify(r, sub, body.code)
+    if result is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            "The code was not found at " + " or ".join(claims.proof_urls(r)))
+    await db.commit()
+    return {"resource_slug": r.slug, **result}
+
+
+class PublisherPatch(BaseModel):
+    summary: Annotated[str | None, Field(max_length=500)] = None
+    description: Annotated[str | None, Field(max_length=20_000)] = None
+    docs_url: Annotated[str | None, Field(max_length=500)] = None
+    install: Annotated[str | None, Field(max_length=500)] = None
+    tags: Annotated[list[str] | None, Field(max_length=30)] = None
+    attributes: dict[str, Any] | None = None
+
+
+Publisher = Annotated[dict, Depends(require_scope("catalogue:publish"))]
+
+
+@router.patch("/publisher/resources/{slug}")
+async def publisher_edit(slug: str, body: PublisherPatch, db: DB, who: Publisher) -> dict[str, Any]:
+    """A verified publisher edits descriptive fields of their own listing (licence and links stay moderated)."""
+    from app.catalogue.taxonomy import validate_attributes
+
+    if who.get("resource_slug") != slug and "admin" not in who.get("scopes", []):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This publisher token is for another listing")
+    r = await _resource_or_404(db, slug)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("docs_url"):
+        changes["docs_url"] = normalize_url(changes["docs_url"])
+        if changes["docs_url"] is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "docs_url must be an http(s) URL")
+    if "attributes" in changes:
+        try:
+            changes["attributes"] = validate_attributes(list(r.categories), {**(r.attributes or {}),
+                                                                            **changes["attributes"]})
+        except AttributeError_ as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    for key, value in changes.items():
+        setattr(r, key, value)
+    if r.information_status != "verified":
+        r.information_status = "official"
+    await db.commit()
+    return {"slug": r.slug, "changed": sorted(changes), "information_status": r.information_status}

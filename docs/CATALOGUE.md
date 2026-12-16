@@ -157,9 +157,43 @@ as estimates everywhere; long contexts need more memory.
 **For agents.** The MCP server adds `search_catalogue`, `get_catalogue_resource` and `models_for_hardware`
 (no account needed). The CLI adds `oan-agent search open source vector database [--category ...] [--json]`.
 
+## Moderation, publishers, sources and notifications
+
+**Moderation page** `/moderate` (not indexed). An operator creates a sign-in token on the server with
+`python -m app.catalogue moderator-token your-name`; it needs the server's signing key, so only operators can
+make one. The token is kept for the browser tab only. The page has four sections: the submission queue
+(publish, mark done, reject, jump to editing), listing editor (including hiding a listing), verification checks
+(signed `reviewer:moderator:<name>` and shown on the listing with your note) and relations.
+
+**Publisher claims** `/explore/claim` (linked from every listing as "I publish this — claim it").
+
+1. `POST /v1/catalogue/claims {"resource_slug": "..."}` returns a one-time code; only its hash is stored.
+2. The publisher puts the code in `https://<listing website host>/.well-known/openagentnet.txt`, or commits
+   `.well-known/openagentnet.txt` to the listing's GitHub repository.
+3. `POST /v1/catalogue/claims/{id}/verify {"code": "..."}` fetches only those two addresses (https only, no
+   redirects, public IP addresses only, at most 4 KB). On a match the listing passes `publisher_checked` and the
+   publisher receives a token with the `catalogue:publish` scope for that one listing.
+4. `PATCH /v1/catalogue/publisher/resources/{slug}` edits the summary, description, docs link, install command,
+   tags and details. Licence, website and repository stay with moderators. Edited listings show as official
+   information.
+
+Agent tokens (`agent:all`) can never moderate or publish.
+
+**More sources.** `python -m app.catalogue ingest smithery --limit 500` (public Smithery MCP registry) and
+`ingest n8n-templates --limit 500` (free templates from n8n's public library; paid ones are skipped).
+
+**More automated verification** during `refresh`:
+- `integrity_checked`: PyPI publishes SHA-256 digests for every file of the latest release, or npm publishes an
+  integrity hash.
+- `security_scanned`: OSV.dev lists no known vulnerabilities for that exact package version. When it does, the
+  note names the advisories.
+
+**Notifications** come as Atom feeds that any feed reader, Slack or email-from-RSS service can follow:
+`/feed.xml` for all recent changes and `/feed.xml?category=models` for one category, backed by
+`GET /v1/catalogue/changes`.
+
 ## Not built yet
 
-- A moderation web UI and publisher accounts (the API above is ready for one).
-- More connectors: Smithery, n8n/Dify/Flowise/Langflow template galleries.
-- Automated verification beyond licence and links: checksums, security scans, install tests.
-- Notifications when a followed resource changes.
+- Install, execution and compatibility tests. They require running untrusted code in an isolated sandbox, which
+  this server deliberately does not do. Moderators record them by hand on `/moderate`.
+- Per-listing follow buttons with email; use the category feeds for now.

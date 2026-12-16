@@ -19,7 +19,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title: `${cat.name} — OpenAgentNet catalogue`,
     description: `${cat.description} Compare ${cat.count || "every"} listings with ${cat.name.toLowerCase()}-specific filters.`,
-    alternates: { canonical: `/explore/${cat.slug}` },
+    alternates: {
+      canonical: `/explore/${cat.slug}`,
+      types: { "application/atom+xml": `/feed.xml?category=${cat.slug}` },
+    },
     // Filter and sort combinations are useful to share but not to index.
     robots: filtered ? { index: false, follow: true } : undefined,
     openGraph: { title: cat.name, description: cat.description, type: "website" },

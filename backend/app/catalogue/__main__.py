@@ -4,6 +4,7 @@
     python -m app.catalogue ingest huggingface --limit 200
     python -m app.catalogue ingest mcp-registry --limit 500
     python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
+    python -m app.catalogue moderator-token alice      # sign-in token for the /moderate page
     python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
 """
 
@@ -73,7 +74,14 @@ def main() -> None:
     ref.add_argument("--older-than-days", type=int, default=7)
     ref.add_argument("--no-links", action="store_true")
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
+    mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
+    mod.add_argument("name")
     args = parser.parse_args()
+    if args.cmd == "moderator-token":
+        from app.core.security import create_access_token
+
+        print(create_access_token(subject=f"moderator:{args.name}", scopes=["catalogue:moderate"]))
+        return
     if args.cmd == "embed":
         job = run_embed()
     elif args.cmd == "seed":

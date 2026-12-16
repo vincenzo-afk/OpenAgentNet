@@ -55,7 +55,7 @@ async def get_optional_subject(request: Request) -> dict | None:
     return payload
 
 
-OPERATOR_SCOPES = frozenset({"admin", "catalogue:moderate"})
+OPERATOR_SCOPES = frozenset({"admin", "catalogue:moderate", "catalogue:publish"})
 
 
 def require_scope(required_scope: str):

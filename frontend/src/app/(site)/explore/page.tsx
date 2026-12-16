@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Explore the AI ecosystem — OpenAgentNet",
   description:
     "Search AI models, agents, MCP servers, tools, skills, workflows, coding agents, frameworks and infrastructure in one catalogue, with links to every official source.",
-  alternates: { canonical: "/explore" },
+  alternates: { canonical: "/explore", types: { "application/atom+xml": "/feed.xml" } },
 };
 
 const GROUP_ORDER = ["Models", "Agents", "Tools", "Build", "Infrastructure", "Data", "Operate", "Ecosystem"];
@@ -38,7 +38,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <p className="s-count s-explore-total">
             {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
             <Link href="/collections">Collections</Link> ·{" "}
-            <Link href="/hardware">What can my machine run?</Link> · <Link href="/explore/submit">Suggest a resource</Link>
+            <Link href="/hardware">What can my machine run?</Link> · <Link href="/explore/submit">Suggest a resource</Link> ·{" "}
+            <a href="/feed.xml">Updates feed</a>
           </p>
         )}
       </section>
