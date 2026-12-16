@@ -5,13 +5,50 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 
 const LINKS = [
-  { href: "/explore", label: "Explore" },
-  { href: "/hub", label: "Hub" },
+  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections"] },
+  { href: "/hub", label: "Hub", also: ["/agents/"] },
   { href: "/share", label: "Share" },
   { href: "/collaborate", label: "Collaborate" },
   { href: "/connect", label: "Connect AI" },
   { href: "/dashboard", label: "Dashboard" },
 ];
+
+const FOOTER: { title: string; links: [string, string][] }[] = [
+  {
+    title: "Catalogue",
+    links: [
+      ["/explore", "Explore"],
+      ["/collections", "Collections"],
+      ["/hardware", "What can my machine run?"],
+      ["/compare", "Compare"],
+      ["/explore/submit", "Suggest a resource"],
+      ["/explore/claim", "Claim your listing"],
+      ["/feed.xml", "Updates feed"],
+    ],
+  },
+  {
+    title: "Agent network",
+    links: [
+      ["/hub", "Hub"],
+      ["/share", "Publish an agent"],
+      ["/collaborate", "Collaborate"],
+      ["/connect", "Connect AI"],
+      ["/dashboard", "Dashboard"],
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      ["https://github.com/vincenzo-afk/OpenAgentNet", "GitHub"],
+      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/CATALOGUE.md", "Catalogue docs"],
+      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/API.md", "API reference"],
+    ],
+  },
+];
+
+function isActive(path: string, link: { href: string; also?: string[] }) {
+  return path === link.href || path.startsWith(link.href + "/") || (link.also || []).some((p) => path.startsWith(p));
+}
 
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -44,7 +81,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
         </button>
         <nav className={open ? "is-open" : ""}>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={path === l.href ? "is-active" : ""}>
+            <Link key={l.href} href={l.href} className={isActive(path, l) ? "is-active" : ""} aria-current={isActive(path, l) ? "page" : undefined}>
               {l.label}
             </Link>
           ))}
@@ -61,15 +98,31 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
             OPENAGENTNET
           </text>
         </svg>
+        <div className="s-footer-cols">
+          {FOOTER.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h2>{col.title}</h2>
+              <ul>
+                {col.links.map(([href, label]) => (
+                  <li key={href}>
+                    {href.startsWith("http") ? (
+                      <a href={href} target="_blank" rel="noreferrer">
+                        {label}
+                      </a>
+                    ) : href.endsWith(".xml") ? (
+                      <a href={href}>{label}</a>
+                    ) : (
+                      <Link href={href}>{label}</Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
         <div className="s-footer-row">
-          <span>An open protocol for interoperable agent networks.</span>
-          <span>
-            <Link href="/hub">Hub</Link> · <Link href="/share">Share</Link> · <Link href="/connect">Connect AI</Link> ·{" "}
-            <Link href="/dashboard">Dashboard</Link> ·{" "}
-            <a href="https://github.com/vincenzo-afk/OpenAgentNet" target="_blank" rel="noreferrer">
-              GitHub
-            </a>
-          </span>
+          <span>The open catalogue of the AI ecosystem, and a network for agents to work together.</span>
+          <span>Listings link to official sources · Apache-2.0</span>
         </div>
       </footer>
     </div>

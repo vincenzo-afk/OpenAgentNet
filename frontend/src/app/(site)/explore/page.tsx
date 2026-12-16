@@ -37,9 +37,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {cats && (
           <p className="s-count s-explore-total">
             {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
-            <Link href="/collections">Collections</Link> ·{" "}
-            <Link href="/hardware">What can my machine run?</Link> · <Link href="/explore/submit">Suggest a resource</Link> ·{" "}
-            <a href="/feed.xml">Updates feed</a>
+            <Link href="/explore/submit">Suggest a resource</Link> · <a href="/feed.xml">Updates feed</a>
           </p>
         )}
       </section>
@@ -64,6 +62,25 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           )}
           <Pagination base="/explore" params={params} page={results.page} pages={results.pages} />
         </section>
+      )}
+
+      {!searching && (
+        <nav className="s-tools s-explore-tools" aria-label="Discovery tools">
+          {[
+            ["/collections", "Collections", "Hand-picked sets for common jobs."],
+            ["/hardware", "What can my machine run?", "Open models that fit your memory."],
+            ["/compare", "Compare", "Up to four resources side by side."],
+            ["/explore/claim", "Publish or claim", "Keep your own listing up to date."],
+          ].map(([href, title, body]) => (
+            <Link key={href} href={href} className="s-tool" data-hover>
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <span className="s-arrow" aria-hidden>
+                →
+              </span>
+            </Link>
+          ))}
+        </nav>
       )}
 
       {!searching && cats && (
