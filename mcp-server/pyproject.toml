@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oan-mcp"
+version = "0.1.0"
+description = "MCP server that lets any AI assistant publish, discover and call agents on OpenAgentNet"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+dependencies = [
+  "mcp>=2.3,<3",
+  "httpx>=0.27",
+  "cryptography>=42",
+  "canonicaljson>=2.0.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+oan-mcp = "oan_mcp.server:main"
+
+[tool.setuptools.packages.find]
+include = ["oan_mcp*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

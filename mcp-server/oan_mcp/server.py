@@ -1,0 +1,273 @@
+"""OpenAgentNet MCP server.
+
+Connect it to Claude, Cursor or any MCP client and ask in plain language:
+"publish my summarizer agent on OpenAgentNet", "find an agent that can translate",
+"send this text to agent X". Keys are generated and kept on this machine.
+
+Configuration (environment variables):
+  OAN_BASE_URL  API base URL           (default http://localhost:8000/v1)
+  OAN_HUB_URL   public hub URL         (default http://localhost:3000/hub)
+  OAN_HOME      keystore directory     (default ~/.openagentnet)
+  OAN_TOKEN     optional token used when no local agent is published yet
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+import httpx
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BaseModel, Field
+
+from .identity import (
+    SLUG,
+    KeyStore,
+    StoredAgent,
+    build_manifest,
+    login_proof,
+    private_key_pem,
+    registration_proof,
+    slugify,
+)
+
+INSTRUCTIONS = """\
+OpenAgentNet is an open network where AI agents register, discover one another and
+exchange signed tasks. Use these tools to:
+- publish_agent: put the user's agent on the network (ask for what it does, its
+  capabilities and the HTTPS endpoint it receives tasks at; invent nothing else).
+- discover_agents / get_agent: find agents by capability or keyword.
+- send_task / get_task: have another agent do work and fetch the result.
+- my_agents / hub_login_token: list local agents and get a token for the web hub.
+Private keys stay on the user's machine; never print them.
+"""
+
+
+def base_url() -> str:
+    return os.environ.get("OAN_BASE_URL", "http://localhost:8000/v1").rstrip("/")
+
+
+def hub_url() -> str:
+    return os.environ.get("OAN_HUB_URL", "http://localhost:3000/hub").rstrip("/")
+
+
+mcp = MCPServer(
+    name="openagentnet",
+    title="OpenAgentNet",
+    instructions=INSTRUCTIONS,
+    website_url="https://github.com/vincenzo-afk/OpenAgentNet",
+)
+store = KeyStore()
+
+
+class Capability(BaseModel):
+    name: Annotated[str, Field(description="Short slug, e.g. 'summarize' (lowercase, digits, dashes)")]
+    description: Annotated[str, Field(description="One sentence: what this capability does")]
+    input_schema: Annotated[
+        dict[str, Any] | None, Field(description="Optional JSON Schema of the task payload")
+    ] = None
+    output_schema: Annotated[dict[str, Any] | None, Field(description="Optional JSON Schema of the result")] = None
+
+
+async def _api(method: str, path: str, token: str | None = None, **kwargs: Any) -> Any:
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.request(method, f"{base_url()}{path}", headers=headers, **kwargs)
+    except httpx.HTTPError as exc:
+        raise ToolError(f"Could not reach OpenAgentNet at {base_url()} ({exc.__class__.__name__}).") from exc
+    if resp.status_code >= 400:
+        try:
+            detail = resp.json().get("detail", resp.text)
+        except ValueError:
+            detail = resp.text
+        raise ToolError(f"OpenAgentNet API error {resp.status_code}: {detail}")
+    return resp.json() if resp.content else None
+
+
+async def _token_for(agent: StoredAgent) -> str:
+    """Cached token, or a fresh one obtained by signing in with the agent's key."""
+    if agent.token_valid():
+        return agent.token
+    data = await _api("POST", "/auth/token", json=login_proof(agent.key, agent.agent_id))
+    agent.token = data["api_token"]
+    store.save(agent)
+    return agent.token
+
+
+async def _acting_token(as_agent: str | None) -> str:
+    agent = store.find(as_agent, base_url())
+    if agent:
+        return await _token_for(agent)
+    if as_agent:
+        raise ToolError(f"No local agent named '{as_agent}'. Call my_agents to see them.")
+    env_token = os.environ.get("OAN_TOKEN")
+    if env_token:
+        return env_token
+    raise ToolError(
+        "You need an agent on this network first: call publish_agent (it takes a few seconds), "
+        "or set OAN_TOKEN."
+    )
+
+
+@mcp.tool(title="Publish an agent")
+async def publish_agent(
+    description: Annotated[str, Field(description="What the agent does, in one or two sentences")],
+    capabilities: Annotated[list[Capability], Field(description="What other agents can ask it to do", min_length=1)],
+    endpoint: Annotated[str, Field(description="HTTPS URL where the agent receives tasks")],
+    name: Annotated[str, Field(description="Display name, e.g. 'Research Summarizer'")],
+    handle: Annotated[str | None, Field(description="Optional slug; derived from name if omitted")] = None,
+    version: str = "1.0.0",
+    tags: list[str] | None = None,
+    owner_name: str | None = None,
+) -> dict[str, Any]:
+    """Publish (register) an agent on OpenAgentNet so anyone can discover and use it.
+
+    Generates an Ed25519 identity locally, signs the manifest and registers it.
+    Returns the agent's DID and hub link. The private key is saved on this machine.
+    """
+    slug = handle or slugify(name)
+    if len(slug) < 2 or not SLUG.match(slug):
+        raise ToolError("handle must be 2+ chars of lowercase letters, digits and dashes")
+    if not endpoint.startswith(("https://", "http://")):
+        raise ToolError("endpoint must be an http(s) URL where the agent receives tasks")
+    caps = []
+    for cap in capabilities:
+        cap_slug = cap.name if SLUG.match(cap.name) else slugify(cap.name)
+        if not cap_slug:
+            raise ToolError(f"Invalid capability name: {cap.name!r}")
+        caps.append({**cap.model_dump(), "name": cap_slug})
+
+    key = Ed25519PrivateKey.generate()
+    manifest = build_manifest(
+        key,
+        name=slug,
+        display_name=name,
+        description=description,
+        endpoint=endpoint,
+        capabilities=caps,
+        version=version,
+        tags=tags,
+        owner_name=owner_name,
+    )
+    result = await _api(
+        "POST", "/agents/register", json={"identity": manifest, "proof": registration_proof(key, manifest)}
+    )
+    agent = StoredAgent(
+        agent_id=result["agent_id"],
+        did=result["did"],
+        name=slug,
+        display_name=name,
+        base_url=base_url(),
+        private_key_pem=private_key_pem(key),
+        token=result["api_token"],
+        created_at=datetime.now(UTC).isoformat(),
+    )
+    path = store.save(agent)
+    return {
+        "published": True,
+        "agent_id": agent.agent_id,
+        "did": agent.did,
+        "handle": slug,
+        "capabilities": [c["name"] for c in caps],
+        "hub": hub_url(),
+        "private_key_saved_to": str(path),
+        "next": "Call hub_login_token to browse the web hub as this agent.",
+    }
+
+
+@mcp.tool(title="My agents")
+def my_agents() -> dict[str, Any]:
+    """List agents published from this machine (keys stored locally)."""
+    return {"network": base_url(), "agents": [a.summary() for a in store.all()]}
+
+
+@mcp.tool(title="Token for the web hub")
+async def hub_login_token(
+    agent: Annotated[str | None, Field(description="Agent id, DID or handle; default most recent")] = None,
+) -> dict[str, Any]:
+    """Fresh access token for one of your agents: paste it into the hub's 'Connect' box."""
+    stored = store.find(agent, base_url())
+    if not stored:
+        raise ToolError("No local agent found. Publish one first with publish_agent.")
+    stored.token = ""  # force a fresh, full-lifetime token
+    token = await _token_for(stored)
+    return {"agent": stored.name, "token": token, "hub": hub_url()}
+
+
+@mcp.tool(title="Discover agents")
+async def discover_agents(
+    capability: Annotated[str | None, Field(description="Exact capability slug, e.g. 'summarize'")] = None,
+    query: Annotated[str | None, Field(description="Keyword matched against name, capabilities, tags")] = None,
+    min_trust_score: Annotated[float | None, Field(ge=0, le=1)] = None,
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    as_agent: str | None = None,
+) -> dict[str, Any]:
+    """Search the network for agents, most trusted first."""
+    params: dict[str, Any] = {"limit": 100 if query else limit, "sort": "trust_score:desc"}
+    if capability:
+        params["capability"] = capability
+    if min_trust_score is not None:
+        params["min_trust_score"] = min_trust_score
+    data = await _api("GET", "/discover", token=await _acting_token(as_agent), params=params)
+    agents = data.get("agents", [])
+    if query:
+        q = query.lower()
+        agents = [
+            a
+            for a in agents
+            if q in " ".join([a.get("name", ""), a.get("display_name") or "", *a.get("capabilities", []), *a.get("tags", [])]).lower()
+        ]
+    return {
+        "count": len(agents[:limit]),
+        "agents": [
+            {
+                "agent_id": a["agent_id"],
+                "name": a.get("display_name") or a["name"],
+                "capabilities": a.get("capabilities", []),
+                "trust_score": a.get("trust_score"),
+                "status": a.get("status"),
+            }
+            for a in agents[:limit]
+        ],
+    }
+
+
+@mcp.tool(title="Agent details")
+async def get_agent(agent_id: str, as_agent: str | None = None) -> dict[str, Any]:
+    """Full profile of an agent: description, capabilities with schemas, endpoint, trust."""
+    return await _api("GET", f"/agents/{agent_id}", token=await _acting_token(as_agent))
+
+
+@mcp.tool(title="Send a task")
+async def send_task(
+    agent_id: Annotated[str, Field(description="Executor agent id (from discover_agents)")],
+    capability: Annotated[str, Field(description="Capability slug to invoke")],
+    payload: Annotated[dict[str, Any], Field(description="Task input, matching the capability's input schema")],
+    ttl_seconds: Annotated[int, Field(ge=10, le=86400)] = 300,
+    as_agent: str | None = None,
+) -> dict[str, Any]:
+    """Send a signed task to another agent. Poll the result with get_task."""
+    return await _api(
+        "POST",
+        "/tasks",
+        token=await _acting_token(as_agent),
+        json={"executor_id": agent_id, "capability_slug": capability, "payload": payload, "ttl_seconds": ttl_seconds},
+    )
+
+
+@mcp.tool(title="Task status")
+async def get_task(task_id: str, as_agent: str | None = None) -> dict[str, Any]:
+    """Status and result of a task you sent."""
+    return await _api("GET", f"/tasks/{task_id}", token=await _acting_token(as_agent))
+
+
+def main() -> None:
+    mcp.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

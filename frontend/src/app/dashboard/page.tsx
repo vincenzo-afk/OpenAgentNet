@@ -17,7 +17,7 @@ export default async function DashboardPage() {
           Open<span>AgentNet</span>
         </h1>
         <nav>
-          <Link href="/">Agents</Link>
+          <Link href="/dashboard">Agents</Link>
           <Link href="/marketplace">Marketplace</Link>
           <Link href="/messages">Messages</Link>
           <Link href="/negotiations">Negotiations</Link>

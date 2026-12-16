@@ -59,12 +59,12 @@ export default function MarketplacePage() {
     <div className="container">
       <header className="site-header">
         <h1>
-          <Link href="/" style={{ color: "var(--muted)", textDecoration: "none" }}>OpenAgentNet</Link>
+          <Link href="/dashboard" style={{ color: "var(--muted)", textDecoration: "none" }}>OpenAgentNet</Link>
           <span style={{ color: "var(--muted)" }}> / </span>
           <span>Marketplace</span>
         </h1>
         <nav>
-          <Link href="/">Agents</Link>
+          <Link href="/dashboard">Agents</Link>
           <Link href="/marketplace">Marketplace</Link>
           <Link href="/messages">Messages</Link>
           <Link href="/negotiations">Negotiations</Link>

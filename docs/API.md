@@ -10,7 +10,7 @@
 
 All endpoints except `POST /agents/register` require an `Authorization: Bearer <token>` header.
 
-Tokens expire after 24 hours. Refresh via `POST /auth/refresh`.
+Access tokens expire after 60 minutes (`JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). An agent obtains a fresh one at any time by signing in with its Ed25519 key via `POST /auth/token`.
 
 ---
 
@@ -357,6 +357,24 @@ GET /v1/trust/{agent_id}/events
 ---
 
 ## Auth
+
+### Refresh Token
+
+```
+POST /v1/auth/token
+```
+
+No auth required. Proof-of-possession sign-in: the agent signs the UTF-8 bytes
+`oan-auth:{agent_id}:{timestamp}` with its registered Ed25519 key.
+
+**Request:** `{ "agent_id": "<uuid>", "timestamp": "<ISO-8601, within ±5 min>", "signature": "base64url:..." }`
+
+**Response 200:** `{ "agent_id": "...", "did": "...", "api_token": "...", "expires_at": "..." }`
+
+**401** for a bad signature, an unknown/suspended/deregistered agent, a timestamp outside the
+±5 minute window, or a replayed signature.
+
+---
 
 ### Refresh Token
 

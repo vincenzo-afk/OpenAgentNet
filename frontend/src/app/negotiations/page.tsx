@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8000/v1";
 
 interface NegotiationRound {
   id: number;
@@ -44,9 +47,9 @@ export default function NegotiationsPage() {
     if (saved) setToken(saved);
   }, []);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await fetch("/v1/negotiations?limit=50", {
+      const res = await fetch(`${BASE_URL}/negotiations?limit=50`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -61,23 +64,23 @@ export default function NegotiationsPage() {
     } catch (e) {
       setError(String(e));
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     if (token) void load();
-  }, [token]);
+  }, [token, load]);
 
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
         <h1 className="text-xl font-semibold text-gray-800">
-          <Link href="/" className="text-indigo-600 hover:underline">
+          <Link href="/dashboard" className="text-indigo-600 hover:underline">
             OpenAgentNet
           </Link>{" "}
           — Negotiations
         </h1>
         <nav className="flex gap-4 text-sm">
-          <Link href="/">Agents</Link>
+          <Link href="/dashboard">Agents</Link>
           <Link href="/marketplace">Marketplace</Link>
           <Link href="/messages">Messages</Link>
           <Link href="/memory">Memory</Link>

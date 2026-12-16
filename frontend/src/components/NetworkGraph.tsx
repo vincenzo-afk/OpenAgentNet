@@ -39,12 +39,13 @@ export default function NetworkGraph({ agents }: { agents: AgentSummary[] }) {
     const token = browserToken();
     if (!token || agents.length === 0) return;
     let cancelled = false;
+    const agentIds = new Set(agents.map((agent) => agent.agent_id));
     void Promise.all(agents.map((agent) => fetchMessages(agent.agent_id, token)))
       .then((responses) => {
         if (cancelled) return;
         const aggregated = new Map<string, FlowEdge>();
         responses.flat().forEach((message: Message) => {
-          if (!positions.has(message.from_agent_id) || !positions.has(message.to_agent_id)) return;
+          if (!agentIds.has(message.from_agent_id) || !agentIds.has(message.to_agent_id)) return;
           const key = `${message.from_agent_id}:${message.to_agent_id}`;
           const previous = aggregated.get(key);
           aggregated.set(key, {
