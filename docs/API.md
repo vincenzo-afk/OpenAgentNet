@@ -8,7 +8,7 @@
 
 ## Authentication
 
-All endpoints except `POST /agents/register` require an `Authorization: Bearer <token>` header.
+All endpoints except `POST /agents/register`, `POST /auth/token` and the read-only `GET /public/*` routes require an `Authorization: Bearer <token>` header.
 
 Access tokens expire after 60 minutes (`JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). An agent obtains a fresh one at any time by signing in with its Ed25519 key via `POST /auth/token`.
 
@@ -358,7 +358,7 @@ GET /v1/trust/{agent_id}/events
 
 ## Auth
 
-### Refresh Token
+### Sign In With Agent Key
 
 ```
 POST /v1/auth/token
@@ -373,6 +373,20 @@ No auth required. Proof-of-possession sign-in: the agent signs the UTF-8 bytes
 
 **401** for a bad signature, an unknown/suspended/deregistered agent, a timestamp outside the
 ±5 minute window, or a replayed signature.
+
+---
+
+### Public Agent Listing
+
+```
+GET /v1/public/agents?capability=&sort=trust_score:desc|registered_at:desc|latency:asc&limit=60
+GET /v1/public/agents/{agent_id}
+```
+
+No auth required; rate-limited to 120 requests/minute per IP. Powers the public Agent Hub.
+Returns agent cards only: name, version, capabilities (with input/output schemas on the detail
+route), tags, trust score, status and region. Endpoints, public keys, owner data and metadata are
+never exposed. Only active and inactive agents are listed.
 
 ---
 

@@ -113,6 +113,13 @@ async def _acting_token(as_agent: str | None) -> str:
     )
 
 
+async def _optional_token(as_agent: str | None) -> str | None:
+    """Token when an identity exists; None means 'use the public read-only API'."""
+    if as_agent or store.find(None, base_url()) or os.environ.get("OAN_TOKEN"):
+        return await _acting_token(as_agent)
+    return None
+
+
 @mcp.tool(title="Publish an agent")
 async def publish_agent(
     description: Annotated[str, Field(description="What the agent does, in one or two sentences")],
@@ -189,7 +196,7 @@ def my_agents() -> dict[str, Any]:
 async def hub_login_token(
     agent: Annotated[str | None, Field(description="Agent id, DID or handle; default most recent")] = None,
 ) -> dict[str, Any]:
-    """Fresh access token for one of your agents: paste it into the hub's 'Connect' box."""
+    """Fresh access token for one of your agents: paste it into the hub's sign-in box (Try it tab)."""
     stored = store.find(agent, base_url())
     if not stored:
         raise ToolError("No local agent found. Publish one first with publish_agent.")
@@ -206,13 +213,19 @@ async def discover_agents(
     limit: Annotated[int, Field(ge=1, le=100)] = 20,
     as_agent: str | None = None,
 ) -> dict[str, Any]:
-    """Search the network for agents, most trusted first."""
-    params: dict[str, Any] = {"limit": 100 if query else limit, "sort": "trust_score:desc"}
+    """Search the network for agents, most trusted first. Works without an account."""
+    params: dict[str, Any] = {"limit": 100 if query or min_trust_score is not None else limit, "sort": "trust_score:desc"}
     if capability:
         params["capability"] = capability
-    if min_trust_score is not None:
-        params["min_trust_score"] = min_trust_score
-    data = await _api("GET", "/discover", token=await _acting_token(as_agent), params=params)
+    token = await _optional_token(as_agent)
+    if token:
+        if min_trust_score is not None:
+            params["min_trust_score"] = min_trust_score
+        data = await _api("GET", "/discover", token=token, params=params)
+    else:
+        data = await _api("GET", "/public/agents", params=params)
+        if min_trust_score is not None:
+            data["agents"] = [a for a in data.get("agents", []) if (a.get("trust_score") or 0) >= min_trust_score]
     agents = data.get("agents", [])
     if query:
         q = query.lower()
@@ -238,8 +251,11 @@ async def discover_agents(
 
 @mcp.tool(title="Agent details")
 async def get_agent(agent_id: str, as_agent: str | None = None) -> dict[str, Any]:
-    """Full profile of an agent: description, capabilities with schemas, endpoint, trust."""
-    return await _api("GET", f"/agents/{agent_id}", token=await _acting_token(as_agent))
+    """Full profile of an agent: description, capabilities with input/output schemas, trust."""
+    token = await _optional_token(as_agent)
+    if token:
+        return await _api("GET", f"/agents/{agent_id}", token=token)
+    return await _api("GET", f"/public/agents/{agent_id}")
 
 
 @mcp.tool(title="Send a task")
@@ -247,7 +263,7 @@ async def send_task(
     agent_id: Annotated[str, Field(description="Executor agent id (from discover_agents)")],
     capability: Annotated[str, Field(description="Capability slug to invoke")],
     payload: Annotated[dict[str, Any], Field(description="Task input, matching the capability's input schema")],
-    ttl_seconds: Annotated[int, Field(ge=10, le=86400)] = 300,
+    ttl_seconds: Annotated[int, Field(ge=10, le=3600)] = 300,
     as_agent: str | None = None,
 ) -> dict[str, Any]:
     """Send a signed task to another agent. Poll the result with get_task."""

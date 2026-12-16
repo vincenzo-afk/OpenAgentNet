@@ -15,6 +15,8 @@ from app.core.database import get_redis
 RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/agents/register": (10, 3600),  # 10/hour
     "/v1/discover": (200, 60),  # 200/min
+    "/v1/public": (120, 60),  # 120/min per IP: unauthenticated hub browsing
+    "/v1/auth/token": (30, 60),  # 30/min key sign-ins
     "/v1/discovery/search": (200, 60),  # 200/min
     "/v1/messages": (1000, 60),  # 1000/min
     "/v1/trust": (50, 3600),  # 50/hour (endorse)

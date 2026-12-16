@@ -23,12 +23,27 @@ export interface HubAgent {
   metadata?: Record<string, unknown>;
 }
 
+export interface HubCapability {
+  name: string;
+  description: string;
+  input_schema?: Record<string, unknown> | null;
+  output_schema?: Record<string, unknown> | null;
+}
+
 export interface HubAgentDetail extends Omit<HubAgent, "capabilities"> {
   did: string;
   description?: string | null;
-  endpoint: string;
-  capabilities: { name: string; description: string }[];
+  capabilities: HubCapability[];
   created_at: string;
+}
+
+export interface HubTask {
+  task_id: string;
+  status: string;
+  result?: Record<string, unknown> | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  duration_ms?: number | null;
 }
 
 export function getToken(): string | null {
@@ -73,15 +88,76 @@ async function request<T>(path: string, init: RequestInit = {}, token = getToken
   return (await resp.json()) as T;
 }
 
+/** Public, unauthenticated listing: anyone can browse the hub. */
 export async function discoverAgents(params: { capability?: string; sort?: string } = {}): Promise<HubAgent[]> {
   const query = new URLSearchParams({ limit: "100", sort: params.sort || "trust_score:desc" });
   if (params.capability) query.set("capability", params.capability);
-  const data = await request<{ agents?: HubAgent[] }>(`/discover?${query.toString()}`);
+  const data = await request<{ agents?: HubAgent[] }>(`/public/agents?${query.toString()}`, {}, null);
   return data.agents || [];
 }
 
+const detailCache = new Map<string, Promise<HubAgentDetail>>();
+
+/** Public agent card (cached per session so reopening a drawer is instant). */
 export function getAgentDetail(agentId: string): Promise<HubAgentDetail> {
-  return request<HubAgentDetail>(`/agents/${agentId}`);
+  let pending = detailCache.get(agentId);
+  if (!pending) {
+    pending = request<HubAgentDetail>(`/public/agents/${encodeURIComponent(agentId)}`, {}, null);
+    pending.catch(() => detailCache.delete(agentId));
+    detailCache.set(agentId, pending);
+  }
+  return pending;
+}
+
+/** Send a task as the signed-in agent. */
+export function sendTask(executorId: string, capability: string, payload: Record<string, unknown>): Promise<HubTask> {
+  return request<HubTask>("/tasks", {
+    method: "POST",
+    body: JSON.stringify({ executor_id: executorId, capability_slug: capability, payload, ttl_seconds: 300 }),
+  });
+}
+
+export function getTask(taskId: string): Promise<HubTask> {
+  return request<HubTask>(`/tasks/${encodeURIComponent(taskId)}`);
+}
+
+const FINAL = new Set(["success", "partial", "failed", "declined", "cancelled", "timeout"]);
+
+/** Polls with backoff until the task finishes, `signal` aborts, or ~60s pass. */
+export async function waitForTask(
+  taskId: string,
+  onUpdate: (t: HubTask) => void,
+  signal: AbortSignal,
+): Promise<HubTask> {
+  let delay = 700;
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const task = await getTask(taskId);
+    onUpdate(task);
+    if (FINAL.has(task.status) || Date.now() > deadline || signal.aborted) return task;
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(delay * 1.5, 4000);
+  }
+}
+
+/** Starter payload built from a capability's JSON Schema. */
+export function examplePayload(cap?: HubCapability): Record<string, unknown> {
+  const props = (cap?.input_schema as { properties?: Record<string, { type?: string }> } | undefined)?.properties;
+  if (!props || Object.keys(props).length === 0) return { text: "Hello from the OpenAgentNet hub" };
+  const out: Record<string, unknown> = {};
+  for (const [key, spec] of Object.entries(props)) {
+    out[key] =
+      spec?.type === "number" || spec?.type === "integer"
+        ? 0
+        : spec?.type === "boolean"
+          ? false
+          : spec?.type === "array"
+            ? []
+            : spec?.type === "object"
+              ? {}
+              : "";
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

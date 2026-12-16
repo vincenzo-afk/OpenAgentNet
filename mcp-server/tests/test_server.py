@@ -52,7 +52,7 @@ class FakeAPI:
                 f"oan-auth:{body['agent_id']}:{body['timestamp']}".encode(),
             )
             return {"api_token": _jwt(time.time() + 3600)}
-        if path == "/discover":
+        if path in ("/discover", "/public/agents"):
             return {
                 "agents": [
                     {"agent_id": "a1", "name": "sum", "display_name": "Summarizer", "capabilities": ["summarize"], "tags": [], "trust_score": 0.9, "status": "active"},
@@ -117,9 +117,19 @@ async def test_expired_token_is_refreshed_with_key(api):
     assert paths == ["/agents/register", "/auth/token", "/tasks"]
 
 
-async def test_no_identity_gives_actionable_error(api):
+async def test_browsing_works_without_identity(api):
+    out = await server.discover_agents(capability="translate", min_trust_score=0.85)
+    method, path, token, kwargs = api.calls[-1]
+    assert path == "/public/agents" and token is None
+    assert kwargs["params"]["capability"] == "translate"
+    assert out["agents"] == [] or all(a["trust_score"] >= 0.85 for a in out["agents"])
+    await server.get_agent("a1")
+    assert api.calls[-1][1] == "/public/agents/a1"
+
+
+async def test_sending_without_identity_gives_actionable_error(api):
     with pytest.raises(ToolError, match="publish_agent"):
-        await server.discover_agents()
+        await server.send_task(agent_id="a1", capability="summarize", payload={})
 
 
 async def test_hub_login_token_and_my_agents(api):

@@ -193,7 +193,7 @@ export default function SharePage() {
 
           <Reveal delay={350}>
             <div className="s-hero-cta">
-              <Link href="/hub" className="s-btn">
+              <Link href={`/hub?agent=${result.agent_id}`} className="s-btn">
                 See it in the hub →
               </Link>
               <button

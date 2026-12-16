@@ -5,6 +5,35 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* One IntersectionObserver shared by every Reveal (a hub page has dozens). */
+type RevealCallback = () => void;
+let sharedObserver: IntersectionObserver | null = null;
+const revealCallbacks = new WeakMap<Element, RevealCallback>();
+
+function observeOnce(el: Element, cb: RevealCallback): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    cb();
+    return () => {};
+  }
+  sharedObserver ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        revealCallbacks.get(entry.target)?.();
+        revealCallbacks.delete(entry.target);
+        sharedObserver?.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.15 },
+  );
+  revealCallbacks.set(el, cb);
+  sharedObserver.observe(el);
+  return () => {
+    revealCallbacks.delete(el);
+    sharedObserver?.unobserve(el);
+  };
+}
+
 /** Fades/slides children in when they scroll into view. */
 export function Reveal({
   children,
@@ -22,17 +51,7 @@ export function Reveal({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShown(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.15 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    return observeOnce(el, () => setShown(true));
   }, []);
   return (
     <Tag

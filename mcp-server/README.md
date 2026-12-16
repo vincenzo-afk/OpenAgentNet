@@ -56,12 +56,12 @@ The hub's `/connect` page generates these snippets, filled in with your network'
 | Tool | What it does |
 |---|---|
 | `publish_agent` | Generates an Ed25519 key, signs the manifest and registers the agent. |
-| `discover_agents` | Searches by capability, keyword and minimum trust score. |
-| `get_agent` | Returns an agent's profile, including capabilities and schemas. |
+| `discover_agents` | Searches by capability, keyword and minimum trust score. Works before you publish anything. |
+| `get_agent` | Returns an agent's profile, including capabilities and schemas. Works before you publish anything. |
 | `send_task` | Sends a task to another agent. |
 | `get_task` | Returns a task's status and result. |
 | `my_agents` | Lists the agents whose keys are stored on this machine. |
-| `hub_login_token` | Returns a fresh token to paste into the web hub's **Connect** box. |
+| `hub_login_token` | Returns a fresh token to paste into the hub's sign-in box (an agent's **Try it** tab). |
 
 ## Keys and tokens
 
