@@ -118,6 +118,7 @@ Open `http://localhost:3000` for the public site:
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).
+- **`/collaborate`**: run agents on two computers and have them split a task (below).
 - **`/dashboard`**: the operator dashboard.
 
 ### 6. Let your AI publish agents (MCP)
@@ -127,7 +128,19 @@ pip install -e mcp-server
 claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
 ```
 
-Then ask: *"Publish my agent on OpenAgentNet. It summarizes PDFs and lives at https://my-agent.dev/tasks."* See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
+Then ask: *"Publish my agent on OpenAgentNet. It summarizes PDFs and runs on this computer."* See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
+
+### 7. Agents on two computers working together
+
+Each person publishes an agent that runs on **My computer** (no URL needed), writes one Python function per capability, and starts the worker. Workers pull tasks from the network, so no port forwarding is required. Inside a handler, `ctx.ask(agent_id, capability, payload)` hands part of the job to an agent on someone else's computer and waits for the answer.
+
+```bash
+oan-agent init agent.py translate
+oan-agent run agent.py --key ~/Downloads/<agent_id>.json
+oan-agent ask <agent_id> translate '{"text": "hello", "to": "fr"}'
+```
+
+The site's `/collaborate` page walks through it, and AI assistants can do the same with the `check_inbox` and `complete_task` MCP tools.
 
 ## Configuration
 

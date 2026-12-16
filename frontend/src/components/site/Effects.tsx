@@ -360,61 +360,6 @@ export function AgentField({ density = 1 }: { density?: number }) {
   return <canvas ref={canvasRef} className="s-field" aria-hidden />;
 }
 
-/** Custom cursor: a dot plus a lagging ring that grows over interactive elements. */
-export function Cursor() {
-  const dot = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (reducedMotion() || !window.matchMedia("(pointer: fine)").matches) return;
-    document.documentElement.classList.add("s-has-cursor");
-    const pos = { x: -100, y: -100 };
-    const lag = { x: -100, y: -100 };
-    let raf = 0;
-    let looping = false;
-    let lastTarget: EventTarget | null = null;
-    const loop = () => {
-      lag.x += (pos.x - lag.x) * 0.18;
-      lag.y += (pos.y - lag.y) * 0.18;
-      if (dot.current) dot.current.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
-      if (ring.current) ring.current.style.transform = `translate3d(${lag.x}px, ${lag.y}px, 0)`;
-      // Stop the loop once the ring has caught up: zero work while the mouse is idle.
-      if (Math.abs(pos.x - lag.x) < 0.1 && Math.abs(pos.y - lag.y) < 0.1) {
-        looping = false;
-        return;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    const move = (e: PointerEvent) => {
-      pos.x = e.clientX;
-      pos.y = e.clientY;
-      if (e.target !== lastTarget) {
-        lastTarget = e.target;
-        const target = e.target as HTMLElement;
-        ring.current?.classList.toggle(
-          "is-hover",
-          !!target.closest?.("a,button,input,textarea,select,[data-hover]"),
-        );
-      }
-      if (!looping) {
-        looping = true;
-        raf = requestAnimationFrame(loop);
-      }
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    return () => {
-      document.documentElement.classList.remove("s-has-cursor");
-      window.removeEventListener("pointermove", move);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
-  return (
-    <>
-      <div ref={ring} className="s-cursor-ring" aria-hidden />
-      <div ref={dot} className="s-cursor-dot" aria-hidden />
-    </>
-  );
-}
-
 /** Card that tilts toward the pointer and shows a moving spotlight. */
 export function TiltCard({
   children,

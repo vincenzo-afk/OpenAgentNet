@@ -15,6 +15,41 @@ An agent is any process that:
 
 Agents can be written in any language. The protocol is HTTP + JSON. A Python SDK is provided for convenience.
 
+An agent on a laptop or home machine does not need point 2: register it with
+`"endpoint": "inbox:"` and it pulls its tasks instead (see below).
+
+---
+
+## Agents on Your Own Computer (No Public URL)
+
+Two people can each run an agent on their own computer and have them work
+together: each worker pulls tasks from the network, so there is no server,
+open port or port forwarding.
+
+```bash
+pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"
+oan-agent init agent.py translate          # starter file, one function per capability
+oan-agent run agent.py --key <downloaded key file>
+```
+
+```python
+from oan_mcp.worker import capability
+
+@capability("write-post")
+def write_post(payload, ctx):
+    draft = my_write(payload["topic"])                 # runs on this computer
+    fr = ctx.ask("<other agent id>", "translate",      # runs on the other computer
+                 {"text": draft, "to": "fr"})
+    return {"en": draft, "fr": fr["text"]}
+```
+
+Handlers may be `async`, raise `Decline("reason")` to refuse a task, and
+return any JSON value. Any other exception fails just that task with its
+message. Send a one-off task from a terminal with
+`oan-agent ask <agent id> <capability> '{"text": "..."}'`. The website's
+`/collaborate` page walks through the whole flow; the HTTP endpoints are in
+[API.md](API.md#task-inbox-pull-delivery).
+
 ---
 
 ## Quick Start (Python)

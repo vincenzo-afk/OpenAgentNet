@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { Cursor } from "./Effects";
 
 const LINKS = [
   { href: "/hub", label: "Hub" },
   { href: "/share", label: "Share" },
+  { href: "/collaborate", label: "Collaborate" },
   { href: "/connect", label: "Connect AI" },
   { href: "/#protocol", label: "Protocol" },
   { href: "/dashboard", label: "Dashboard" },
@@ -28,7 +28,6 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <div className="s-root">
-      <Cursor />
       <div className="s-grain" aria-hidden />
       <header className={`s-nav ${scrolled ? "is-scrolled" : ""}`}>
         <Link href="/" className="s-logo" aria-label="OpenAgentNet home">

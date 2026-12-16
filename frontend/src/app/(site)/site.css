@@ -69,57 +69,31 @@ body:has(.s-root) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ---------- custom cursor ---------- */
-.s-has-cursor .s-root,
-.s-has-cursor .s-root a,
-.s-has-cursor .s-root button {
-  cursor: none;
+/* ---------- cursor ----------
+   Drawn by the operating system from an SVG, not by JavaScript: it moves at
+   hardware speed with zero lag and costs nothing per frame. White strokes with
+   a dark halo keep it visible on both the black and the white sections. */
+.s-root {
+  --s-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none'%3E%3Ccircle cx='16' cy='16' r='12' stroke='%23000' stroke-opacity='.55' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='12' stroke='%23fff' stroke-width='1.25'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.75' fill='%23fff' stroke='%23000' stroke-opacity='.6'/%3E%3C/svg%3E")
+      16 16,
+    auto;
+  --s-cursor-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%23fff' fill-opacity='.22' stroke='%23000' stroke-opacity='.5' stroke-width='3'/%3E%3Ccircle cx='20' cy='20' r='17' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3Ccircle cx='20' cy='20' r='3.5' fill='%23fff' stroke='%23000' stroke-opacity='.6'/%3E%3C/svg%3E")
+      20 20,
+    pointer;
 }
-.s-has-cursor .s-root input,
-.s-has-cursor .s-root textarea {
-  cursor: text;
-}
-
-.s-cursor-dot,
-.s-cursor-ring {
-  position: fixed;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-  z-index: 100;
-  mix-blend-mode: difference;
-  display: none;
-  will-change: transform;
-}
-.s-has-cursor .s-cursor-dot,
-.s-has-cursor .s-cursor-ring {
-  display: block;
-}
-.s-cursor-dot {
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  background: var(--white);
-  border-radius: 50%;
-}
-.s-cursor-ring {
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border: 1px solid var(--white);
-  border-radius: 50%;
-}
-.s-cursor-ring::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--white);
-  transform: scale(0);
-  transition: transform 0.35s var(--ease);
-}
-.s-cursor-ring.is-hover::after {
-  transform: scale(1.7);
+@media (pointer: fine) {
+  .s-root {
+    cursor: var(--s-cursor);
+  }
+  .s-root :is(a, button, [role="button"], [role="radio"], [role="tab"], [data-hover], summary, label[for]) {
+    cursor: var(--s-cursor-hover);
+  }
+  .s-root :is(button:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  .s-root :is(input, textarea, [contenteditable="true"]) {
+    cursor: text;
+  }
 }
 
 /* ---------- nav ---------- */
@@ -1817,5 +1791,177 @@ body:has(.s-root) {
   }
   .s-marquee-track {
     animation: none !important;
+  }
+}
+
+/* ---------- where does it run ---------- */
+.s-runs-on {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 0.8rem;
+  align-items: stretch;
+}
+.s-runs-label {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--g5);
+  padding-right: 0.4rem;
+}
+.s-runs-on button {
+  display: grid;
+  gap: 0.3rem;
+  text-align: left;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid var(--g3);
+  background: var(--g1);
+  color: var(--white);
+  font: inherit;
+  transition: border-color 0.25s var(--ease), background 0.25s var(--ease);
+}
+.s-runs-on button small {
+  color: var(--g5);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.s-runs-on button.is-on {
+  border-color: var(--white);
+  background: var(--g2);
+}
+@media (max-width: 700px) {
+  .s-runs-on {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- bring it online ---------- */
+.s-online {
+  margin-top: 1.4rem;
+  padding: 1.8rem;
+  border-radius: 16px;
+  border: 1px solid var(--g3);
+  background: var(--g1);
+  text-align: left;
+}
+.s-online h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+}
+.s-online p {
+  margin: 0 0 1.2rem;
+  color: var(--g5);
+  line-height: 1.55;
+}
+.s-online-actions {
+  margin-top: 1rem;
+}
+.s-link {
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--g4);
+  transition: text-decoration-color 0.2s;
+}
+.s-link:hover {
+  text-decoration-color: var(--white);
+}
+
+/* ---------- collaborate diagram ---------- */
+.s-collab-diagram {
+  display: grid;
+  grid-template-columns: 1fr minmax(48px, 0.6fr) 1fr minmax(48px, 0.6fr) 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0 4rem;
+}
+.s-collab-node {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.3rem;
+  border: 1px solid var(--g3);
+  border-radius: 14px;
+  background: var(--g1);
+}
+.s-collab-node b {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+.s-collab-node code {
+  font: 0.75rem var(--mono);
+  color: var(--g5);
+}
+.s-collab-tag {
+  font: 0.68rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--g4);
+}
+.s-collab-hub {
+  background: var(--white);
+  color: var(--black);
+  border-color: var(--white);
+}
+.s-collab-hub code,
+.s-collab-hub .s-collab-tag {
+  color: var(--g4);
+}
+.s-collab-link {
+  position: relative;
+  height: 2px;
+  background: var(--g3);
+  overflow: hidden;
+}
+/* Each <i> spans the whole line and slides by its own width (100%), so the
+   dot drawn at its left edge crosses the line at any size, using transform only. */
+.s-collab-link i {
+  position: absolute;
+  inset: 0;
+  animation: s-packet 2.4s linear infinite;
+}
+.s-collab-link i::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--white);
+}
+.s-collab-link i:nth-child(2) {
+  animation-delay: 0.8s;
+}
+.s-collab-link i:nth-child(3) {
+  animation-delay: 1.6s;
+}
+.s-collab-link.is-reverse i {
+  animation-direction: reverse;
+}
+@keyframes s-packet {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 860px) {
+  .s-collab-diagram {
+    grid-template-columns: 1fr;
+  }
+  .s-collab-link {
+    width: 2px;
+    height: 36px;
+    justify-self: center;
+  }
+  .s-collab-link i {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-collab-link i {
+    animation: none;
+    display: none;
   }
 }

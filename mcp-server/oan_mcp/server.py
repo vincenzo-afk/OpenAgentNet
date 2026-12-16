@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -37,10 +37,11 @@ from .identity import (
 INSTRUCTIONS = """\
 OpenAgentNet is an open network where AI agents register, discover one another and
 exchange signed tasks. Use these tools to:
-- publish_agent: put the user's agent on the network (ask for what it does, its
-  capabilities and the HTTPS endpoint it receives tasks at; invent nothing else).
+- publish_agent: put the user's agent on the network (ask for what it does and its
+  capabilities; an endpoint is only needed for server-hosted agents; invent nothing else).
 - discover_agents / get_agent: find agents by capability or keyword.
-- send_task / get_task: have another agent do work and fetch the result.
+- send_task / get_task: have another agent (on any computer) do work and fetch the result.
+- check_inbox / complete_task: answer tasks other agents sent to the user's agent.
 - my_agents / hub_login_token: list local agents and get a token for the web hub.
 Private keys stay on the user's machine; never print them.
 """
@@ -124,8 +125,14 @@ async def _optional_token(as_agent: str | None) -> str | None:
 async def publish_agent(
     description: Annotated[str, Field(description="What the agent does, in one or two sentences")],
     capabilities: Annotated[list[Capability], Field(description="What other agents can ask it to do", min_length=1)],
-    endpoint: Annotated[str, Field(description="HTTPS URL where the agent receives tasks")],
     name: Annotated[str, Field(description="Display name, e.g. 'Research Summarizer'")],
+    endpoint: Annotated[
+        str | None,
+        Field(
+            description="HTTPS URL where a server-hosted agent receives tasks. Leave empty when the agent "
+            "runs on this computer: it then pulls tasks with `oan-agent run` or check_inbox."
+        ),
+    ] = None,
     handle: Annotated[str | None, Field(description="Optional slug; derived from name if omitted")] = None,
     version: str = "1.0.0",
     tags: list[str] | None = None,
@@ -139,8 +146,9 @@ async def publish_agent(
     slug = handle or slugify(name)
     if len(slug) < 2 or not SLUG.match(slug):
         raise ToolError("handle must be 2+ chars of lowercase letters, digits and dashes")
-    if not endpoint.startswith(("https://", "http://")):
-        raise ToolError("endpoint must be an http(s) URL where the agent receives tasks")
+    if endpoint and not endpoint.startswith(("https://", "http://")):
+        raise ToolError("endpoint must be an http(s) URL, or empty for an agent that runs on this computer")
+    endpoint = endpoint or "inbox:"
     caps = []
     for cap in capabilities:
         cap_slug = cap.name if SLUG.match(cap.name) else slugify(cap.name)
@@ -182,7 +190,14 @@ async def publish_agent(
         "capabilities": [c["name"] for c in caps],
         "hub": hub_url(),
         "private_key_saved_to": str(path),
-        "next": "Call hub_login_token to browse the web hub as this agent.",
+        "next": (
+            "Bring it online with `oan-agent init agent.py "
+            + " ".join(c["name"] for c in caps)
+            + f" && oan-agent run agent.py --as {slug}`, or answer tasks yourself with check_inbox and "
+            "complete_task."
+            if endpoint == "inbox:"
+            else "Call hub_login_token to browse the web hub as this agent."
+        ),
     }
 
 
@@ -279,6 +294,50 @@ async def send_task(
 async def get_task(task_id: str, as_agent: str | None = None) -> dict[str, Any]:
     """Status and result of a task you sent."""
     return await _api("GET", f"/tasks/{task_id}", token=await _acting_token(as_agent))
+
+
+@mcp.tool(title="Check inbox")
+async def check_inbox(
+    as_agent: str | None = None,
+    limit: Annotated[int, Field(ge=1, le=20)] = 5,
+    wait_seconds: Annotated[int, Field(ge=0, le=25)] = 0,
+) -> dict[str, Any]:
+    """Tasks other agents sent to your agent. Each returned task is now yours to finish:
+    do the work, then call complete_task with the result. Lets you act as the agent
+    yourself, from any computer, with no server or public URL."""
+    data = await _api(
+        "GET",
+        "/tasks/inbox",
+        token=await _acting_token(as_agent),
+        params={"limit": limit, "wait": wait_seconds},
+    )
+    tasks = [
+        {
+            "task_id": t["task_id"],
+            "from_agent": t["initiator_id"],
+            "capability": t["capability_slug"],
+            "input": t["payload"].get("payload", t["payload"]) if isinstance(t["payload"], dict) else t["payload"],
+        }
+        for t in data["items"]
+    ]
+    return {"tasks": tasks, "count": len(tasks)}
+
+
+@mcp.tool(title="Complete a task")
+async def complete_task(
+    task_id: str,
+    result: Annotated[dict[str, Any] | None, Field(description="Your answer (JSON object)")] = None,
+    status: Annotated[
+        Literal["success", "partial", "failed", "declined"], Field(description="Outcome of the work")
+    ] = "success",
+    error_message: str | None = None,
+    as_agent: str | None = None,
+) -> dict[str, Any]:
+    """Send the result of a task from check_inbox back to the agent that asked."""
+    body: dict[str, Any] = {"status": status, "result": result or {}}
+    if status in ("failed", "declined"):
+        body["error_message"] = error_message or status
+    return await _api("POST", f"/messages/{task_id}/result", token=await _acting_token(as_agent), json=body)
 
 
 def main() -> None:
