@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Unavailable } from "@/components/catalogue/Unavailable";
+import { hardwareMatch, label, type Params } from "@/lib/catalogue";
+
+export const metadata: Metadata = {
+  title: "Which AI models can my computer run? — OpenAgentNet",
+  description:
+    "Enter your memory and GPU to find open models that should fit, with memory estimates at 4-bit and 16-bit.",
+  alternates: { canonical: "/hardware" },
+};
+
+const DEVICES = ["cpu", "nvidia-gpu", "amd-gpu", "apple-silicon"];
+const TASKS = ["chat", "coding", "reasoning", "vision", "embedding", "reranking", "stt", "tts", "image-generation"];
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+
+export default async function HardwarePage({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const device = DEVICES.includes(one(params.device)) ? one(params.device) : "";
+  const ram = Number(one(params.ram_gb));
+  const vram = Number(one(params.vram_gb));
+  const task = TASKS.includes(one(params.task)) ? one(params.task) : "";
+  let data = null;
+  if (device && ram > 0) {
+    const qs = new URLSearchParams({ device, ram_gb: String(ram) });
+    if (vram > 0) qs.set("vram_gb", String(vram));
+    if (task) qs.set("task", task);
+    data = await hardwareMatch(qs);
+    if (data === undefined) return <Unavailable />;
+  }
+
+  return (
+    <div className="s-page">
+      <section className="s-page-head">
+        <span className="s-eyebrow">Hardware match</span>
+        <h1>What can my machine run?</h1>
+        <p className="s-lead">Tell us your memory. We list open models that should load, with memory estimates for each.</p>
+        <form action="/hardware" className="s-hw-form">
+          <label>
+            Device
+            <select name="device" defaultValue={device || "cpu"}>
+              {DEVICES.map((d) => (
+                <option key={d} value={d}>
+                  {label(d)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            System RAM (GB)
+            <input name="ram_gb" type="number" min="1" max="4096" step="1" defaultValue={ram || 16} required />
+          </label>
+          <label>
+            GPU memory (GB, optional)
+            <input name="vram_gb" type="number" min="0" max="4096" step="1" defaultValue={vram || ""} />
+          </label>
+          <label>
+            Task
+            <select name="task" defaultValue={task}>
+              <option value="">Any</option>
+              {TASKS.map((t) => (
+                <option key={t} value={t}>
+                  {label(t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="s-btn">
+            Find models
+          </button>
+        </form>
+      </section>
+
+      {data && (
+        <section aria-label="Models that fit">
+          <p className="s-count">
+            About {data.usable_memory_gb} GB usable · models up to ~{data.max_parameters_b}B parameters at 4-bit.
+          </p>
+          <p className="s-note">{data.assumptions}</p>
+          {data.items.length ? (
+            <ul className="s-hw-list">
+              {data.items.map((m) => (
+                <li key={m.slug}>
+                  <Link href={`/r/${m.slug}`} className="s-link">
+                    {m.name}
+                  </Link>
+                  <span>
+                    ~{m.estimate.q4_gb} GB at 4-bit · ~{m.estimate.fp16_gb} GB at 16-bit
+                    {m.estimate.fits_fp16 ? " (fits at full precision)" : ""}
+                  </span>
+                  <span className="s-muted">{m.license || label(m.license_class)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="s-empty">
+              No listed model fits. Try <Link href="/explore/models">browsing all models</Link>.
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

@@ -37,7 +37,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {cats && (
           <p className="s-count s-explore-total">
             {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
-            <Link href="/explore/submit">Suggest a resource</Link>
+            <Link href="/collections">Collections</Link> ·{" "}
+            <Link href="/hardware">What can my machine run?</Link> · <Link href="/explore/submit">Suggest a resource</Link>
           </p>
         )}
       </section>

@@ -142,3 +142,15 @@ async def test_hub_login_token_and_my_agents(api):
 async def test_tools_are_registered():
     names = {t.name for t in await server.mcp.list_tools()}
     assert {"publish_agent", "discover_agents", "send_task", "get_task", "get_agent", "my_agents", "hub_login_token"} <= names
+
+
+async def test_catalogue_tools_are_public(api):
+    await server.search_catalogue(query="coding model for cpu", category="models", limit=5)
+    method, path, token, kwargs = api.calls[-1]
+    assert (method, path, token) == ("GET", "/catalogue/resources", None)
+    assert kwargs["params"] == {"q": "coding model for cpu", "per_page": 5, "category": "models"}
+    await server.get_catalogue_resource("ollama")
+    assert api.calls[-1][1] == "/catalogue/resources/ollama"
+    await server.models_for_hardware(device="cpu", ram_gb=16, task="coding")
+    assert api.calls[-1][1] == "/catalogue/hardware-match"
+    assert api.calls[-1][3]["params"] == {"device": "cpu", "ram_gb": 16, "task": "coding"}

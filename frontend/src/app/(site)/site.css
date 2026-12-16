@@ -2583,3 +2583,74 @@ body:has(.s-root) {
 .s-hero-search .s-usearch {
   margin: 1.6rem 0 0;
 }
+
+/* compare, hardware match, collections */
+.s-compare-wrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.s-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.s-compare th,
+.s-compare td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  min-width: 11rem;
+}
+.s-compare thead th a {
+  color: var(--white);
+  font-size: 1rem;
+}
+.s-compare tbody th {
+  color: var(--g5);
+  font-weight: 500;
+  width: 12rem;
+}
+.s-compare tr.s-differs th::before {
+  content: "≠ ";
+  color: var(--white);
+}
+.s-compare tr.s-differs td {
+  color: var(--white);
+}
+.s-hw-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+  margin-top: 1.6rem;
+}
+.s-hw-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--g5);
+}
+.s-hw-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0 0;
+}
+.s-hw-list li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) 2fr auto;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.s-muted {
+  color: var(--g5);
+}
+@media (max-width: 640px) {
+  .s-hw-list li {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}

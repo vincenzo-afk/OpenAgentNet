@@ -14,6 +14,8 @@ from typing import Any
 
 HF = "https://huggingface.co/"
 GH = "https://github.com/"
+PY = ["python"]
+TS = ["typescript"]
 
 
 def _model(hf_id: str, name: str, publisher: str, license_id: str, summary: str, sub: list[str], **attrs: Any):
@@ -30,6 +32,19 @@ def _model(hf_id: str, name: str, publisher: str, license_id: str, summary: str,
         "pricing": "free",
         "attributes": {"hf_id": hf_id, "availability": ["open-weight"], **attrs},
     }
+
+
+def _entry(name: str, rtype: str, cats: list[str], sub: list[str], summary: str, publisher: str, *,
+           repo: str | None = None, website: str | None = None, license_id: str | None = None,
+           pricing: str = "free", package: dict[str, str] | None = None, tags: list[str] | None = None,
+           **attrs: Any) -> dict[str, Any]:
+    rec: dict[str, Any] = {"name": name, "resource_type": rtype, "categories": cats, "subcategories": sub,
+                           "summary": summary, "publisher": publisher, "pricing": pricing, "attributes": attrs}
+    for key, value in (("repo_url", repo and GH + repo), ("website_url", website), ("license", license_id),
+                       ("package", package), ("tags", tags)):
+        if value:
+            rec[key] = value
+    return rec
 
 
 SEED: list[dict[str, Any]] = [
@@ -615,6 +630,144 @@ SEED: list[dict[str, Any]] = [
     },
 ]
 
+# ------------------------------------------------------- phase 4: wider coverage
+SEED += [
+    # tools
+    _entry("Firecrawl", "tools", ["tools"], ["Web scraping"],
+           "Turns websites into LLM-ready markdown or structured data; API and self-hostable.", "Firecrawl",
+           repo="firecrawl/firecrawl", website="https://www.firecrawl.dev/", license_id="agpl-3.0",
+           pricing="freemium", functions=["scraping", "extraction"], api=True, self_hostable=True, mcp_support=True),
+    _entry("Tavily", "tools", ["tools"], ["Web search"], "Search API built for AI agents and RAG.", "Tavily",
+           website="https://www.tavily.com/", license_id="proprietary", pricing="freemium",
+           functions=["search"], api=True, sdk=True),
+    _entry("Docling", "tools", ["tools", "rag"], ["Document parsing"],
+           "Parses PDF, DOCX, PPTX and more into structured documents for generative AI.", "Docling Project",
+           repo="docling-project/docling", license_id="mit", package={"pypi": "docling"},
+           functions=["pdf", "ocr", "extraction"], self_hostable=True, source_available=True),
+    _entry("Unstructured", "tools", ["tools", "rag"], ["Document parsing"],
+           "Open-source ETL for turning documents and images into clean data for LLMs.", "Unstructured",
+           repo="Unstructured-IO/unstructured", license_id="apache-2.0", package={"pypi": "unstructured"},
+           functions=["pdf", "ocr", "extraction"], self_hostable=True, source_available=True),
+    _entry("E2B", "harness", ["harness", "tools"], ["Code sandboxes"],
+           "Secure cloud sandboxes for running AI-generated code.", "E2B", repo="e2b-dev/E2B",
+           website="https://e2b.dev/", license_id="apache-2.0", pricing="usage-based", sandboxed=True,
+           deployment=["cloud", "self-hosted"]),
+    # skills
+    _entry("Anthropic Agent Skills", "skills", ["skills"], ["Skill collections"],
+           "Anthropic's public repository of example and document Agent Skills; licences vary per skill.",
+           "Anthropic", repo="anthropics/skills", supported_agents=["claude-code", "claude-apps"],
+           skill_format="agent-skills"),
+    # datasets
+    _entry("FineWeb", "datasets", ["datasets"], ["Pretraining text"],
+           "Large cleaned and deduplicated English web dataset derived from Common Crawl.", "Hugging Face",
+           website=HF + "datasets/HuggingFaceFW/fineweb", license_id="odc-by"),
+    _entry("Common Voice", "datasets", ["datasets", "voice"], ["Speech"],
+           "Crowd-sourced multilingual speech dataset released into the public domain.", "Mozilla",
+           website="https://commonvoice.mozilla.org/", license_id="cc0-1.0"),
+    # rag / evaluation / security
+    _entry("Haystack", "frameworks", ["rag", "frameworks"], ["RAG frameworks"],
+           "Framework for building RAG pipelines, agents and search systems.", "deepset",
+           repo="deepset-ai/haystack", license_id="apache-2.0", package={"pypi": "haystack-ai"}, languages=PY),
+    _entry("SWE-bench", "evaluation", ["evaluation", "datasets"], ["Benchmarks"],
+           "Benchmark of real GitHub issues for evaluating coding agents.", "SWE-bench",
+           repo="SWE-bench/SWE-bench", website="https://www.swebench.com/", license_id="mit"),
+    _entry("lm-evaluation-harness", "evaluation", ["evaluation"], ["Benchmarks"],
+           "Framework for few-shot evaluation of language models on hundreds of tasks.", "EleutherAI",
+           repo="EleutherAI/lm-evaluation-harness", license_id="mit", package={"pypi": "lm-eval"}),
+    _entry("promptfoo", "evaluation", ["evaluation", "security"], ["Prompt testing", "Red teaming"],
+           "Test, compare and red-team prompts, agents and RAG from the command line or CI.", "promptfoo",
+           repo="promptfoo/promptfoo", license_id="mit", package={"npm": "promptfoo"}, source_available=True),
+    _entry("Inspect AI", "evaluation", ["evaluation"], ["Evaluation frameworks"],
+           "Framework for large language model evaluations from the UK AI Security Institute.",
+           "UK AI Security Institute", repo="UKGovernmentBEIS/inspect_ai", license_id="mit",
+           package={"pypi": "inspect-ai"}),
+    _entry("garak", "security", ["security"], ["LLM vulnerability scanning"],
+           "LLM vulnerability scanner that probes for jailbreaks, leakage and other failures.", "NVIDIA",
+           repo="NVIDIA/garak", license_id="apache-2.0", package={"pypi": "garak"}, source_available=True),
+    _entry("NeMo Guardrails", "security", ["security"], ["Guardrails"],
+           "Toolkit for adding programmable guardrails to LLM-based conversational systems.", "NVIDIA",
+           repo="NVIDIA/NeMo-Guardrails", license_id="apache-2.0", package={"pypi": "nemoguardrails"},
+           source_available=True),
+    _entry("MLflow", "observability", ["observability", "evaluation"], ["Tracing", "Experiment tracking"],
+           "Open-source platform for tracking, evaluating and tracing ML and GenAI applications.", "MLflow",
+           repo="mlflow/mlflow", license_id="apache-2.0", package={"pypi": "mlflow"},
+           deployment=["self-hosted", "cloud"], source_available=True),
+    # providers / compute
+    _entry("OpenRouter", "providers", ["providers"], ["Model routers"],
+           "One API for many hosted models from different providers.", "OpenRouter",
+           website="https://openrouter.ai/", license_id="proprietary", pricing="usage-based",
+           openai_compatible=True),
+    _entry("Together AI", "providers", ["providers", "compute"], ["Inference APIs", "GPU clouds"],
+           "Hosted inference and fine-tuning for open models, plus GPU clusters.", "Together AI",
+           website="https://www.together.ai/", license_id="proprietary", pricing="usage-based",
+           openai_compatible=True),
+    _entry("Modal", "compute", ["compute"], ["Serverless GPUs"],
+           "Serverless cloud for running Python, including GPU inference and batch jobs.", "Modal",
+           website="https://modal.com/", license_id="proprietary", pricing="usage-based"),
+    # research
+    _entry("Attention Is All You Need", "research", ["research"], ["Papers"],
+           "The 2017 paper that introduced the Transformer architecture.", "Vaswani et al.",
+           website="https://arxiv.org/abs/1706.03762"),
+    _entry("ReAct: Synergizing Reasoning and Acting in Language Models", "research", ["research"], ["Papers"],
+           "Paper interleaving reasoning traces with actions, a basis of many tool-using agents.", "Yao et al.",
+           website="https://arxiv.org/abs/2210.03629"),
+    # sdks / ui
+    _entry("Vercel AI SDK", "sdks", ["sdks", "ui"], ["TypeScript SDKs"],
+           "TypeScript toolkit for building AI apps and agents with streaming UI.", "Vercel", repo="vercel/ai",
+           license_id="apache-2.0", package={"npm": "ai"}, registry=["npm"], languages=TS),
+    _entry("assistant-ui", "ui", ["ui"], ["Chat UI components"],
+           "React components for building AI chat interfaces.", "assistant-ui",
+           repo="assistant-ui/assistant-ui", license_id="mit", package={"npm": "@assistant-ui/react"},
+           languages=TS),
+    _entry("Anthropic Python SDK", "sdks", ["sdks"], ["Python SDKs"],
+           "Official Python library for the Claude API.", "Anthropic", repo="anthropics/anthropic-sdk-python",
+           license_id="mit", package={"pypi": "anthropic"}, registry=["pypi"], languages=PY),
+    _entry("MCP Python SDK", "sdks", ["sdks"], ["MCP SDKs"],
+           "Official Python SDK for building Model Context Protocol servers and clients.",
+           "Model Context Protocol", repo="modelcontextprotocol/python-sdk", license_id="mit",
+           package={"pypi": "mcp"}, registry=["pypi"], mcp_support=True, languages=PY),
+    _entry("MCP TypeScript SDK", "sdks", ["sdks"], ["MCP SDKs"],
+           "Official TypeScript SDK for building Model Context Protocol servers and clients.",
+           "Model Context Protocol", repo="modelcontextprotocol/typescript-sdk", license_id="mit",
+           package={"npm": "@modelcontextprotocol/sdk"}, registry=["npm"], mcp_support=True, languages=TS),
+    # memory / voice
+    _entry("Mem0", "memory", ["memory"], ["Agent memory"], "Memory layer that lets AI agents remember users.",
+           "Mem0", repo="mem0ai/mem0", license_id="apache-2.0", package={"pypi": "mem0ai"}, languages=PY,
+           deployment=["self-hosted", "cloud"]),
+    _entry("Letta", "memory", ["memory", "frameworks"], ["Stateful agents"],
+           "Platform for stateful agents with long-term memory (formerly MemGPT).", "Letta",
+           repo="letta-ai/letta", license_id="apache-2.0", languages=PY, deployment=["self-hosted", "cloud"]),
+    _entry("whisper.cpp", "local-inference", ["local-inference", "voice"], ["Speech recognition"],
+           "Port of OpenAI's Whisper speech recognition in C/C++ for local inference.", "ggml",
+           repo="ggml-org/whisper.cpp", license_id="mit",
+           hardware=["cpu", "nvidia-gpu", "apple-silicon", "edge"], os=["linux", "macos", "windows"]),
+    _entry("Pipecat", "voice", ["voice", "frameworks"], ["Voice agents"],
+           "Open-source Python framework for real-time voice and multimodal agents.", "Pipecat",
+           repo="pipecat-ai/pipecat", license_id="bsd-2-clause", package={"pypi": "pipecat-ai"}, realtime=True,
+           deployment=["self-hosted", "cloud"]),
+    # tooling
+    _entry("Unsloth", "tooling", ["tooling"], ["Fine-tuning"],
+           "Faster, lower-memory fine-tuning of open LLMs.", "Unsloth", repo="unslothai/unsloth",
+           license_id="apache-2.0", package={"pypi": "unsloth"}, languages=PY, source_available=True),
+    _entry("Axolotl", "tooling", ["tooling"], ["Fine-tuning"],
+           "Config-driven tool for fine-tuning open LLMs.", "Axolotl", repo="axolotl-ai-cloud/axolotl",
+           license_id="apache-2.0", languages=PY, source_available=True),
+    # agents / low-code / workflows
+    _entry("OpenHands", "coding-agents", ["coding-agents", "agents"], ["Autonomous agents"],
+           "Open platform for AI software-development agents (formerly OpenDevin).", "All Hands AI",
+           repo="All-Hands-AI/OpenHands", license_id="mit", surfaces=["browser", "terminal"], repo_access=True,
+           terminal_exec=True, source_available=True),
+    _entry("Zapier", "integrations", ["integrations", "low-code"], ["Automation platforms"],
+           "Hosted automation connecting thousands of apps, with AI steps and agents.", "Zapier",
+           website="https://zapier.com/", license_id="proprietary", pricing="freemium", deployment=["cloud"]),
+    _entry("Make", "low-code", ["low-code", "integrations"], ["Automation platforms"],
+           "Visual platform for building automated workflows across apps.", "Make",
+           website="https://www.make.com/", license_id="proprietary", pricing="freemium", deployment=["cloud"]),
+    _entry("n8n workflow templates", "workflows", ["workflows"], ["Template libraries"],
+           "Community library of ready-to-import n8n workflows, including AI agents.", "n8n",
+           website="https://n8n.io/workflows/", platform=["n8n"], import_format="json"),
+]
+
 # Relations only where the linked page itself states the connection.
 RELATIONS: list[tuple[str, str, str, str]] = [
     ("playwright-mcp", "built_on", "playwright", GH + "microsoft/playwright-mcp"),
@@ -622,4 +775,5 @@ RELATIONS: list[tuple[str, str, str, str]] = [
     ("ollama", "runs_model", "phi-3-5-mini-instruct", "https://ollama.com/library/phi3.5"),
     ("ollama", "runs_model", "qwen2-5-coder-1-5b-instruct", "https://ollama.com/library/qwen2.5-coder"),
     ("openagentnet-mcp-server", "integrates_with", "openagentnet", GH + "vincenzo-afk/OpenAgentNet"),
+    ("unsloth", "fine_tunes", "llama-3-1-8b-instruct", "https://docs.unsloth.ai/"),
 ]

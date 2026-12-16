@@ -373,6 +373,31 @@ def _cmd_ask(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def _cmd_search(args: argparse.Namespace) -> None:
+    base = (os.environ.get("OAN_BASE_URL") or "http://localhost:8000/v1").rstrip("/")
+    params: dict[str, Any] = {"q": " ".join(args.query), "per_page": args.limit}
+    if args.category:
+        params["category"] = args.category
+    resp = httpx.get(f"{base}/catalogue/resources", params=params, timeout=30)
+    _raise_for(resp)
+    data = resp.json()
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return
+    q = data.get("query") or {}
+    bits = [f"category={q['category']}"] if q.get("category") else []
+    bits += [f"{k}={','.join(map(str, v))}" for k, v in (q.get("filters") or {}).items()]
+    bits += [f"{k} {lo if lo is not None else ''}..{hi if hi is not None else ''}" for k, (lo, hi) in (q.get("ranges") or {}).items()]
+    if bits:
+        print("Understood as: " + "; ".join(bits) + ("  (nothing matched all of that; showing word matches)" if data.get("relaxed") else ""))
+    print(f"{data.get('total', 0)} result(s)")
+    for r in data.get("items", []):
+        lic = r.get("license") or r.get("license_class") or "licence unknown"
+        print(f"  {r['slug']:<40} {r['name']}  [{r['resource_type']}, {lic}]")
+        if r.get("summary"):
+            print(f"      {r['summary'][:110]}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="oan-agent", description="Run and talk to OpenAgentNet agents.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -397,10 +422,17 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--as", dest="as_agent", help="saved agent id, DID or name (default: most recent)")
         p.set_defaults(fn=fn)
 
+    p = sub.add_parser("search", help="search the universal AI catalogue")
+    p.add_argument("query", nargs="+")
+    p.add_argument("--category")
+    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=_cmd_search)
+
     args = parser.parse_args(argv)
     try:
         args.fn(args)
-    except (RuntimeError, TimeoutError, OSError) as exc:
+    except (RuntimeError, TimeoutError, OSError, httpx.HTTPError) as exc:
         raise SystemExit(f"error: {exc}") from None
 
 

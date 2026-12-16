@@ -183,3 +183,37 @@ export function formatCount(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return String(n);
 }
+
+export interface CompareResult {
+  resources: ResourceCard[];
+  missing: string[];
+  rows: { key: string; label: string; values: unknown[]; differs: boolean }[];
+}
+
+export interface HardwareMatch {
+  usable_memory_gb: number;
+  max_parameters_b: number;
+  assumptions: string;
+  items: (ResourceCard & { estimate: { q4_gb: number; fp16_gb: number; fits_fp16: boolean } })[];
+}
+
+export interface CollectionSummary {
+  slug: string;
+  title: string;
+  summary: string;
+  size: number;
+}
+
+export const compareResources = (slugs: string[]) =>
+  get<CompareResult>(`/catalogue/compare?slugs=${encodeURIComponent(slugs.join(","))}`, 300);
+export const hardwareMatch = (qs: URLSearchParams) => get<HardwareMatch>(`/catalogue/hardware-match?${qs}`, 300);
+export const getCollections = () => get<{ collections: CollectionSummary[] }>("/catalogue/collections", 3600);
+export const getCollection = (slug: string) =>
+  get<CollectionSummary & { items: ResourceCard[] }>(`/catalogue/collections/${encodeURIComponent(slug)}`, 600);
+
+/** Plain-text value for a comparison cell. */
+export function cell(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  return label(String(v));
+}

@@ -110,14 +110,56 @@ AND-ed:
 Unknown filters, unknown values and wrong types return `400` rather than being
 silently ignored.
 
+## Phases 3–5 (freshness, coverage, discovery)
+
+**Freshness and link checks.** `python -m app.catalogue refresh [--limit 100] [--older-than-days 7] [--no-links]`
+re-reads each listing's GitHub repository (stars, last push, archived, licence), PyPI and npm packages (version,
+licence) and checks that every official link answers. It fills only empty fields, records each source for
+provenance, and writes the `license_identified` and `source_checked` verification checks with a note saying
+exactly what was checked. It stops cleanly when an API rate-limits it; set `GITHUB_TOKEN` for a higher limit.
+To run it on a schedule set `CATALOGUE_REFRESH_INTERVAL_HOURS` (0, the default, means off) and
+`CATALOGUE_REFRESH_BATCH`.
+
+**Maintenance status** comes from the last push: active (within 180 days), maintained (within two years),
+unmaintained, or archived.
+
+**Coverage.** The starter set now covers 82 resources across every phase-4 category: tools, skills, datasets,
+RAG, evaluation, security, providers, compute, research papers, SDKs, UI, memory, voice, fine-tuning tooling and
+automation platforms. Open data licences (CC0, CC-BY, ODC-BY) count as open.
+
+**Meaning-based search (optional).** Point `CATALOGUE_EMBEDDING_URL` at any OpenAI-compatible `/embeddings`
+endpoint that returns 768 dimensions, such as Ollama at `http://localhost:11434/v1` with `nomic-embed-text`
+(`CATALOGUE_EMBEDDING_MODEL`, `CATALOGUE_EMBEDDING_API_KEY`). Run `alembic upgrade head` (migration 022), then
+`python -m app.catalogue embed`. Search then adds closeness of meaning to the keyword score, so "talk to my PDFs"
+finds RAG tools without sharing a word. If the embedding server is down, search falls back to keywords for a
+minute at a time; it never fails because of it. Responses say `"semantic": true` when it was used.
+
+**Compare** `GET /v1/catalogue/compare?slugs=a,b,c` (2–4), page `/compare`. Rows that differ are marked.
+
+**Hardware match** `GET /v1/catalogue/hardware-match?device=cpu&ram_gb=16[&vram_gb=8][&task=coding]`, page
+`/hardware`. Lists open models whose listed `hardware` includes the device and whose size should fit:
+about 0.6 GB per billion parameters at 4-bit and 2 GB at 16-bit, plus 1 GB for the runtime. These are labelled
+as estimates everywhere; long contexts need more memory.
+
+**Collections** `GET /v1/catalogue/collections[/{slug}]`, pages `/collections`. Defined in
+`app/catalogue/extras.py`.
+
+**Moderation** (operators with the `catalogue:moderate` or `admin` scope; ordinary agent tokens never pass):
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/v1/catalogue/moderation/submissions?status=pending` | Queue, oldest first |
+| POST | `/v1/catalogue/moderation/submissions/{id}` `{"decision":"accept"\|"reject"}` | Accepting a new resource publishes it as community information |
+| PATCH | `/v1/catalogue/moderation/resources/{slug}` | Edit fields; attributes are validated, URLs must be http(s) |
+| POST | `/v1/catalogue/moderation/resources/{slug}/verification` | Record one check with a note, signed by the reviewer |
+| POST | `/v1/catalogue/moderation/resources/{slug}/relations` | Add an evidence-backed relation |
+
+**For agents.** The MCP server adds `search_catalogue`, `get_catalogue_resource` and `models_for_hardware`
+(no account needed). The CLI adds `oan-agent search open source vector database [--category ...] [--json]`.
+
 ## Not built yet
 
-These parts of the vision are deliberately left for later phases:
-
-- A moderation UI for submissions, and publisher accounts.
-- Semantic (embedding) search; the pgvector setup already exists for memory.
-- More connectors: GitHub, PyPI, npm, Smithery, n8n/Dify/Flowise/Langflow
-  templates.
-- Scheduled ingestion, link checking and freshness tracking.
-- Automated verification: checksums, security scans, install tests.
-- Comparisons, hardware matching, collections and notifications.
+- A moderation web UI and publisher accounts (the API above is ready for one).
+- More connectors: Smithery, n8n/Dify/Flowise/Langflow template galleries.
+- Automated verification beyond licence and links: checksums, security scans, install tests.
+- Notifications when a followed resource changes.

@@ -205,3 +205,22 @@ def test_key_file_from_the_website_is_imported(tmp_path, monkeypatch):
     agent = worker.resolve_agent(str(key_file), None)
     assert agent.agent_id == agent_id
     assert worker.resolve_agent(None, "web-agent").agent_id == agent_id  # remembered for next time
+
+
+def test_search_command_prints_results(monkeypatch, capsys):
+    import httpx
+
+    from oan_mcp import worker
+
+    def fake_get(url, params=None, timeout=None):
+        assert url.endswith("/catalogue/resources") and params["q"] == "vector db"
+        req = httpx.Request("GET", url)
+        return httpx.Response(200, request=req, json={
+            "query": {"category": "vector-databases", "filters": {}, "ranges": {}}, "relaxed": False, "total": 1,
+            "items": [{"slug": "qdrant", "name": "Qdrant", "resource_type": "vector-databases",
+                       "license": "apache-2.0", "summary": "Vector database"}]})
+
+    monkeypatch.setattr(worker.httpx, "get", fake_get)
+    worker.main(["search", "vector", "db"])
+    out = capsys.readouterr().out
+    assert "category=vector-databases" in out and "qdrant" in out

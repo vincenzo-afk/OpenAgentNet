@@ -15,11 +15,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogue import service
-from app.catalogue.identity import VERIFICATION_CHECKS
+from app.catalogue import extras, service
+from app.catalogue.identity import VERIFICATION_CHECKS, normalize_url
 from app.catalogue.query import parse_query
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_
-from app.core.dependencies import get_db_session
+from app.core.dependencies import get_db_session, require_scope
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
 
 router = APIRouter(prefix="/catalogue", tags=["catalogue"])
@@ -137,6 +137,43 @@ async def suggest(db: DB, q: Annotated[str, Query(max_length=100)] = "", limit: 
     return {"suggestions": await service.suggest(db, q, limit)}
 
 
+@router.get("/compare")
+async def compare(db: DB, slugs: Annotated[str, Query(max_length=600)]) -> dict[str, Any]:
+    """Side-by-side comparison of up to four resources: ``?slugs=a,b,c``."""
+    wanted = [s.strip() for s in slugs.split(",") if s.strip()]
+    if len(wanted) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Give at least two slugs")
+    return await extras.compare(db, wanted)
+
+
+@router.get("/hardware-match")
+async def hardware_match(
+    db: DB,
+    device: Literal["cpu", "nvidia-gpu", "amd-gpu", "apple-silicon"],
+    ram_gb: Annotated[float, Query(gt=0, le=4096)],
+    vram_gb: Annotated[float | None, Query(gt=0, le=4096)] = None,
+    task: str | None = None,
+) -> dict[str, Any]:
+    """Open models that should load on this machine (memory estimates, not benchmarks)."""
+    tasks = next(f for f in BY_SLUG["models"].all_facets if f.key == "tasks").options
+    if task and task not in tasks:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown task '{task}'")
+    return await extras.hardware_match(db, device=device, ram_gb=ram_gb, vram_gb=vram_gb, task=task)
+
+
+@router.get("/collections")
+async def list_collections() -> dict[str, Any]:
+    return {"collections": [c.to_dict() for c in extras.COLLECTIONS]}
+
+
+@router.get("/collections/{slug}")
+async def get_collection(slug: str, db: DB) -> dict[str, Any]:
+    data = await extras.collection(db, slug)
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Collection not found")
+    return data
+
+
 @router.get("/resources/{slug}")
 async def get_resource(slug: str, db: DB) -> dict[str, Any]:
     data = await service.get_resource(db, slug)
@@ -197,3 +234,152 @@ async def submit(body: SubmissionIn, db: DB) -> dict[str, Any]:
     await db.flush()
     await db.commit()
     return {"id": str(sub.id), "status": "pending", "message": "Thanks. A moderator will review it."}
+
+
+# --------------------------------------------------------------------------- #
+# Moderation (operators holding catalogue:moderate or admin)                  #
+# --------------------------------------------------------------------------- #
+
+Moderator = Annotated[dict, Depends(require_scope("catalogue:moderate"))]
+
+
+async def _resource_or_404(db: AsyncSession, slug: str) -> CatalogueResource:
+    r = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalar_one_or_none()
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
+    return r
+
+
+@router.get("/moderation/submissions")
+async def list_submissions(
+    db: DB, _: Moderator, status_: Annotated[str, Query(alias="status")] = "pending",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            select(CatalogueSubmission)
+            .where(CatalogueSubmission.status == status_)
+            .order_by(CatalogueSubmission.created_at.asc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return {
+        "submissions": [
+            {"id": str(r.id), "kind": r.kind, "resource_slug": r.resource_slug, "payload": r.payload,
+             "note": r.note, "status": r.status, "created_at": r.created_at.isoformat()}
+            for r in rows
+        ]
+    }
+
+
+class ReviewIn(BaseModel):
+    decision: Literal["accept", "reject"]
+
+
+@router.post("/moderation/submissions/{submission_id}")
+async def review_submission(submission_id: str, body: ReviewIn, db: DB, _: Moderator) -> dict[str, Any]:
+    """Accepting a "new" submission publishes it as community information; other kinds are applied by
+    editing the resource, then accepted here to close them."""
+    import uuid as _uuid
+    from datetime import UTC, datetime
+
+    try:
+        sid = _uuid.UUID(submission_id)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found") from exc
+    sub = await db.get(CatalogueSubmission, sid)
+    if sub is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    if sub.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Submission is already {sub.status}")
+    result: dict[str, Any] = {"id": str(sub.id)}
+    if body.decision == "accept" and sub.kind == "new":
+        record = {**sub.payload, "source": "community", "information_status": "community",
+                  "source_id": f"submission:{sub.id}"}
+        try:
+            resource, action = await service.upsert(db, record)
+        except (ValueError, AttributeError_) as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        result.update({"resource_slug": resource.slug, "action": action})
+    sub.status = "accepted" if body.decision == "accept" else "rejected"
+    sub.reviewed_at = datetime.now(UTC)
+    await db.commit()
+    return {**result, "status": sub.status}
+
+
+class ResourcePatch(BaseModel):
+    summary: Annotated[str | None, Field(max_length=500)] = None
+    description: Annotated[str | None, Field(max_length=20_000)] = None
+    publisher: Annotated[str | None, Field(max_length=200)] = None
+    license: Annotated[str | None, Field(max_length=100)] = None
+    license_class: Literal["open-source", "open-weight", "source-available", "proprietary", "unknown"] | None = None
+    pricing: Literal["free", "freemium", "paid", "usage-based", "unknown"] | None = None
+    maintenance_status: Literal["active", "maintained", "unmaintained", "archived", "unknown"] | None = None
+    information_status: Literal["official", "extracted", "community", "verified", "unverified"] | None = None
+    website_url: Annotated[str | None, Field(max_length=500)] = None
+    docs_url: Annotated[str | None, Field(max_length=500)] = None
+    tags: Annotated[list[str] | None, Field(max_length=30)] = None
+    attributes: dict[str, Any] | None = None
+    hidden: bool | None = None
+
+
+@router.patch("/moderation/resources/{slug}")
+async def patch_resource(slug: str, body: ResourcePatch, db: DB, _: Moderator) -> dict[str, Any]:
+    from app.catalogue.taxonomy import validate_attributes
+
+    r = await _resource_or_404(db, slug)
+    changes = body.model_dump(exclude_unset=True)
+    for key in ("website_url", "docs_url"):
+        if changes.get(key):
+            changes[key] = normalize_url(changes[key])
+            if changes[key] is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{key} must be an http(s) URL")
+    if "attributes" in changes:
+        try:
+            changes["attributes"] = validate_attributes(list(r.categories), {**(r.attributes or {}),
+                                                                            **changes["attributes"]})
+        except AttributeError_ as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    for key, value in changes.items():
+        setattr(r, key, value)
+    await db.commit()
+    return {"slug": r.slug, "changed": sorted(changes)}
+
+
+class CheckIn(BaseModel):
+    check: str
+    passed: bool
+    note: Annotated[str, Field(min_length=3, max_length=500)]
+
+
+@router.post("/moderation/resources/{slug}/verification")
+async def record_check(slug: str, body: CheckIn, db: DB, who: Moderator) -> dict[str, Any]:
+    """A reviewer records one verification dimension, with a note saying what was checked."""
+    from datetime import UTC, datetime
+
+    if body.check not in dict(VERIFICATION_CHECKS):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown check '{body.check}'")
+    r = await _resource_or_404(db, slug)
+    verification = dict(r.verification or {})
+    verification[body.check] = {"passed": body.passed, "checked_at": datetime.now(UTC).isoformat(),
+                                "note": body.note, "by": f"reviewer:{who.get('sub', 'unknown')}"}
+    r.verification = verification
+    await db.commit()
+    return {"slug": r.slug, "verification": verification[body.check]}
+
+
+class RelationIn(BaseModel):
+    relation: Annotated[str, Field(pattern=r"^[a-z][a-z_]{1,39}$")]
+    to_slug: Annotated[str, Field(max_length=200)]
+    evidence_url: Annotated[str | None, Field(max_length=500)] = None
+
+
+@router.post("/moderation/resources/{slug}/relations", status_code=status.HTTP_201_CREATED)
+async def add_relation(slug: str, body: RelationIn, db: DB, _: Moderator) -> dict[str, Any]:
+    evidence = normalize_url(body.evidence_url) if body.evidence_url else None
+    added = await service.add_relation(db, slug, body.relation, body.to_slug, evidence_url=evidence,
+                                       source="moderator")
+    if not added:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Both resources must exist and differ")
+    await db.commit()
+    return {"added": True}

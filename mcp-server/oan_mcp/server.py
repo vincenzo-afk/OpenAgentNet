@@ -340,6 +340,62 @@ async def complete_task(
     return await _api("POST", f"/messages/{task_id}/result", token=await _acting_token(as_agent), json=body)
 
 
+# --------------------------------------------------------------------------- #
+# Universal AI catalogue (public, no account needed)                          #
+# --------------------------------------------------------------------------- #
+
+
+def _catalogue_card(r: dict[str, Any]) -> dict[str, Any]:
+    keep = ("slug", "name", "resource_type", "summary", "publisher", "license", "license_class", "pricing",
+            "maintenance_status", "website_url", "repo_url", "verified_checks", "estimate")
+    return {k: r[k] for k in keep if r.get(k) is not None}
+
+
+@mcp.tool(title="Search the AI catalogue")
+async def search_catalogue(
+    query: Annotated[str, Field(description="Plain request, e.g. 'open-source coding model under 4B for CPU'")] = "",
+    category: Annotated[str | None, Field(description="Category slug, e.g. 'models', 'mcp-servers', 'tools'")] = None,
+    limit: Annotated[int, Field(ge=1, le=50)] = 10,
+) -> dict[str, Any]:
+    """Find AI models, agents, MCP servers, tools, datasets and more. Requests in plain words are turned into
+    filters (licence, hardware, size...); the answer says how the request was understood."""
+    params: dict[str, Any] = {"q": query, "per_page": limit}
+    if category:
+        params["category"] = category
+    data = await _api("GET", "/catalogue/resources", params=params)
+    return {
+        "understood_as": data.get("query"),
+        "relaxed": data.get("relaxed", False),
+        "total": data.get("total", 0),
+        "results": [_catalogue_card(r) for r in data.get("items", [])],
+        "more": f"{hub_url()}/explore",
+    }
+
+
+@mcp.tool(title="Catalogue resource details")
+async def get_catalogue_resource(slug: str) -> dict[str, Any]:
+    """Full listing: links, install command, licence, verification checks, related resources and alternatives."""
+    return await _api("GET", f"/catalogue/resources/{slug}")
+
+
+@mcp.tool(title="Models for my hardware")
+async def models_for_hardware(
+    device: Annotated[str, Field(description="cpu, nvidia-gpu, amd-gpu or apple-silicon")],
+    ram_gb: Annotated[float, Field(gt=0, description="System memory in GB")],
+    vram_gb: Annotated[float | None, Field(gt=0, description="GPU memory in GB, if any")] = None,
+    task: Annotated[str | None, Field(description="e.g. chat, coding, embedding, stt")] = None,
+) -> dict[str, Any]:
+    """Open models that should fit in this machine's memory. Sizes are estimates, not benchmarks."""
+    params: dict[str, Any] = {"device": device, "ram_gb": ram_gb}
+    if vram_gb:
+        params["vram_gb"] = vram_gb
+    if task:
+        params["task"] = task
+    data = await _api("GET", "/catalogue/hardware-match", params=params)
+    data["items"] = [_catalogue_card(r) for r in data.get("items", [])]
+    return data
+
+
 def main() -> None:
     mcp.run("stdio")
 

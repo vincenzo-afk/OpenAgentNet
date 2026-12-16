@@ -20,6 +20,7 @@ from app.catalogue.identity import (
     slugify,
     verification_summary,
 )
+from app.catalogue import semantic
 from app.catalogue.query import ParsedQuery, parse_query
 from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, validate_attributes
 from app.models.catalogue import (
@@ -147,17 +148,24 @@ def range_condition(key: str, low: float | None, high: float | None):
     return and_(*conds)
 
 
-def _text_condition(text: str):
+SEMANTIC_MAX_DISTANCE = 0.45  # cosine distance; closer listings count as matches even without shared words
+
+
+def _text_condition(text: str, vector: list[float] | None = None):
     tsq = func.websearch_to_tsquery("english", text)
-    match = or_(
+    matches = [
         R.search_vector.op("@@")(tsq),
         func.similarity(R.name, text) > 0.3,
         R.name.ilike(f"%{_escape_like(text)}%"),
-    )
+    ]
     score = func.ts_rank_cd(R.search_vector, tsq) + func.similarity(R.name, text) * 2 + case(
         (func.lower(R.name) == text.lower(), 5.0), else_=0.0
     )
-    return match, score
+    if vector is not None:
+        distance = R.embedding.cosine_distance(vector)
+        matches.append(distance < SEMANTIC_MAX_DISTANCE)
+        score = score + func.coalesce(1 - distance, 0) * 2
+    return or_(*matches), score
 
 
 def _escape_like(text: str) -> str:
@@ -169,6 +177,7 @@ def build_conditions(
     *,
     subcategory: str | None,
     use_text: bool = True,
+    vector: list[float] | None = None,
 ):
     conds = [R.hidden.is_(False)]
     if parsed.category:
@@ -183,7 +192,7 @@ def build_conditions(
         conds.append(range_condition(key, low, high))
     score = None
     if use_text and parsed.text:
-        match, score = _text_condition(parsed.text)
+        match, score = _text_condition(parsed.text, vector)
         conds.append(match)
     return conds, score
 
@@ -225,14 +234,16 @@ async def search(
     for key, bounds in (ranges or {}).items():
         parsed.ranges[key] = bounds
 
-    conds, score = build_conditions(parsed, subcategory=subcategory)
+    vector = await semantic.query_vector(parsed.text) if parsed.text else None
+    conds, score = build_conditions(parsed, subcategory=subcategory, vector=vector)
     total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
     relaxed = False
     if total == 0 and q and understand and parsed.understood:
         # The interpretation over-constrained the search: fall back to the words as typed.
         parsed = ParsedQuery(text=" ".join(q.split()), category=category, filters=dict(filters or {}),
                              ranges=dict(ranges or {}))
-        conds, score = build_conditions(parsed, subcategory=subcategory)
+        vector = await semantic.query_vector(parsed.text) if parsed.text else None
+        conds, score = build_conditions(parsed, subcategory=subcategory, vector=vector)
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
         relaxed = True
 
@@ -250,6 +261,7 @@ async def search(
         "per_page": per_page,
         "pages": (total + per_page - 1) // per_page,
         "items": [card(r) for r in rows],
+        "semantic": vector is not None,
     }
     if with_facets and parsed.category:
         result["facets"] = await facet_counts(db, conds, parsed.category)

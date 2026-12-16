@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -29,6 +30,9 @@ from app.models.base import Base
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+EMBEDDING_DIM = 768
 
 
 class CatalogueResource(Base):
@@ -80,6 +84,9 @@ class CatalogueResource(Base):
     hidden: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     search_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Optional meaning-based search (see app/catalogue/semantic.py); NULL until `python -m app.catalogue embed`.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True, deferred=True)
+    embedding_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     search_vector = mapped_column(
         TSVECTOR, Computed("to_tsvector('english'::regconfig, search_text)", persisted=True)
     )

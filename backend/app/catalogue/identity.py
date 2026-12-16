@@ -26,6 +26,8 @@ VERIFICATION_CHECKS: tuple[tuple[str, str], ...] = (
 OPEN_SOURCE_LICENSES = {
     "mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "mpl-2.0", "gpl-2.0", "gpl-3.0", "lgpl-2.1",
     "lgpl-3.0", "agpl-3.0", "isc", "unlicense", "postgresql", "zlib", "cc0-1.0", "epl-2.0", "0bsd",
+    # open data licences (datasets)
+    "cc-by-4.0", "cc-by-sa-4.0", "odc-by", "pddl",
 }
 SOURCE_AVAILABLE_LICENSES = {"bsl-1.1", "busl-1.1", "elastic-2.0", "sspl-1.0", "sustainable-use", "fair-code"}
 

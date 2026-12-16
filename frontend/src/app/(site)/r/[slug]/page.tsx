@@ -259,6 +259,14 @@ export default async function ResourcePage({ params }: Props) {
       {r.alternatives.length > 0 && (
         <section className="s-res-section">
           <h2>Alternatives</h2>
+          <p>
+            <Link
+              className="s-link"
+              href={`/compare?slugs=${[r.slug, ...r.alternatives.slice(0, 3).map((a) => a.slug)].join(",")}`}
+            >
+              Compare with alternatives →
+            </Link>
+          </p>
           <ResourceGrid items={r.alternatives} />
         </section>
       )}

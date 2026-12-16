@@ -3,6 +3,8 @@
     python -m app.catalogue seed                       # load the editorial starter set
     python -m app.catalogue ingest huggingface --limit 200
     python -m app.catalogue ingest mcp-registry --limit 500
+    python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
+    python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
 """
 
 from __future__ import annotations
@@ -10,9 +12,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+from datetime import timedelta
 
 from app.catalogue import service
 from app.catalogue.connectors import CONNECTORS, ingest
+from app.catalogue.enrich import refresh
 from app.catalogue.seed_data import RELATIONS, SEED
 from app.core.database import get_session_factory
 
@@ -42,6 +46,21 @@ async def run_ingest(source: str, limit: int) -> dict:
         await connector.client.aclose()
 
 
+async def run_embed() -> dict:
+    from app.catalogue import semantic
+
+    if not semantic.enabled():
+        raise SystemExit("Set CATALOGUE_EMBEDDING_URL (e.g. http://localhost:11434/v1 for Ollama) first.")
+    async with get_session_factory()() as db:
+        return await semantic.embed_missing(db)
+
+
+async def run_refresh(limit: int, days: int, links: bool) -> dict:
+    async with get_session_factory()() as db:
+        stats = await refresh(db, limit=limit, older_than=timedelta(days=days), check_links=links)
+        return stats.to_dict()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.catalogue")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -49,8 +68,21 @@ def main() -> None:
     ing = sub.add_parser("ingest", help="pull resources from an external source")
     ing.add_argument("source", choices=sorted(CONNECTORS))
     ing.add_argument("--limit", type=int, default=200)
+    ref = sub.add_parser("refresh", help="re-check listings against GitHub, PyPI, npm and their own links")
+    ref.add_argument("--limit", type=int, default=100)
+    ref.add_argument("--older-than-days", type=int, default=7)
+    ref.add_argument("--no-links", action="store_true")
+    sub.add_parser("embed", help="compute embeddings for meaning-based search")
     args = parser.parse_args()
-    result = asyncio.run(seed() if args.cmd == "seed" else run_ingest(args.source, args.limit))
+    if args.cmd == "embed":
+        job = run_embed()
+    elif args.cmd == "seed":
+        job = seed()
+    elif args.cmd == "ingest":
+        job = run_ingest(args.source, args.limit)
+    else:
+        job = run_refresh(args.limit, args.older_than_days, not args.no_links)
+    result = asyncio.run(job)
     print(json.dumps(result, indent=2))
 
 
