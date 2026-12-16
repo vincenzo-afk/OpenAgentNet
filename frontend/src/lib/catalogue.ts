@@ -104,14 +104,19 @@ export interface SearchResult {
   facets?: Record<string, Record<string, number>>;
 }
 
-async function get<T>(path: string, revalidate = 300): Promise<T | null> {
+/**
+ * `null` means the API answered 404 (the thing does not exist); `undefined`
+ * means the API could not be reached, so pages show "unavailable" instead of
+ * a 404 that would make search engines drop them during an outage.
+ */
+async function get<T>(path: string, revalidate = 300): Promise<T | null | undefined> {
   try {
     const resp = await fetch(`${CATALOGUE_API}${path}`, { next: { revalidate } });
     if (resp.status === 404) return null;
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (!resp.ok) return undefined;
     return (await resp.json()) as T;
   } catch {
-    return null;
+    return undefined;
   }
 }
 

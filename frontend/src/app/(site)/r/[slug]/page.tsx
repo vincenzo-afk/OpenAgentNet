@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getCategory, getResource, label, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -27,6 +28,7 @@ const safe = (url: string | null | undefined) => (url && /^https?:\/\//i.test(ur
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const r = await getResource(slug);
+  if (r === undefined) return { title: "Explore — OpenAgentNet", robots: { index: false } };
   if (!r) return { title: "Resource not found — OpenAgentNet" };
   const title = `${r.name}${r.publisher ? ` by ${r.publisher}` : ""} — OpenAgentNet`;
   return {
@@ -72,6 +74,7 @@ function OfficialLinks({ r }: { r: ResourceDetail }) {
 export default async function ResourcePage({ params }: Props) {
   const { slug } = await params;
   const r = await getResource(slug);
+  if (r === undefined) return <Unavailable />;
   if (!r) notFound();
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));

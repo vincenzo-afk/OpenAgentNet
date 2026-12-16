@@ -5,6 +5,7 @@ import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/ca
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { getCategory, searchResources, type Params } from "@/lib/catalogue";
+import { Unavailable } from "@/components/catalogue/Unavailable";
 
 type Props = { params: Promise<{ category: string }>; searchParams: Promise<Params> };
 
@@ -12,6 +13,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { category } = await params;
   const query = await searchParams;
   const cat = await getCategory(category);
+  if (cat === undefined) return { title: "Explore — OpenAgentNet", robots: { index: false } };
   if (!cat) return { title: "Category not found — OpenAgentNet" };
   const filtered = Object.keys(query).some((k) => /^(f|min|max)\.|^q$|^sort$/.test(k));
   return {
@@ -28,6 +30,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const { category } = await params;
   const query = await searchParams;
   const cat = await getCategory(category);
+  if (cat === undefined) return <Unavailable />;
   if (!cat) notFound();
   const base = `/explore/${cat.slug}`;
   const q = typeof query.q === "string" ? query.q : "";
