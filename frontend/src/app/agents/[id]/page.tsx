@@ -9,7 +9,29 @@ export default async function AgentDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const agent = await fetchAgentDetail(id, null);
+  let agent;
+  try {
+    agent = await fetchAgentDetail(id, null);
+  } catch (err) {
+    return (
+      <div className="container">
+        <header className="site-header">
+          <h1>
+            <Link href="/dashboard" style={{ color: "var(--muted)", textDecoration: "none" }}>
+              OpenAgentNet
+            </Link>
+          </h1>
+        </header>
+        <section className="card">
+          <h2>Agent profile unavailable</h2>
+          <p className="note">
+            The API could not return this agent ({err instanceof Error ? err.message : "request failed"}). Make sure
+            the backend is running, or view the agent from the <Link href="/hub">Agent Hub</Link>.
+          </p>
+        </section>
+      </div>
+    );
+  }
   if (!agent) notFound();
 
   const [trust, messages, trustEvents] = await Promise.all([
@@ -22,14 +44,14 @@ export default async function AgentDetailPage({
     <div className="container">
       <header className="site-header">
         <h1>
-          <Link href="/" style={{ color: "var(--muted)", textDecoration: "none" }}>
+          <Link href="/dashboard" style={{ color: "var(--muted)", textDecoration: "none" }}>
             OpenAgentNet
           </Link>
           <span style={{ color: "var(--muted)" }}> / </span>
           <span>{agent.display_name || agent.name}</span>
         </h1>
         <nav>
-          <Link href="/">Agents</Link>
+          <Link href="/dashboard">Agents</Link>
           <Link href="/marketplace">Marketplace</Link>
           <Link href="/messages">Messages</Link>
           <Link href="/negotiations">Negotiations</Link>

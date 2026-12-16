@@ -90,5 +90,17 @@ jobs:
       - run: npm install -g pnpm@11.21.0 && pnpm --version
       - run: pnpm install --no-frozen-lockfile
         working-directory: frontend
+      - run: pnpm lint
+        working-directory: frontend
       - run: pnpm build
         working-directory: frontend
+
+  mcp-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "mcp-server[test]"
+      - run: pytest -q mcp-server/tests

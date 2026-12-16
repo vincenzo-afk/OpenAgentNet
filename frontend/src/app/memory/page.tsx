@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8000/v1";
@@ -127,12 +128,12 @@ export default function MemoryPage() {
           Open<span>AgentNet</span> — Shared Memory
         </h1>
         <nav>
-          <a href="/">Agents</a>
-          <a href="/marketplace">Marketplace</a>
-          <a href="/messages">Messages</a>
-          <a href="/negotiations">Negotiations</a>
-          <a href="/memory">Memory</a>
-          <a href="/workflows">Workflows</a>
+          <Link href="/dashboard">Agents</Link>
+          <Link href="/marketplace">Marketplace</Link>
+          <Link href="/messages">Messages</Link>
+          <Link href="/negotiations">Negotiations</Link>
+          <Link href="/memory">Memory</Link>
+          <Link href="/workflows">Workflows</Link>
         </nav>
       </header>
 

@@ -51,3 +51,18 @@ class TokenRefreshRequest(BaseModel):
 class TokenRefreshResponse(BaseModel):
     api_token: str
     expires_at: str
+
+
+class KeyAuthRequest(BaseModel):
+    """Proof-of-possession login: sign ``oan-auth:{agent_id}:{timestamp}``."""
+
+    agent_id: str
+    timestamp: str
+    signature: str
+
+
+class KeyAuthResponse(BaseModel):
+    agent_id: str
+    did: str
+    api_token: str
+    expires_at: str

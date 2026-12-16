@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.agents import router as agents_router
 from app.api.v1.common import router as common_router
+from app.api.v1.public import router as public_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.federation import router as federation_router
 from app.api.v1.marketplace import router as marketplace_router
@@ -84,6 +85,7 @@ app.include_router(memory_router, prefix=prefix)
 app.include_router(marketplace_router, prefix=prefix)
 app.include_router(privacy_router, prefix=prefix)
 app.include_router(common_router, prefix=prefix)
+app.include_router(public_router, prefix=prefix)
 
 
 @app.get("/metrics", include_in_schema=False, response_class=PlainTextResponse)

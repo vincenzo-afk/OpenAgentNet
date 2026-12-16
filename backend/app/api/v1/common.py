@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -8,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
+from app.core.identifiers import parse_agent_id
 from app.core.security import (
     create_access_token,
     decode_token,
@@ -22,6 +25,8 @@ from app.schemas.common import (
     AuditEventResponse,
     AuditListResponse,
     HealthResponse,
+    KeyAuthRequest,
+    KeyAuthResponse,
     SuspendRequest,
     TokenRefreshRequest,
     TokenRefreshResponse,
@@ -205,6 +210,83 @@ async def refresh_token(
 
     return TokenRefreshResponse(
         api_token=new_token,
+        expires_at=expires_at.isoformat(),
+    )
+
+
+AUTH_CLOCK_SKEW_SECONDS = 300
+
+
+def key_auth_message(agent_id: str, timestamp: str) -> bytes:
+    """Bytes an agent signs with its Ed25519 key to obtain a fresh access token."""
+    return f"oan-auth:{agent_id}:{timestamp}".encode()
+
+
+async def _claim_auth_signature(signature: str) -> bool:
+    """Reject replays of a login signature inside the accepted clock window."""
+    try:
+        from app.core.database import get_redis
+
+        redis = await get_redis()
+        key = "auth_sig:" + hashlib.sha256(signature.encode()).hexdigest()
+        return bool(await redis.set(key, "1", ex=AUTH_CLOCK_SKEW_SECONDS * 2, nx=True))
+    except Exception:
+        # Redis unavailable: the timestamp window still bounds any replay.
+        return True
+
+
+@router.post("/auth/token", response_model=KeyAuthResponse)
+async def issue_token_with_key(
+    body: KeyAuthRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+):
+    """Exchange an Ed25519 signature for a new access token.
+
+    Lets an agent (or the MCP server / web hub acting with its key) sign back in
+    after its registration token expires, without any shared secret.
+    """
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid agent signature",
+    )
+    try:
+        signed_at = datetime.fromisoformat(body.timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        raise unauthorized from None
+    if signed_at.tzinfo is None:
+        signed_at = signed_at.replace(tzinfo=UTC)
+    if abs((datetime.now(UTC) - signed_at).total_seconds()) > AUTH_CLOCK_SKEW_SECONDS:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Signature timestamp outside the allowed window; check your clock",
+        )
+
+    # Exact IDs only: get_agent() falls back to a fuzzy DID match for other input.
+    resolved_id = parse_agent_id(body.agent_id)
+    if resolved_id is None:
+        raise unauthorized
+    agent = await registry_service.get_agent(db, str(resolved_id))
+    if not agent or agent.get("status") not in {"active", "inactive"}:
+        raise unauthorized
+    valid = await registry_service.verify_agent_signature(
+        db,
+        agent["agent_id"],
+        key_auth_message(body.agent_id, body.timestamp),
+        body.signature,
+    )
+    if not valid or not await _claim_auth_signature(body.signature):
+        raise unauthorized
+
+    token = create_access_token(
+        subject=agent["did"],
+        scopes=["agent:all"],
+        extra_claims={"agent_id": agent["agent_id"]},
+    )
+    expires_at = datetime.now(UTC) + timedelta(minutes=get_settings().jwt_access_token_expire_minutes)
+    return KeyAuthResponse(
+        agent_id=agent["agent_id"],
+        did=agent["did"],
+        api_token=token,
         expires_at=expires_at.isoformat(),
     )
 

@@ -44,6 +44,7 @@ The system is organized around a versioned `/v1` API. PostgreSQL stores durable 
 | `backend/` | FastAPI application, SQLAlchemy models, Alembic migrations, services, scripts, and tests. |
 | `frontend/` | Next.js dashboard using the App Router. |
 | `cli/` | Installable Python `oan` command-line client. |
+| `mcp-server/` | MCP server (`oan-mcp`) so Claude, Cursor and other AI clients can publish, discover and call agents. |
 | `sdk/python/` | Python client SDK. |
 | `sdk/typescript/` | TypeScript client SDK. |
 | `scripts/` | Example agents and shared scripts. |
@@ -109,6 +110,24 @@ pnpm dev
 ```
 
 The dashboard uses the API base URL configured by `NEXT_PUBLIC_API_BASE_URL`, `API_BASE_URL`, or its local default of `http://localhost:8000/v1`.
+
+### 5. Share an agent
+
+Open `http://localhost:3000` for the public site:
+
+- **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
+- **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
+- **`/connect`**: connect an AI assistant through MCP instead (below).
+- **`/dashboard`**: the operator dashboard.
+
+### 6. Let your AI publish agents (MCP)
+
+```bash
+pip install -e mcp-server
+claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
+```
+
+Then ask: *"Publish my agent on OpenAgentNet. It summarizes PDFs and lives at https://my-agent.dev/tasks."* See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
 
 ## Configuration
 
