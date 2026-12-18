@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { getCategory, getResource, label, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
+import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -111,7 +111,14 @@ export default async function ResourcePage({ params }: Props) {
           {r.maintenance_status === "archived" && <span className="s-res-flag">archived</span>}
         </div>
         <h1>{r.name}</h1>
-        {r.publisher && <p className="s-res-pub">by {r.publisher}</p>}
+        {r.publisher && (
+          <p className="s-res-pub">
+            by{" "}
+            <Link href={`/publishers/${publisherSlug(r.publisher)}`} className="s-link">
+              {r.publisher}
+            </Link>
+          </p>
+        )}
         <p className="s-lead">{r.summary}</p>
         <OfficialLinks r={r} />
         {r.network_agent_id && (
@@ -201,6 +208,18 @@ export default async function ResourcePage({ params }: Props) {
                   <dd>{r.version}</dd>
                 </div>
               )}
+              {(r.versions?.length ?? 0) > 1 && (
+                <div>
+                  <dt>Earlier versions seen</dt>
+                  <dd>
+                    {r.versions
+                      .filter((v) => v.version !== r.version)
+                      .slice(0, 6)
+                      .map((v) => `${v.version}${v.seen_at ? ` (${v.seen_at.slice(0, 10)})` : ""}`)
+                      .join(", ")}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Maintenance</dt>
                 <dd>{label(r.maintenance_status)}</dd>
@@ -261,6 +280,14 @@ export default async function ResourcePage({ params }: Props) {
           </section>
         </aside>
       </div>
+
+      {(r.works_with?.length ?? 0) > 0 && (
+        <section className="s-res-section">
+          <h2>Often used with</h2>
+          <p className="s-muted">From curated collections that include {r.name}.</p>
+          <ResourceGrid items={r.works_with} />
+        </section>
+      )}
 
       {r.alternatives.length > 0 && (
         <section className="s-res-section">

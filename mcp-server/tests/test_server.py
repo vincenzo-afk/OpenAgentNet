@@ -154,3 +154,10 @@ async def test_catalogue_tools_are_public(api):
     await server.models_for_hardware(device="cpu", ram_gb=16, task="coding")
     assert api.calls[-1][1] == "/catalogue/hardware-match"
     assert api.calls[-1][3]["params"] == {"device": "cpu", "ram_gb": 16, "task": "coding"}
+
+
+async def test_recommend_stack_is_public(api):
+    await server.recommend_stack(goal="voice", self_hosted=True)
+    method, path, token, kwargs = api.calls[-1]
+    assert (path, token) == ("/catalogue/stack", None)
+    assert kwargs["params"] == {"goal": "voice", "self_hosted": "true"}

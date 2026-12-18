@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
+import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { getCategory, searchResources, type Params } from "@/lib/catalogue";
@@ -75,7 +76,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             {q && <Interpretation result={results} base={base} q={q} />}
             <SortBar base={base} params={query} total={results.total} />
             {results.items.length ? (
+              <ClickTracker q={q}>
               <ResourceGrid items={results.items} />
+            </ClickTracker>
             ) : (
               <p className="s-empty">
                 No {cat.name.toLowerCase()} match these filters yet.{" "}

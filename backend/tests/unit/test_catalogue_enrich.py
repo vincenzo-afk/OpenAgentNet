@@ -186,6 +186,9 @@ async def test_packages_check_integrity_and_osv():
             class R:
                 def scalar_one_or_none(self):
                     return None
+
+                def first(self):
+                    return None
             return R()
 
         def add(self, _):
@@ -264,3 +267,101 @@ async def test_claim_never_fetches_private_or_plain_http():
 async def test_agent_tokens_cannot_publish():
     with pytest.raises(HTTPException):
         await require_scope("catalogue:publish")({"scopes": ["agent:all"]})
+
+
+# --------------------------------------------- publishers / quality / stack / highlights
+
+from app.catalogue import insights  # noqa: E402
+
+
+class _Any:
+    """Result stub that answers every SQLAlchemy result accessor."""
+
+    def __init__(self, rows=(), value=0):
+        self.rows, self.value = list(rows), value
+
+    def scalar(self):
+        return self.value
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return self.rows
+
+    def one(self):
+        return (self.value, self.value)
+
+    def first(self):
+        return self.rows[0] if self.rows else None
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
+class _ScriptDB:
+    def __init__(self, respond):
+        self.respond, self.sql = respond, []
+
+    async def execute(self, stmt):
+        text = str(stmt.compile(dialect=_pg.dialect()))
+        self.sql.append(text)
+        return self.respond(text)
+
+    def add(self, _):
+        pass
+
+    async def commit(self):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_publishers_group_spellings():
+    db = _ScriptDB(lambda sql: _Any(rows=[("Hugging Face", 5), ("hugging face", 2), ("Meta", 1)]))
+    pubs = await insights.publishers(db)
+    assert pubs[0] == {"slug": "hugging-face", "name": "Hugging Face", "count": 7}
+
+
+@pytest.mark.asyncio
+async def test_quality_counts_from_data_and_compiles():
+    db = _ScriptDB(lambda sql: _Any(rows=[("editorial", 4)], value=4))
+    q = await insights.quality(db)
+    assert q["resources"] == 4 and q["license_identified_pct"] == 100.0
+    assert len(q["verification"]) == 10 and q["search_last_30_days"]["success_pct"] == 100.0
+    assert any("count(distinct(catalogue_source_records.source))" in s.lower() for s in db.sql)
+
+
+@pytest.mark.asyncio
+async def test_stack_applies_constraints_and_unknown_goal():
+    db = _ScriptDB(lambda sql: _Any())
+    out = await insights.stack(db, "rag", open_source=True, self_hosted=True)
+    assert [layer["key"] for layer in out["layers"]] == ["parse", "embed", "store", "framework", "eval"]
+    assert all("license_class IN" in s for s in db.sql)
+    assert await insights.stack(db, "nope") is None
+
+
+@pytest.mark.asyncio
+async def test_highlights_hide_trending_without_clicks():
+    db = _ScriptDB(lambda sql: _Any())
+    out = await insights.highlights(db)
+    assert [s["key"] for s in out["shelves"]] == ["recently_added"]  # empty shelves are dropped
+
+
+def test_github_and_npm_connectors_map():
+    from app.catalogue.connectors import GitHubTopics, NpmPackages
+    from app.catalogue.identity import dedupe_keys
+    from app.catalogue.service import prepare
+
+    g = GitHubTopics.map({"full_name": "acme/vec", "name": "vec", "description": "Vectors", "license":
+                          {"spdx_id": "NOASSERTION"}, "stargazers_count": 10, "topics": ["vector-database", "rust"],
+                          "owner": {"login": "acme"}, "homepage": "http://insecure.example"}, "vector-database")
+    p = prepare(g)
+    assert p["license"] is None and p["website_url"] is None and p["tags"] == ["rust"]
+    assert GitHubTopics.map({"full_name": "a/b", "fork": True}, "mcp-server") is None
+
+    n = NpmPackages.map({"package": {"name": "ai", "version": "5.0.0", "license": "Apache-2.0",
+                                     "links": {"repository": "git+https://github.com/vercel/ai.git"}},
+                         "downloads": {"monthly": 5}}, "ai-sdk")
+    p = prepare(n)
+    assert p["repo_url"] == "https://github.com/vercel/ai" and "npm:ai" in dedupe_keys(p)
+    assert NpmPackages.map({"package": {"name": "x"}, "flags": {"deprecated": "yes"}}, "llm") is None

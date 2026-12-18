@@ -387,7 +387,172 @@ class N8nTemplates(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, MCPRegistry, Smithery, N8nTemplates)}
+class GitHubTopics(Connector):
+    """Repositories tagged with AI topics, via the GitHub search API (most-starred first).
+
+    Unauthenticated search allows 10 requests a minute, so pages are spaced out;
+    set GITHUB_TOKEN for more. GitHub returns at most 1,000 results per topic.
+    """
+
+    name = "github"
+    API = "https://api.github.com/search/repositories"
+    TOPICS: dict[str, tuple[str, str]] = {
+        # topic: (category, subcategory)
+        "mcp-server": ("mcp-servers", "Community"),
+        "ai-agents": ("agents", "Open-source agents"),
+        "llm-inference": ("local-inference", "Inference engines"),
+        "vector-database": ("vector-databases", "Vector databases"),
+        "retrieval-augmented-generation": ("rag", "RAG frameworks"),
+        "llm-evaluation": ("evaluation", "Evaluation frameworks"),
+        "llm-observability": ("observability", "Tracing"),
+        "agent-skills": ("skills", "Skill collections"),
+        "ai-coding-assistant": ("coding-agents", "Open-source coding agents"),
+    }
+
+    def __init__(self, client: httpx.AsyncClient | None = None, *, delay: float = 6.5,
+                 topics: list[str] | None = None):
+        import os
+
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
+        if os.environ.get("GITHUB_TOKEN"):
+            headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+            delay = min(delay, 2.1)
+        super().__init__(client or httpx.AsyncClient(timeout=30, headers=headers), delay=delay)
+        self.topics = topics or list(self.TOPICS)
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        per_topic = max(1, limit // len(self.topics))
+        seen = 0
+        for topic in self.topics:
+            page, got = 1, 0
+            while got < per_topic and seen < limit and page <= 10:
+                n = min(100, per_topic - got)
+                data = await self._get(self.API, {"q": f"topic:{topic} archived:false", "sort": "stars",
+                                                  "order": "desc", "per_page": n, "page": page})
+                items = data.get("items") if isinstance(data, dict) else None
+                if not isinstance(items, list):
+                    raise SourceUnavailable("github: unexpected response shape")
+                for item in items:
+                    record = self.map(item, topic)
+                    if record:
+                        got += 1
+                        seen += 1
+                        yield record
+                if len(items) < n:
+                    break
+                page += 1
+                await asyncio.sleep(self.delay)
+            await asyncio.sleep(self.delay)
+
+    @classmethod
+    def map(cls, repo: dict[str, Any], topic: str) -> dict[str, Any] | None:
+        full = repo.get("full_name")
+        if not full or repo.get("fork") or repo.get("archived") or repo.get("private"):
+            return None
+        category, sub = cls.TOPICS[topic]
+        spdx = ((repo.get("license") or {}).get("spdx_id") or "").lower()
+        homepage = repo.get("homepage") or None
+        return {
+            "name": repo.get("name") or full.split("/")[-1],
+            "slug": "gh-" + slugify(full),
+            "resource_type": category,
+            "categories": [category],
+            "subcategories": [sub],
+            "summary": (repo.get("description") or "").strip()[:500],
+            "publisher": (repo.get("owner") or {}).get("login") or full.split("/")[0],
+            "repo_url": f"https://github.com/{full}",
+            "website_url": homepage if homepage and homepage.startswith("https://") else None,
+            "license": spdx if spdx and spdx != "noassertion" else None,
+            "pricing": "unknown",
+            "tags": [t for t in (repo.get("topics") or []) if t != topic][:12],
+            "attributes": {"github_stars": int(repo.get("stargazers_count") or 0)},
+            "popularity": int(repo.get("stargazers_count") or 0),
+            "source": "github",
+            "source_id": full,
+            "source_url": f"https://github.com/{full}",
+            "information_status": "extracted",
+            "released_at": _parse_dt(repo.get("created_at")),
+        }
+
+
+class NpmPackages(Connector):
+    """npm packages by keyword (``registry.npmjs.org/-/v1/search``)."""
+
+    name = "npm"
+    API = "https://registry.npmjs.org/-/v1/search"
+    KEYWORDS: dict[str, tuple[str, str]] = {
+        "mcp-server": ("mcp-servers", "Community"),
+        "ai-sdk": ("sdks", "TypeScript SDKs"),
+        "llm": ("sdks", "TypeScript SDKs"),
+    }
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        per_kw = max(1, limit // len(self.KEYWORDS))
+        seen = 0
+        for keyword in self.KEYWORDS:
+            offset = 0
+            while offset < per_kw and seen < limit:
+                size = min(250, per_kw - offset)
+                data = await self._get(self.API, {"text": f"keywords:{keyword}", "size": size, "from": offset,
+                                                  "popularity": 1.0})
+                objects = data.get("objects") if isinstance(data, dict) else None
+                if not isinstance(objects, list):
+                    raise SourceUnavailable("npm: unexpected response shape")
+                for obj in objects:
+                    record = self.map(obj, keyword)
+                    if record:
+                        seen += 1
+                        yield record
+                if len(objects) < size:
+                    break
+                offset += size
+                await asyncio.sleep(self.delay)
+
+    @classmethod
+    def map(cls, obj: dict[str, Any], keyword: str) -> dict[str, Any] | None:
+        pkg = obj.get("package") or {}
+        name = pkg.get("name")
+        if not name or (obj.get("flags") or {}).get("deprecated") or (obj.get("flags") or {}).get("insecure"):
+            return None
+        category, sub = cls.KEYWORDS[keyword]
+        links = pkg.get("links") or {}
+        repo = links.get("repository") or ""
+        repo = normalize_url(repo.removeprefix("git+")) if repo else None
+        homepage = links.get("homepage")
+        lic = pkg.get("license")
+        attrs: dict[str, Any] = {}
+        if category == "mcp-servers":
+            attrs["install"] = ["npm"]
+        else:
+            attrs["registry"] = ["npm"]
+        monthly = int((obj.get("downloads") or {}).get("monthly") or 0)
+        return {
+            "name": name,
+            "slug": "npm-" + slugify(name),
+            "resource_type": category,
+            "categories": [category],
+            "subcategories": [sub],
+            "summary": (pkg.get("description") or "").strip()[:500],
+            "publisher": ((pkg.get("publisher") or {}).get("username")) or name.split("/")[0].lstrip("@"),
+            "repo_url": repo,
+            "website_url": homepage if homepage and homepage.startswith("https://") and homepage != repo else None,
+            "package": {"npm": name},
+            "install": f"npm install {name}",
+            "version": pkg.get("version"),
+            "license": lic.lower() if isinstance(lic, str) else None,
+            "pricing": "free",
+            "tags": [k.lower() for k in (pkg.get("keywords") or []) if isinstance(k, str)][:12],
+            "attributes": attrs,
+            "popularity": monthly,
+            "source": "npm",
+            "source_id": name,
+            "source_url": links.get("npm") or f"https://www.npmjs.com/package/{name}",
+            "information_status": "extracted",
+            "released_at": _parse_dt(pkg.get("date")),
+        }
+
+
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages)}
 
 
 async def ingest(db: AsyncSession, connector: Connector, limit: int = 200) -> IngestStats:

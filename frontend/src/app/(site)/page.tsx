@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { getCategories } from "@/lib/catalogue";
+import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { getCategories, getHighlights } from "@/lib/catalogue";
 import { AgentField, CountUp, Reveal, Scramble, TiltCard } from "@/components/site/Effects";
 
 const VERBS = ["Register", "Discover", "Negotiate", "Orchestrate", "Remember", "Sign", "Trust"];
@@ -60,7 +61,7 @@ const TOOLS = [
   },
   { href: "/compare?slugs=ollama,llama-cpp,vllm", title: "Compare side by side", body: "Licence, pricing, maintenance and specs for up to four resources. Differences marked." },
   { href: "/collections", title: "Collections", body: "Hand-picked sets: AI on a laptop, a coding setup, self-hosted RAG, safe agents." },
-  { href: "/explore/claim", title: "Publish or claim", body: "Suggest what's missing, or prove you publish a listing and keep it up to date." },
+  { href: "/stack", title: "Build a stack", body: "Pick a goal. Get a model, runtime, tools and guardrails that fit together." },
 ];
 
 const STEPS = [
@@ -82,7 +83,7 @@ const STEPS = [
 ];
 
 export default async function Landing() {
-  const cats = await getCategories();
+  const [cats, highlights] = await Promise.all([getCategories(), getHighlights()]);
   const featured = FEATURED.map((slug) => cats?.categories.find((c) => c.slug === slug)).filter(
     (c): c is NonNullable<typeof c> => Boolean(c),
   );
@@ -182,6 +183,26 @@ export default async function Landing() {
           </Link>
         </p>
       </section>
+
+      {/* SHELVES: recently added, trending, popular, new */}
+      {highlights && highlights.shelves.length > 0 && (
+        <section className="s-section s-shelves" aria-label="Highlights from the catalogue">
+          {highlights.shelves.map((shelf) => (
+            <div key={shelf.key} className="s-shelf">
+              <div className="s-shelf-head">
+                <h2>{shelf.title}</h2>
+                {shelf.note && <span className="s-muted">{shelf.note}</span>}
+                {shelf.category && (
+                  <Link href={`/explore/${shelf.category}`} className="s-link">
+                    All →
+                  </Link>
+                )}
+              </div>
+              <ResourceGrid items={shelf.items.slice(0, 3)} />
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* STATEMENT */}
       <section className="s-section s-statement">

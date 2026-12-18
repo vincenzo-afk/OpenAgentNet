@@ -27,6 +27,7 @@ export default async function CollectionPage({ params }: Props) {
         </Link>
         <h1>{c.title}</h1>
         <p className="s-lead">{c.summary}</p>
+        {c.curator && <p className="s-count">Curated by {c.curator}</p>}
         {c.items.length >= 2 && (
           <Link className="s-link" href={`/compare?slugs=${c.items.slice(0, 4).map((i) => i.slug).join(",")}`}>
             Compare the first four →

@@ -193,6 +193,10 @@ class Enricher:
             fields = apply_package(resource, registry, data)
             await _record(db, resource, registry, name, url, fields)
             integrity_check(resource, registry, name, data)
+            if fields.get("version") and resource.id is not None:
+                from app.catalogue.service import record_version
+
+                await record_version(db, resource.id, str(fields["version"]), registry)
             if fields.get("version"):
                 await self.osv(resource, registry, name, fields["version"])
             done = True

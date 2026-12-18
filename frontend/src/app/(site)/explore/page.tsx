@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
+import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { getCategories, searchResources, type Params } from "@/lib/catalogue";
@@ -37,7 +38,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {cats && (
           <p className="s-count s-explore-total">
             {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
-            <Link href="/explore/submit">Suggest a resource</Link> · <a href="/feed.xml">Updates feed</a>
+            <Link href="/explore/submit">Suggest a resource</Link> · <Link href="/publishers">Publishers</Link> ·{" "}
+            <Link href="/explore/quality">Catalogue quality</Link> · <a href="/feed.xml">Updates feed</a>
           </p>
         )}
       </section>
@@ -54,7 +56,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Interpretation result={results} base="/explore" q={q} />
           <SortBar base="/explore" params={params} total={results.total} />
           {results.items.length ? (
-            <ResourceGrid items={results.items} />
+            <ClickTracker q={q}>
+              <ResourceGrid items={results.items} />
+            </ClickTracker>
           ) : (
             <p className="s-empty">
               Nothing found. Try fewer words, or <Link href="/explore/submit">suggest a resource</Link>.
@@ -70,6 +74,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             ["/collections", "Collections", "Hand-picked sets for common jobs."],
             ["/hardware", "What can my machine run?", "Open models that fit your memory."],
             ["/compare", "Compare", "Up to four resources side by side."],
+            ["/stack", "Build a stack", "A pick for every layer of your goal."],
             ["/explore/claim", "Publish or claim", "Keep your own listing up to date."],
           ].map(([href, title, body]) => (
             <Link key={href} href={href} className="s-tool" data-hover>

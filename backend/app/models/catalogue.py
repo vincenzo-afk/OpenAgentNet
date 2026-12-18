@@ -171,7 +171,59 @@ class CatalogueSubmission(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
-        CheckConstraint("kind IN ('new','correction','duplicate','claim')", name="ck_catalogue_submission_kind"),
+        CheckConstraint("kind IN ('new','correction','duplicate','claim','collection')", name="ck_catalogue_submission_kind"),
         CheckConstraint("status IN ('pending','accepted','rejected')", name="ck_catalogue_submission_status"),
         Index("ix_catalogue_submission_status", "status", "created_at"),
     )
+
+
+class CatalogueVersion(Base):
+    """Each version a source has reported for a listing, so changes stay visible."""
+
+    __tablename__ = "catalogue_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    resource_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("catalogue_resources.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("resource_id", "version", name="uq_catalogue_version"),
+        Index("ix_catalogue_version_resource", "resource_id", "seen_at"),
+    )
+
+
+class CatalogueSearchEvent(Base):
+    """Anonymous search and click events for catalogue quality metrics (no IP or user identifiers)."""
+
+    __tablename__ = "catalogue_search_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)  # search | click
+    query: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    total: Mapped[int | None] = mapped_column(BigInteger)
+    slug: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('search','click')", name="ck_catalogue_search_event_kind"),
+        Index("ix_catalogue_search_event_time", "created_at"),
+    )
+
+
+class CatalogueCollection(Base):
+    """Community collections, published once a moderator accepts them."""
+
+    __tablename__ = "catalogue_collections"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    resource_slugs: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
+    curator: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

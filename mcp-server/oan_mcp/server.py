@@ -396,6 +396,29 @@ async def models_for_hardware(
     return data
 
 
+@mcp.tool(title="Recommend an AI stack")
+async def recommend_stack(
+    goal: Annotated[str, Field(description="local-chat, rag, coding, agent-app, voice or automation")] = "rag",
+    open_source: bool = False,
+    self_hosted: bool = False,
+) -> dict[str, Any]:
+    """One to three picks per layer for a goal (e.g. RAG: parsing, embeddings, vector DB, framework, evaluation).
+    Starting points ranked by popularity, not tested combinations."""
+    params: dict[str, Any] = {"goal": goal}
+    if open_source:
+        params["open_source"] = "true"
+    if self_hosted:
+        params["self_hosted"] = "true"
+    data = await _api("GET", "/catalogue/stack", params=params)
+    return {
+        "title": data.get("title"),
+        "layers": [
+            {"layer": layer["label"], "why": layer["why"], "options": [_catalogue_card(r) for r in layer["items"]]}
+            for layer in data.get("layers", [])
+        ],
+    }
+
+
 def main() -> None:
     mcp.run("stdio")
 

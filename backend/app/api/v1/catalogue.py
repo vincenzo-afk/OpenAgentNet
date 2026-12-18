@@ -111,7 +111,7 @@ async def search_resources(
     if category and category not in BY_SLUG:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown category '{category}'")
     filters, ranges = parse_facet_params(list(request.query_params.multi_items()), category)
-    return await service.search(
+    result = await service.search(
         db,
         q=q,
         category=category,
@@ -124,6 +124,11 @@ async def search_resources(
         understand=understand,
         with_facets=facets,
     )
+    if q.strip() and page == 1:
+        from app.catalogue import insights
+
+        await insights.log_search(db, q.strip(), category, result["total"])
+    return result
 
 
 @router.get("/interpret")
@@ -162,8 +167,8 @@ async def hardware_match(
 
 
 @router.get("/collections")
-async def list_collections() -> dict[str, Any]:
-    return {"collections": [c.to_dict() for c in extras.COLLECTIONS]}
+async def list_collections(db: DB) -> dict[str, Any]:
+    return {"collections": await extras.all_collections(db)}
 
 
 @router.get("/collections/{slug}")
@@ -193,7 +198,67 @@ async def get_resource(slug: str, db: DB) -> dict[str, Any]:
     data = await service.get_resource(db, slug)
     if data is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
+    r = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalar_one()
+    data["works_with"] = await extras.works_with(db, r)
     return data
+
+
+@router.get("/publishers")
+async def list_publishers(db: DB) -> dict[str, Any]:
+    from app.catalogue import insights
+
+    return {"publishers": await insights.publishers(db)}
+
+
+@router.get("/publishers/{slug}")
+async def get_publisher(slug: str, db: DB) -> dict[str, Any]:
+    from app.catalogue import insights
+
+    data = await insights.publisher(db, slug)
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Publisher not found")
+    return data
+
+
+@router.get("/highlights")
+async def highlights(db: DB) -> dict[str, Any]:
+    """Shelves for the homepage: recently added, trending (from real clicks), popular and new."""
+    from app.catalogue import insights
+
+    return await insights.highlights(db)
+
+
+@router.get("/quality")
+async def quality(db: DB) -> dict[str, Any]:
+    """Catalogue quality, counted from the data: coverage, freshness, verification, search success."""
+    from app.catalogue import insights
+
+    return await insights.quality(db)
+
+
+@router.get("/stack")
+async def stack(
+    db: DB, goal: str = "rag", open_source: bool = False, self_hosted: bool = False,
+) -> dict[str, Any]:
+    from app.catalogue import insights
+
+    data = await insights.stack(db, goal, open_source=open_source, self_hosted=self_hosted)
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown goal; use one of {', '.join(insights.GOALS)}")
+    return {**data, "goals": {k: v[0] for k, v in insights.GOALS.items()}}
+
+
+class ClickIn(BaseModel):
+    slug: Annotated[str, Field(max_length=200)]
+    q: Annotated[str | None, Field(max_length=200)] = None
+
+
+@router.post("/events/click", status_code=status.HTTP_204_NO_CONTENT)
+async def click(body: ClickIn, db: DB) -> None:
+    """A search result was opened (anonymous; feeds click-through and trending)."""
+    from app.catalogue import insights
+
+    await insights.log_click(db, body.slug, body.q)
 
 
 @router.get("/verification-checks")
@@ -219,7 +284,7 @@ async def sitemap(db: DB) -> dict[str, Any]:
 
 
 class SubmissionIn(BaseModel):
-    kind: Literal["new", "correction", "duplicate", "claim"]
+    kind: Literal["new", "correction", "duplicate", "claim", "collection"]
     resource_slug: Annotated[str | None, Field(max_length=200)] = None
     payload: dict[str, Any] = Field(default_factory=dict)
     note: Annotated[str | None, Field(max_length=2000)] = None
@@ -235,6 +300,18 @@ async def submit(body: SubmissionIn, db: DB) -> dict[str, Any]:
             service.prepare({**body.payload, "source": "community"})
         except (ValueError, AttributeError_) as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    elif body.kind == "collection":
+        title = str(body.payload.get("title") or "").strip()
+        slugs = body.payload.get("slugs")
+        if not (3 <= len(title) <= 120) or not isinstance(slugs, list) or not 2 <= len(slugs) <= 30:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                "A collection needs a title (3-120 characters) and 2-30 listing slugs")
+        found = set((await db.execute(
+            select(CatalogueResource.slug).where(CatalogueResource.slug.in_([str(x) for x in slugs]))
+        )).scalars())
+        missing = [str(x) for x in slugs if str(x) not in found]
+        if missing:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown listings: {', '.join(missing[:10])}")
     elif not body.resource_slug:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "resource_slug is required for this kind")
     if body.resource_slug:
@@ -315,6 +392,22 @@ async def review_submission(submission_id: str, body: ReviewIn, db: DB, _: Moder
         except (ValueError, AttributeError_) as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
         result.update({"resource_slug": resource.slug, "action": action})
+    elif body.decision == "accept" and sub.kind == "collection":
+        from app.catalogue.identity import slugify
+        from app.models.catalogue import CatalogueCollection
+
+        base = slugify(str(sub.payload.get("title", "collection")))[:80] or "collection"
+        slug, n = base, 2
+        while slug in extras.COLLECTIONS_BY_SLUG or (
+            await db.execute(select(CatalogueCollection.id).where(CatalogueCollection.slug == slug))
+        ).first():
+            slug, n = f"{base}-{n}", n + 1
+        db.add(CatalogueCollection(
+            slug=slug, title=str(sub.payload["title"])[:120], summary=str(sub.payload.get("summary") or "")[:500],
+            resource_slugs=[str(x) for x in sub.payload.get("slugs", [])][:30],
+            curator=str(sub.payload.get("curator") or "")[:80] or None,
+        ))
+        result["collection_slug"] = slug
     sub.status = "accepted" if body.decision == "accept" else "rejected"
     sub.reviewed_at = datetime.now(UTC)
     await db.commit()

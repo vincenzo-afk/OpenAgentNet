@@ -16,7 +16,22 @@ function highlight(attrs: Record<string, unknown>): string[] {
   return out.slice(0, 3);
 }
 
+/** Name the popularity number by what the source actually counts. */
+export function popularityText(r: Card): string | null {
+  const stars = Number(r.attributes?.github_stars);
+  const unit: Record<string, string> = {
+    huggingface: "downloads",
+    npm: "downloads / month",
+    smithery: "uses",
+    "n8n-templates": "views",
+  };
+  if (unit[r.source] && r.popularity > 0) return `${formatCount(r.popularity)} ${unit[r.source]}`;
+  if (stars > 0) return `${formatCount(stars)} GitHub stars`;
+  return null;
+}
+
 export function ResourceCard({ r }: { r: Card }) {
+  const pop = popularityText(r);
   const chips = highlight(r.attributes);
   return (
     <Link href={`/r/${r.slug}`} className="s-res" data-hover>
@@ -25,7 +40,13 @@ export function ResourceCard({ r }: { r: Card }) {
         {r.maintenance_status === "archived" && <span className="s-res-flag">archived</span>}
         {r.network_agent_id && <span className="s-res-flag is-net">network agent</span>}
       </div>
-      <h3>{r.name}</h3>
+      <h3>
+        {r.logo_url && (
+          // eslint-disable-next-line @next/next/no-img-element -- served by GitHub, never mirrored
+          <img src={r.logo_url} alt="" width={22} height={22} loading="lazy" className="s-res-logo" />
+        )}
+        {r.name}
+      </h3>
       {r.publisher && <p className="s-res-pub">{r.publisher}</p>}
       <p className="s-res-sum">{r.summary}</p>
       <div className="s-res-meta">
@@ -37,7 +58,7 @@ export function ResourceCard({ r }: { r: Card }) {
       </div>
       <div className="s-res-foot">
         <span title="Where this information comes from">{label(r.information_status)}</span>
-        {r.popularity > 0 && <span>{formatCount(r.popularity)} downloads</span>}
+        {pop && <span>{pop}</span>}
       </div>
     </Link>
   );

@@ -25,6 +25,7 @@ from app.catalogue.query import ParsedQuery, parse_query
 from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, validate_attributes
 from app.models.catalogue import (
     CatalogueRelation,
+    CatalogueVersion,
     CatalogueResource,
     CatalogueSourceRecord,
 )
@@ -51,6 +52,12 @@ def _now() -> datetime:
 # --------------------------------------------------------------------------- #
 
 
+def logo_url(r: CatalogueResource) -> str | None:
+    """A representative image: the GitHub owner's avatar, served by GitHub itself (never mirrored)."""
+    repo = github_repo(r.repo_url)
+    return f"https://github.com/{repo.split('/')[0]}.png?size=96" if repo else None
+
+
 def card(r: CatalogueResource) -> dict[str, Any]:
     return {
         "slug": r.slug,
@@ -71,6 +78,7 @@ def card(r: CatalogueResource) -> dict[str, Any]:
         "website_url": r.website_url,
         "repo_url": r.repo_url,
         "popularity": r.popularity,
+        "logo_url": logo_url(r),
         "verified_checks": verification_summary(r.verification)["passed"],
         "network_agent_id": str(r.network_agent_id) if r.network_agent_id else None,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
@@ -371,6 +379,18 @@ async def get_resource(db: AsyncSession, slug: str) -> dict[str, Any] | None:
     ).scalars().all()
     data = detail(r, rels, list(sources))
     data["alternatives"] = await alternatives(db, r)
+    versions = (
+        await db.execute(
+            select(CatalogueVersion)
+            .where(CatalogueVersion.resource_id == r.id)
+            .order_by(CatalogueVersion.seen_at.desc())
+            .limit(20)
+        )
+    ).scalars().all()
+    data["versions"] = [
+        {"version": v.version, "source": v.source, "seen_at": v.seen_at.isoformat() if v.seen_at else None}
+        for v in versions
+    ]
     return data
 
 
@@ -566,8 +586,28 @@ async def upsert(db: AsyncSession, record: dict[str, Any]) -> tuple[CatalogueRes
             source_row.fetched_at = now
         else:
             source_row.fetched_at = now
+    if rec.get("version"):
+        await record_version(db, res.id, str(rec["version"]), rec["source"])
     await db.flush()
     return res, action
+
+
+async def record_version(db: AsyncSession, resource_id: uuid.UUID, version: str, source: str) -> bool:
+    """Remember a version the first time any source reports it. Returns True when it is new."""
+    version = version.strip()[:100]
+    if not version:
+        return False
+    seen = (
+        await db.execute(
+            select(CatalogueVersion.id).where(
+                CatalogueVersion.resource_id == resource_id, CatalogueVersion.version == version
+            )
+        )
+    ).first()
+    if seen:
+        return False
+    db.add(CatalogueVersion(resource_id=resource_id, version=version, source=source))
+    return True
 
 
 def _jsonable(fields: dict[str, Any]) -> dict[str, Any]:

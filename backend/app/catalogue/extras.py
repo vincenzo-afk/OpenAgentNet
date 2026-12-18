@@ -171,13 +171,58 @@ COLLECTIONS: tuple[Collection, ...] = (
 COLLECTIONS_BY_SLUG = {c.slug: c for c in COLLECTIONS}
 
 
-async def collection(db: AsyncSession, slug: str) -> dict[str, Any] | None:
+async def all_collections(db: AsyncSession) -> list[dict[str, Any]]:
+    from app.models.catalogue import CatalogueCollection
+
+    community = (await db.execute(select(CatalogueCollection).order_by(CatalogueCollection.created_at.desc()))).scalars()
+    return [{**c.to_dict(), "curator": "OpenAgentNet editors"} for c in COLLECTIONS] + [
+        {"slug": c.slug, "title": c.title, "summary": c.summary, "size": len(c.resource_slugs),
+         "curator": c.curator or "Community"}
+        for c in community
+    ]
+
+
+async def _collection_spec(db: AsyncSession, slug: str) -> tuple[dict[str, Any], list[str]] | None:
+    from app.models.catalogue import CatalogueCollection
+
     col = COLLECTIONS_BY_SLUG.get(slug)
-    if col is None:
+    if col is not None:
+        return {**col.to_dict(), "curator": "OpenAgentNet editors"}, col.slugs
+    row = (await db.execute(select(CatalogueCollection).where(CatalogueCollection.slug == slug))).scalar_one_or_none()
+    if row is None:
         return None
-    wanted = col.slugs
+    return ({"slug": row.slug, "title": row.title, "summary": row.summary, "size": len(row.resource_slugs),
+             "curator": row.curator or "Community"}, list(row.resource_slugs))
+
+
+async def works_with(db: AsyncSession, r: CatalogueResource, limit: int = 6) -> list[dict[str, Any]]:
+    """Resources of other types that share a curated collection with this one."""
+    from app.models.catalogue import CatalogueCollection
+
+    groups = [c.slugs for c in COLLECTIONS if r.slug in c.slugs]
+    groups += [
+        list(c.resource_slugs)
+        for c in (
+            await db.execute(select(CatalogueCollection).where(CatalogueCollection.resource_slugs.contains([r.slug])))
+        ).scalars()
+    ]
+    wanted = list(dict.fromkeys(s for g in groups for s in g if s != r.slug))
+    if not wanted:
+        return []
+    rows = (
+        await db.execute(select(R).where(R.slug.in_(wanted), R.hidden.is_(False), R.resource_type != r.resource_type))
+    ).scalars().all()
+    rows = sorted(rows, key=lambda x: -(x.popularity or 0))[:limit]
+    return [card(x) for x in rows]
+
+
+async def collection(db: AsyncSession, slug: str) -> dict[str, Any] | None:
+    spec = await _collection_spec(db, slug)
+    if spec is None:
+        return None
+    meta, wanted = spec
     found = {
         r.slug: r
         for r in (await db.execute(select(R).where(R.slug.in_(wanted), R.hidden.is_(False)))).scalars().all()
     }
-    return {**col.to_dict(), "items": [card(found[s]) for s in wanted if s in found]}
+    return {**meta, "items": [card(found[s]) for s in wanted if s in found]}

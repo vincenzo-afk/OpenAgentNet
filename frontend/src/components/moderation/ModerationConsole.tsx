@@ -6,7 +6,7 @@ import { call, MOD_TOKEN, parseAttributes, readToken, saveToken } from "@/lib/mo
 
 interface Submission {
   id: string;
-  kind: "new" | "correction" | "duplicate" | "claim";
+  kind: "new" | "correction" | "duplicate" | "claim" | "collection";
   resource_slug: string | null;
   payload: Record<string, unknown>;
   note: string | null;
@@ -77,12 +77,18 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
   const decide = async (id: string, decision: "accept" | "reject") => {
     setMsg({});
     try {
-      const r = await call<{ status: string; resource_slug?: string; action?: string }>(
+      const r = await call<{ status: string; resource_slug?: string; action?: string; collection_slug?: string }>(
         `/moderation/submissions/${id}`,
         { method: "POST", body: JSON.stringify({ decision }) },
         token,
       );
-      setMsg({ ok: r.resource_slug ? `Published as ${r.resource_slug} (${r.action}).` : `Marked ${r.status}.` });
+      setMsg({
+        ok: r.resource_slug
+          ? `Published as ${r.resource_slug} (${r.action}).`
+          : r.collection_slug
+            ? `Collection published at /collections/${r.collection_slug}.`
+            : `Marked ${r.status}.`,
+      });
       await load();
     } catch (err) {
       setMsg({ error: (err as Error).message });
@@ -126,6 +132,21 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
                     )}
                   </dl>
                 </>
+              ) : s.kind === "collection" ? (
+                <>
+                  <h3>{String(s.payload.title ?? "Untitled collection")}</h3>
+                  <p>{String(s.payload.summary ?? "")}</p>
+                  <p className="s-muted">
+                    {((s.payload.slugs as string[]) || []).map((slug, i) => (
+                      <span key={slug}>
+                        {i > 0 && ", "}
+                        <Link href={`/r/${slug}`} className="s-link">
+                          {slug}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                </>
               ) : (
                 <h3>
                   <Link href={`/r/${s.resource_slug}`} className="s-link">
@@ -141,10 +162,10 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
                 <div className="s-mod-actions">
                   {s.kind !== "claim" && (
                     <button className="s-btn s-btn-sm" onClick={() => decide(s.id, "accept")}>
-                      {s.kind === "new" ? "Publish" : "Mark done"}
+                      {s.kind === "new" || s.kind === "collection" ? "Publish" : "Mark done"}
                     </button>
                   )}
-                  {s.kind !== "new" && s.resource_slug && (
+                  {s.kind !== "new" && s.kind !== "collection" && s.resource_slug && (
                     <button className="s-btn s-btn-sm s-btn-ghost" onClick={() => onEdit(s.resource_slug!)}>
                       Edit listing
                     </button>

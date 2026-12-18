@@ -49,6 +49,7 @@ export interface ResourceCard {
   website_url: string | null;
   repo_url: string | null;
   popularity: number;
+  logo_url: string | null;
   verified_checks: number;
   network_agent_id: string | null;
   updated_at: string | null;
@@ -86,6 +87,8 @@ export interface ResourceDetail extends ResourceCard {
   }[];
   sources: { source: string; source_id: string; source_url: string | null; fetched_at: string | null }[];
   alternatives: ResourceCard[];
+  works_with: ResourceCard[];
+  versions: { version: string; source: string; seen_at: string | null }[];
 }
 
 export interface SearchResult {
@@ -202,12 +205,13 @@ export interface CollectionSummary {
   title: string;
   summary: string;
   size: number;
+  curator?: string;
 }
 
 export const compareResources = (slugs: string[]) =>
   get<CompareResult>(`/catalogue/compare?slugs=${encodeURIComponent(slugs.join(","))}`, 300);
 export const hardwareMatch = (qs: URLSearchParams) => get<HardwareMatch>(`/catalogue/hardware-match?${qs}`, 300);
-export const getCollections = () => get<{ collections: CollectionSummary[] }>("/catalogue/collections", 3600);
+export const getCollections = () => get<{ collections: CollectionSummary[] }>("/catalogue/collections", 600);
 export const getCollection = (slug: string) =>
   get<CollectionSummary & { items: ResourceCard[] }>(`/catalogue/collections/${encodeURIComponent(slug)}`, 600);
 
@@ -217,3 +221,59 @@ export function cell(v: unknown): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   return label(String(v));
 }
+
+export interface Shelf {
+  key: string;
+  title: string;
+  note?: string;
+  category?: string;
+  items: ResourceCard[];
+}
+export interface PublisherSummary {
+  slug: string;
+  name: string;
+  count: number;
+}
+export interface PublisherDetail extends PublisherSummary {
+  verified_listings: string[];
+  categories: string[];
+  last_updated: string | null;
+  items: ResourceCard[];
+}
+export interface StackResult {
+  goal: string;
+  title: string;
+  open_source: boolean;
+  self_hosted: boolean;
+  goals: Record<string, string>;
+  layers: { key: string; label: string; category: string; why: string; items: ResourceCard[] }[];
+}
+export interface Quality {
+  generated_at: string;
+  resources: number;
+  by_source: Record<string, number>;
+  source_attribution_pct: number | null;
+  license_identified_pct: number | null;
+  metadata_completeness_pct: number | null;
+  checked_last_30_days_pct: number | null;
+  links: { checked: number; working: number; working_pct: number | null };
+  duplicates: { merged_from_several_sources: number; names_listed_more_than_once: number };
+  verification: { key: string; label: string; checked: number; passed: number }[];
+  search_last_30_days: { searches: number; success_pct: number | null; click_through_pct: number | null };
+  submissions: Record<string, number>;
+  version_updates_last_30_days: number;
+}
+
+export const getHighlights = () => get<{ shelves: Shelf[] }>("/catalogue/highlights", 300);
+export const getPublishers = () => get<{ publishers: PublisherSummary[] }>("/catalogue/publishers", 3600);
+export const getPublisher = (slug: string) =>
+  get<PublisherDetail>(`/catalogue/publishers/${encodeURIComponent(slug)}`, 600);
+export const getStack = (qs: URLSearchParams) => get<StackResult>(`/catalogue/stack?${qs}`, 300);
+export const getQuality = () => get<Quality>("/catalogue/quality", 600);
+
+export const publisherSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);

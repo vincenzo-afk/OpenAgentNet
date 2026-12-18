@@ -192,8 +192,37 @@ Agent tokens (`agent:all`) can never moderate or publish.
 `/feed.xml` for all recent changes and `/feed.xml?category=models` for one category, backed by
 `GET /v1/catalogue/changes`.
 
+## Discovery, publishers and quality
+
+Migration `023` adds version history, anonymous search events and community collections.
+
+| Page | API | What it is |
+| --- | --- | --- |
+| `/` shelves | `GET /v1/catalogue/highlights` | Recently added, trending (most opened from search in 7 days; hidden until there are clicks), popular models and agents, new MCP servers, featured coding tools |
+| `/publishers`, `/publishers/{slug}` | `GET /v1/catalogue/publishers[/{slug}]` | Everything a publisher has listed, which listings they have claimed, last change. Publishers with one listing are `noindex` |
+| `/stack` | `GET /v1/catalogue/stack?goal=rag&open_source=true&self_hosted=true` | One to three picks per layer for six goals (local chat, RAG, coding, agent app, voice, automation). Ranked by popularity; starting points, not tested combinations |
+| `/explore/quality` | `GET /v1/catalogue/quality` | Source attribution, licence coverage, metadata completeness, freshness, link health, duplicates, all ten verification checks, search success and click-through, submissions, version updates. Counted from the data, never estimated |
+| `/collections` | `POST /v1/catalogue/submissions {"kind":"collection",...}` | Anyone can suggest a collection (2–30 existing listings); a moderator publishes it from `/moderate` |
+| listing page | `GET /v1/catalogue/resources/{slug}` | Now includes `versions` (every version a source has reported), `works_with` (other types sharing a collection) and `logo_url` (the GitHub owner's avatar, loaded from GitHub, never mirrored) |
+
+**Search events** (`POST /v1/catalogue/events/click`) store only the query, category, result count and opened
+slug, with no IP address or user identifier. They power click-through and the trending shelf.
+
+**More sources:**
+- `ingest github --limit 900` searches nine AI topics, most-starred first, skipping forks and archived repos. Set
+  `GITHUB_TOKEN` for a higher rate limit.
+- `ingest npm --limit 600` searches the `mcp-server`, `ai-sdk` and `llm` keywords and skips deprecated or insecure
+  packages.
+- Both deduplicate against existing listings by repository and package name.
+
+The MCP server adds `recommend_stack`.
+
 ## Not built yet
 
 - Install, execution and compatibility tests. They require running untrusted code in an isolated sandbox, which
   this server deliberately does not do. Moderators record them by hand on `/moderate`.
-- Per-listing follow buttons with email; use the category feeds for now.
+- Personalised discovery, email alerts for one listing, and user accounts. The feeds and anonymous metrics are
+  the account-free equivalents.
+- Connectors for the Dify, Flowise and Langflow template galleries (their APIs and terms have not been checked
+  yet), and benchmark scores for models.
+- The modules in `advancedreadme.md` (research tracker, releases, trends, prompts, hackathons) are a separate spec.

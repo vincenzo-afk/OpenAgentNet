@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 
 const LINKS = [
-  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections"] },
+  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
   { href: "/hub", label: "Hub", also: ["/agents/"] },
   { href: "/share", label: "Share" },
   { href: "/collaborate", label: "Collaborate" },
@@ -21,6 +21,9 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/collections", "Collections"],
       ["/hardware", "What can my machine run?"],
       ["/compare", "Compare"],
+      ["/stack", "Build a stack"],
+      ["/publishers", "Publishers"],
+      ["/explore/quality", "Catalogue quality"],
       ["/explore/submit", "Suggest a resource"],
       ["/explore/claim", "Claim your listing"],
       ["/feed.xml", "Updates feed"],
