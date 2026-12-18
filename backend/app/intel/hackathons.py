@@ -1,7 +1,8 @@
 """Hackathon and competition directory.
 
 Events come from organisers and the community (held for moderation) and from
-Kaggle's official API when an API key is configured. Nothing is scraped. The
+Kaggle's official API when an API key is configured, and Devpost's public
+hackathon listing (the JSON its own site uses). Pages are never scraped. The
 phase shown (upcoming / registration open / running / judging / ended) is
 computed from the organiser's dates; when a date is missing the phase says so
 rather than guessing.
@@ -217,6 +218,73 @@ class KaggleCompetitions:
             "prize": str(reward) if reward else None, "individuals": True,
             "free": True, "source": "kaggle", "source_id": ref, "status": "published",
             "details": {"category": item.get("category")},
+        }
+
+
+class DevpostHackathons:
+    """Devpost's public hackathon listing (JSON). Dates come as a display range."""
+
+    name = "devpost"
+    API = "https://devpost.com/api/hackathons"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self, pages: int = 5) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for page in range(1, pages + 1):
+            try:
+                resp = await self.client.get(self.API, params=[("page", page), ("status[]", "upcoming"),
+                                                               ("status[]", "open")])
+            except httpx.HTTPError as exc:
+                raise SourceUnavailable(f"devpost: {exc.__class__.__name__}") from exc
+            if resp.status_code >= 400:
+                raise SourceUnavailable(f"devpost: HTTP {resp.status_code}")
+            items = (resp.json() or {}).get("hackathons") or []
+            if not items:
+                break
+            out += [m for m in (self.map(i) for i in items) if m]
+        return out
+
+    @staticmethod
+    def dates(text: str | None) -> tuple[datetime | None, datetime | None]:
+        """Parse "Oct 27 - Dec 22, 2026" or "Dec 01 - 05, 2026" (dates only, UTC)."""
+        import re
+        m = re.match(r"^\s*([A-Z][a-z]{2})\s+(\d{1,2})(?:,\s*(\d{4}))?\s*-\s*(?:([A-Z][a-z]{2})\s+)?(\d{1,2}),\s*(\d{4})\s*$",
+                     text or "")
+        if not m:
+            return None, None
+        m1, d1, y1, m2, d2, y2 = m.groups()
+        try:
+            end = datetime.strptime(f"{m2 or m1} {d2} {y2}", "%b %d %Y").replace(tzinfo=UTC)
+            start = datetime.strptime(f"{m1} {d1} {y1 or y2}", "%b %d %Y").replace(tzinfo=UTC)
+        except ValueError:
+            return None, None
+        if start > end and not y1:
+            start = start.replace(year=start.year - 1)
+        return start, end.replace(hour=23, minute=59)
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        import re
+        if not item.get("id") or not item.get("title") or not item.get("url"):
+            return None
+        if item.get("invite_only"):
+            return None
+        start, end = DevpostHackathons.dates(item.get("submission_period_dates"))
+        loc = ((item.get("displayed_location") or {}).get("location") or "").strip()
+        online = loc.lower() == "online"
+        prize = re.sub(r"<[^>]+>", "", item.get("prize_amount") or "").strip() or None
+        return {
+            "name": item["title"], "organizer": item.get("organization_name") or "Devpost",
+            "organizer_type": "company", "description": "", "url": item["url"],
+            "registration_url": item["url"], "format": "online" if online else "in-person",
+            "city": None if online else loc or None,
+            "starts_at": start, "ends_at": end, "submission_deadline": end, "registration_deadline": None,
+            "themes": [t["name"].lower() for t in item.get("themes") or [] if t.get("name")][:10],
+            "prize": prize if prize not in ("$0", "0") else None, "individuals": True, "free": True,
+            "source": "devpost", "source_id": str(item["id"]), "status": "published",
+            "details": {"registrations": item.get("registrations_count")},
         }
 
 

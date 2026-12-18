@@ -83,10 +83,16 @@ async def run_intel(cmd: str, limit: int) -> dict:
             return await releases.refresh_releases(db, limit=limit)
         if cmd == "hackathons-kaggle":
             return await hackathons.store(db, await hackathons.KaggleCompetitions().fetch())
+        if cmd == "hackathons-devpost":
+            src = hackathons.DevpostHackathons()
+            try:
+                return await hackathons.store(db, await src.fetch())
+            finally:
+                await src.client.aclose()
         return {"created": await prompts.seed(db)}
 
 
-INTEL_COMMANDS = ("papers", "citations", "releases", "hackathons-kaggle", "seed-prompts")
+INTEL_COMMANDS = ("papers", "citations", "releases", "hackathons-kaggle", "hackathons-devpost", "seed-prompts")
 
 
 def main() -> None:

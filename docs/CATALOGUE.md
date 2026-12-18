@@ -231,7 +231,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
 | Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
-| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set | `python -m app.catalogue hackathons-kaggle` |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped) | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost` |
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | Following | `/following` | browser localStorage only (no account, nothing sent) | — |
 
@@ -272,8 +272,8 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   this server deliberately does not do. Moderators record them by hand on `/moderate`.
 - User accounts, email/push notifications and server-side personal feeds. Following is per-browser, and the Atom
   feeds and calendar file are the notification channel.
-- Hackathon sources other than submissions and Kaggle (Devpost, MLH, Unstop, HackerEarth have no checked public API
-  or terms), Papers with Code links, Semantic Scholar, and Kaggle/UCI dataset sources.
+- Hackathon sources other than submissions and Kaggle (MLH, Unstop, HackerEarth have no checked public API or
+  terms; Devpost's terms of use for its listing JSON have not been reviewed), Papers with Code links, Semantic Scholar, and Kaggle/UCI dataset sources.
 - A Dify template source (whether Dify publishes its templates in a usable form has not been checked), and benchmark scores for models.
 - Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
   or API-availability history.

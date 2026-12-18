@@ -128,3 +128,20 @@ def test_template_folder_links_instead_of_copying():
     prepare(rec)
     lf = LangflowTemplates.__new__(LangflowTemplates)
     assert len(lf.nodes({"data": {"nodes": [{}, {}, {}]}})) == 3
+
+
+def test_devpost_dates_and_map():
+    from app.intel import hackathons
+    s, e = hackathons.DevpostHackathons.dates("Oct 27 - Dec 22, 2026")
+    assert (s.month, s.day, e.month, e.day, e.year) == (10, 27, 12, 22, 2026)
+    s, e = hackathons.DevpostHackathons.dates("Dec 01 - 05, 2026")
+    assert (s.day, e.day, e.month) == (1, 5, 12)
+    s, e = hackathons.DevpostHackathons.dates("Dec 20 - Jan 10, 2027")
+    assert s.year == 2026 and e.year == 2027
+    assert hackathons.DevpostHackathons.dates("soon") == (None, None)
+    m = hackathons.DevpostHackathons.map({
+        "id": 1, "title": "X", "url": "https://x.devpost.com/", "displayed_location": {"location": "Online"},
+        "submission_period_dates": "Oct 27 - Dec 22, 2026", "prize_amount": "$<span>120,000</span>",
+        "themes": [{"name": "Machine Learning/AI"}], "organization_name": "Org"})
+    assert m["prize"] == "$120,000" and m["format"] == "online" and m["themes"] == ["machine learning/ai"]
+    assert hackathons.DevpostHackathons.map({"id": 2, "title": "Y", "url": "u", "invite_only": True}) is None
