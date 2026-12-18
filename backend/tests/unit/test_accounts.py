@@ -53,3 +53,18 @@ def test_sign_in_stores_only_token_hash_and_emails_link(monkeypatch):
     assert row.email == "a@b.co" and row.frequency == "daily" and row.follows == {"resource": ["ollama"]}
     token = sent[0][1].split("#token=")[1].split()[0]
     assert row.token_hash == accounts.hash_token(token) and token not in row.token_hash
+
+
+def test_notify_categories_and_new_sections():
+    assert accounts.clean_notify(None) == accounts.DEFAULT_NOTIFY
+    assert accounts.clean_notify(["trends", "bogus", "releases"]) == ["releases", "trends"]
+    assert "hackathon" in accounts.clean_follows({"hackathon": ["devpost-x"]})
+    d = {k: [] for k in accounts.EMPTY_DIGEST}
+    d["deadlines"] = [{"slug": "h1", "name": "Jam", "kind": "submission", "at": "2026-12-22T23:59:00+00:00"}]
+    d["activity"] = [{"slug": "old", "name": "Old", "status": "archived"}]
+    d["trends"] = [{"slug": "rise", "name": "Rise", "delta": 1234}]
+    d["discoveries"] = [{"released": 3, "listed": 9}]
+    body = accounts.render(d, "http://s/account")
+    assert "Jam: submission closes 2026-12-22 23:59 UTC" in body
+    assert "Old is now marked archived" in body and "Rise (+1,234)" in body
+    assert "3 released and 9 newly listed" in body

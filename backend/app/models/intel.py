@@ -214,5 +214,6 @@ class Subscriber(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     follows: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)  # kind -> [values]
     frequency: Mapped[str] = mapped_column(Text, nullable=False, default="weekly")  # daily | weekly | off
+    notify: Mapped[list | None] = mapped_column(JSONB)  # digest sections; None means the defaults
     last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

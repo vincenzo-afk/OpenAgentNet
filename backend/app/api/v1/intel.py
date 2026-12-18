@@ -377,6 +377,7 @@ class SignInIn(BaseModel):
 class AccountIn(BaseModel):
     follows: dict[str, list[str]] | None = None
     frequency: Literal["daily", "weekly", "off"] | None = None
+    notify: list[str] | None = None
 
 
 async def _account(db: AsyncSession, token: str | None):
@@ -418,7 +419,7 @@ async def put_account(body: AccountIn, db: DB,
 
     row = await _account(db, x_account_token)
     try:
-        return await accounts.update(db, row, follows=body.follows, frequency=body.frequency)
+        return await accounts.update(db, row, follows=body.follows, frequency=body.frequency, notify=body.notify)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
 
@@ -440,4 +441,5 @@ async def preview_digest(db: DB, x_account_token: Annotated[str | None, Header()
     from app.intel import accounts
 
     row = await _account(db, x_account_token)
-    return await accounts.digest(db, row.follows or {}, datetime.now(UTC) - timedelta(days=days))
+    return await accounts.digest(db, row.follows or {}, datetime.now(UTC) - timedelta(days=days),
+                                 notify=accounts.clean_notify(row.notify))

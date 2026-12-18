@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/hub";
 
-export type FollowKind = "resource" | "topic" | "author" | "publisher" | "organizer" | "family";
+export type FollowKind = "resource" | "topic" | "author" | "publisher" | "organizer" | "family" | "hackathon";
 export type SaveKind = "paper" | "prompt" | "event" | "dataset";
 export interface Tracked {
   follows: Record<FollowKind, string[]>;
@@ -18,7 +18,7 @@ export interface Tracked {
 
 const KEY = "oan.tracking.v1";
 const EMPTY: Tracked = {
-  follows: { resource: [], topic: [], author: [], publisher: [], organizer: [], family: [] },
+  follows: { resource: [], topic: [], author: [], publisher: [], organizer: [], family: [], hackathon: [] },
   saved: { paper: [], prompt: [], event: [], dataset: [] },
   reading: {},
 };

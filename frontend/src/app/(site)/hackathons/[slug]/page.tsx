@@ -68,6 +68,7 @@ export default async function EventPage({ params }: Props) {
             Add to calendar
           </a>
           <SaveButton kind="event" slug={e.slug} title={e.name} />
+          <FollowButton kind="hackathon" value={e.slug} label="Follow deadlines" />
           <FollowButton kind="organizer" value={e.organizer} label={`Follow ${e.organizer}`} />
         </div>
       </section>

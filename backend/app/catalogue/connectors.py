@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, AsyncIterator
 
 import httpx
@@ -257,6 +257,168 @@ class HuggingFaceDatasets(Connector):
             "source": "huggingface-datasets",
             "source_id": ds_id,
             "source_url": f"https://huggingface.co/datasets/{ds_id}",
+            "information_status": "extracted",
+        }
+
+
+class UCIDatasets(Connector):
+    """UCI Machine Learning Repository, via its public JSON API (archive.ics.uci.edu/api)."""
+
+    name = "uci-datasets"
+    API = "https://archive.ics.uci.edu/api"
+    MODALITY = {"tabular": "tabular", "multivariate": "tabular", "time-series": "timeseries", "text": "text",
+                "image": "image", "sequential": "timeseries", "spatiotemporal": "geospatial", "audio": "audio",
+                "video": "video"}
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        listing = await self._get(f"{self.API}/datasets/list")
+        items = (listing or {}).get("data") if isinstance(listing, dict) else None
+        if not isinstance(items, list):
+            raise SourceUnavailable("uci-datasets: unexpected listing")
+        seen = 0
+        for item in items:
+            if seen >= limit:
+                return
+            try:
+                detail = await self._get(f"{self.API}/dataset", {"id": item.get("id")})
+            except SourceUnavailable:
+                continue
+            record = self.map((detail or {}).get("data") or {})
+            if record:
+                seen += 1
+                yield record
+            await asyncio.sleep(self.delay)
+
+    @classmethod
+    def map(cls, d: dict[str, Any]) -> dict[str, Any] | None:
+        uid, name = d.get("uci_id"), str(d.get("name") or "").strip()
+        if not uid or not name:
+            return None
+        mods = sorted({cls.MODALITY[c.lower()] for c in d.get("characteristics") or []
+                       if isinstance(c, str) and c.lower() in cls.MODALITY})
+        attrs: dict[str, Any] = {"uci_id": uid, "access": "open"}
+        if mods:
+            attrs["modalities"] = mods
+        tasks = [t.lower() for t in d.get("tasks") or [] if isinstance(t, str)]
+        if tasks:
+            attrs["tasks"] = tasks[:10]
+        n = d.get("num_instances")
+        if isinstance(n, int) and n > 0:
+            attrs["records"] = n
+            for cat, hi in (("n<1k", 1e3), ("1k<n<10k", 1e4), ("10k<n<100k", 1e5), ("100k<n<1m", 1e6),
+                            ("1m<n<10m", 1e7), ("10m<n<100m", 1e8)):
+                if n < hi:
+                    attrs["size_category"] = cat
+                    break
+        if isinstance(d.get("num_features"), int):
+            attrs["features"] = d["num_features"]
+        if d.get("dataset_doi"):
+            attrs["doi"] = d["dataset_doi"]
+        if str(d.get("data_url") or "").endswith(".csv"):
+            attrs["formats"] = ["csv"]
+        info = d.get("additional_info") if isinstance(d.get("additional_info"), dict) else {}
+        if info.get("sensitive_data"):
+            attrs["sensitive_data"] = str(info["sensitive_data"])[:300]
+        if info.get("recommended_data_splits"):
+            attrs["splits"] = str(info["recommended_data_splits"])[:300]
+        paper = d.get("intro_paper") if isinstance(d.get("intro_paper"), dict) else {}
+        if paper.get("title"):
+            attrs["intro_paper"] = {"title": paper["title"], "year": paper.get("year"), "url": paper.get("URL")}
+        updated = None
+        try:
+            updated = datetime.strptime(str(d.get("last_updated")), "%a %b %d %Y").replace(tzinfo=UTC)
+        except ValueError:
+            pass
+        url = d.get("repository_url") or f"https://archive.ics.uci.edu/dataset/{uid}"
+        sub = "Evaluation" if "classification" in tasks or "regression" in tasks else "Training"
+        return {
+            "name": name,
+            "slug": "uci-" + slugify(f"{uid}-{name}"),
+            "resource_type": "datasets",
+            "categories": ["datasets"],
+            "subcategories": [sub],
+            "summary": " ".join(str(d.get("abstract") or "").split())[:500] or f"{name} (UCI ML Repository)",
+            "description": " ".join(str(info.get("summary") or "").split())[:1500] or None,
+            "publisher": ", ".join(c for c in (d.get("creators") or [])[:3] if isinstance(c, str)) or "UCI ML Repository",
+            "website_url": url,
+            "download_url": d.get("data_url") or None,
+            "license": None,  # the API does not state a per-dataset licence
+            "pricing": "free",
+            "attributes": attrs,
+            "tags": [str(d["area"]).lower()] if d.get("area") else [],
+            "popularity": 0,
+            "released_at": None,
+            **({"version": updated.date().isoformat()} if updated else {}),
+            "source": "uci-datasets",
+            "source_id": str(uid),
+            "source_url": url,
+            "information_status": "extracted",
+        }
+
+
+class KaggleDatasets(Connector):
+    """Most-voted datasets from Kaggle's official API (needs KAGGLE_USERNAME and KAGGLE_KEY)."""
+
+    name = "kaggle-datasets"
+    API = "https://www.kaggle.com/api/v1/datasets/list"
+
+    def __init__(self, *args: Any, **kwargs: Any):
+        import os
+
+        user, key = os.environ.get("KAGGLE_USERNAME"), os.environ.get("KAGGLE_KEY")
+        if not (user and key):
+            raise SourceUnavailable("kaggle-datasets: set KAGGLE_USERNAME and KAGGLE_KEY (from kaggle.com/settings)")
+        super().__init__(*args, **kwargs)
+        self.client.auth = (user, key)
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        seen, page = 0, 1
+        while seen < limit and page <= 50:
+            items = await self._get(self.API, {"sortBy": "votes", "page": page})
+            if not isinstance(items, list) or not items:
+                return
+            for item in items:
+                record = self.map(item)
+                if record and seen < limit:
+                    seen += 1
+                    yield record
+            page += 1
+            await asyncio.sleep(self.delay)
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        ref = str(item.get("ref") or "")
+        if "/" not in ref or not item.get("title"):
+            return None
+        owner = ref.split("/")[0]
+        lic = str(item.get("licenseName") or "").strip()
+        lic_map = {"CC0: Public Domain": "cc0-1.0", "CC BY-SA 4.0": "cc-by-sa-4.0", "Attribution 4.0 International (CC BY 4.0)": "cc-by-4.0",
+                   "Apache 2.0": "apache-2.0", "MIT": "mit", "ODC Attribution License (ODC-By)": "odc-by"}
+        url = f"https://www.kaggle.com/datasets/{ref}"
+        attrs: dict[str, Any] = {"kaggle_ref": ref, "access": "open"}
+        if isinstance(item.get("totalBytes"), int):
+            attrs["size_bytes"] = item["totalBytes"]
+        tags = [str(t.get("name") or "").lower() for t in item.get("tags") or [] if isinstance(t, dict)]
+        return {
+            "name": item["title"],
+            "slug": "kaggle-" + slugify(ref.replace("/", "-")),
+            "resource_type": "datasets",
+            "categories": ["datasets"],
+            "subcategories": ["Training"],
+            "summary": str(item.get("subtitle") or "").strip()[:500] or f"{item['title']} on Kaggle.",
+            "publisher": item.get("ownerName") or owner,
+            "website_url": url,
+            "download_url": url,
+            "license": lic_map.get(lic) or (lic.lower() if lic and lic.lower() not in ("unknown", "other") else None),
+            "pricing": "free",
+            "attributes": attrs,
+            "tags": [t for t in tags if t][:15],
+            "popularity": int(item.get("downloadCount") or 0),
+            "released_at": None,
+            **({"version": str(item["currentVersionNumber"])} if item.get("currentVersionNumber") else {}),
+            "source": "kaggle-datasets",
+            "source_id": ref,
+            "source_url": url,
             "information_status": "extracted",
         }
 
@@ -820,7 +982,7 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, KaggleDatasets)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

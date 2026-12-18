@@ -178,3 +178,18 @@ def test_unstop_and_hackerearth_map():
         "description": "\n\u00a0 Meko solves ..", "college": False})
     assert h["source_id"] == "contextcon" and h["ends_at"].year == 2027 and h["description"] == "Meko solves"
     assert hackathons.HackerEarthHackathons.map({"title": "Quiz", "url": "https://www.hackerearth.com/challenges/competitive/x/"}) is None
+
+
+def test_uci_and_kaggle_dataset_map():
+    from app.catalogue.connectors import KaggleDatasets, UCIDatasets
+    u = UCIDatasets.map({"uci_id": 53, "name": "Iris", "abstract": "Fisher 1936.", "characteristics": ["Tabular"],
+                         "tasks": ["Classification"], "num_instances": 150, "num_features": 4,
+                         "data_url": "https://archive.ics.uci.edu/static/public/53/data.csv",
+                         "last_updated": "Tue Sep 12 2023", "creators": ["R. A. Fisher"], "dataset_doi": "10.24432/C56C76"})
+    assert u["slug"] == "uci-53-iris" and u["attributes"]["modalities"] == ["tabular"]
+    assert u["attributes"]["size_category"] == "n<1k" and u["version"] == "2023-09-12" and u["license"] is None
+    assert UCIDatasets.map({"uci_id": 1}) is None
+    k = KaggleDatasets.map({"ref": "owner/cool-data", "title": "Cool", "licenseName": "CC0: Public Domain",
+                            "downloadCount": 10, "currentVersionNumber": 3, "tags": [{"name": "NLP"}]})
+    assert k["slug"] == "kaggle-owner-cool-data" and k["license"] == "cc0-1.0" and k["version"] == "3"
+    assert k["tags"] == ["nlp"] and KaggleDatasets.map({"ref": "bad", "title": "x"}) is None

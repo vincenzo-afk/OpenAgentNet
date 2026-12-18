@@ -289,13 +289,25 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   installed); npm writes only a lockfile with `--ignore-scripts` in a temporary folder. The note records the
   platform and package count. A pass means "resolves on this platform", not that the package works.
 
+## Datasets, ecosystem graph and notification choices
+
+- **UCI datasets** (`ingest uci-datasets`) come from the UCI ML Repository's public JSON API: records, features,
+  splits, DOI, introductory paper and last-update date (used as the version). The API states no per-dataset
+  licence, so none is recorded. **Kaggle datasets** (`ingest kaggle-datasets`) use Kaggle's official API and need
+  `KAGGLE_USERNAME`/`KAGGLE_KEY`; this connector has unit tests but has not been run against Kaggle.
+- **Ecosystem graph** (`/graph/{slug}`, `GET /v1/catalogue/graph/{slug}?depth=1..3`): resources reachable through
+  stored relations, at most 60, with each relation's source and evidence link. Nothing is inferred.
+- **Notification choices**: accounts pick which digest sections they get (releases, new listings, papers, new
+  hackathons, deadlines of followed hackathons and organisers, followed projects newly marked archived or
+  unmaintained, rising projects, catalogue-wide counts). Hackathon pages have "Follow deadlines"; daily digests
+  list deadlines in the next 2 days, weekly ones the next 8.
+
 ## Not built yet
 
 - Execution and compatibility tests. They require running untrusted code in an isolated sandbox, which this server
   deliberately does not do. Moderators record them by hand on `/moderate`.
 - Push notifications.
-- MLH hackathons (its site sits behind bot protection), Papers with Code links, Semantic Scholar, and Kaggle/UCI
-  dataset sources. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- MLH hackathons (its site sits behind bot protection), Papers with Code links and Semantic Scholar. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
 - Benchmark scores from sources other than model cards (leaderboards).
 - Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
   or API-availability history.

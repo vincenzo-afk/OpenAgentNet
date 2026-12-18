@@ -3141,3 +3141,12 @@ body:has(.s-root) {
 .s-acct-list { margin: 0.75rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
 
 .s-itable-wrap { overflow-x: auto; }
+
+.s-graph { width: 100%; max-width: 760px; height: auto; display: block; margin: 0 0 1.5rem; }
+.s-graph-edge { stroke: rgba(255, 255, 255, 0.28); stroke-width: 1; }
+.s-graph-node { fill: #000; stroke: #fff; stroke-width: 1.5; }
+.s-graph-root { fill: #fff; }
+.s-graph-label { fill: rgba(255, 255, 255, 0.85); font-size: 11px; }
+.s-graph a:hover .s-graph-node { fill: #fff; }
+.s-acct-notify { border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; padding: 0.75rem 1rem; display: grid; gap: 0.4rem; }
+.s-acct-notify legend { padding: 0 0.4rem; font-size: 0.85rem; color: rgba(255, 255, 255, 0.7); }

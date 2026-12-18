@@ -282,6 +282,9 @@ export default async function ResourcePage({ params }: Props) {
           {r.relations.length > 0 && (
             <section className="s-res-section">
               <h2>Connections</h2>
+              <p className="s-muted">
+                <Link className="s-link" href={`/graph/${r.slug}`}>See the wider ecosystem graph</Link>
+              </p>
               <ul className="s-rel">
                 {r.relations.map((rel, i) => {
                   const [outText, inText] = RELATION_TEXT[rel.relation] || [rel.relation, rel.relation];

@@ -278,3 +278,13 @@ export const publisherSlug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 120);
+
+export interface Graph {
+  root: string;
+  depth: number;
+  truncated: boolean;
+  nodes: { slug: string; name: string; resource_type: string; publisher: string | null; distance: number }[];
+  edges: { from: string; to: string; relation: string; source: string; evidence_url: string | null }[];
+}
+export const getGraph = (slug: string, depth = 2) =>
+  get<Graph>(`/catalogue/graph/${encodeURIComponent(slug)}?depth=${depth}`);

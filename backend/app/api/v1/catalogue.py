@@ -251,6 +251,17 @@ async def stack(
     return {**data, "goals": {k: v[0] for k, v in insights.GOALS.items()}}
 
 
+@router.get("/graph/{slug}")
+async def graph(db: DB, slug: str, depth: Annotated[int, Query(ge=1, le=3)] = 2) -> dict[str, Any]:
+    """Resources linked to this one through recorded relations, up to `depth` hops (max 60 nodes)."""
+    from app.catalogue import graph as g
+
+    data = await g.neighbourhood(db, slug, depth)
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "resource not found")
+    return data
+
+
 class ClickIn(BaseModel):
     slug: Annotated[str, Field(max_length=200)]
     q: Annotated[str | None, Field(max_length=200)] = None

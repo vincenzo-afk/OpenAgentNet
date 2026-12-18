@@ -15,11 +15,16 @@ interface Acct {
   email: string;
   follows: Follows;
   frequency: "daily" | "weekly" | "off";
+  notify: string[];
+  notify_options: Record<string, string>;
   confirmed_at: string | null;
   last_sent_at: string | null;
   email_enabled: boolean;
 }
 interface Digest {
+  deadlines: { slug: string; name: string; kind: string; at: string }[];
+  activity: { slug: string; name: string; status: string }[];
+  trends: { slug: string; name: string; delta: number | null }[];
   releases: { resource: string; name: string; tag: string }[];
   resources: { slug: string; name: string }[];
   papers: { slug: string; title: string }[];
@@ -103,7 +108,7 @@ export function AccountView() {
     setBusy(false);
   }
 
-  async function save(patch: Partial<Pick<Acct, "follows" | "frequency">>, done: string) {
+  async function save(patch: Partial<Pick<Acct, "follows" | "frequency" | "notify">>, done: string) {
     const r = await call("/account", { method: "PUT", body: JSON.stringify(patch) });
     if (r.ok) {
       setAcct(await r.json());
@@ -148,6 +153,28 @@ export function AccountView() {
           <option value="off">Off</option>
         </select>
       </label>
+      <fieldset className="s-acct-notify">
+        <legend>What the email includes</legend>
+        {Object.entries(acct.notify_options || {}).map(([key, text]) => (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={acct.notify.includes(key)}
+              onChange={(e) =>
+                save(
+                  {
+                    notify: e.target.checked
+                      ? [...acct.notify, key]
+                      : acct.notify.filter((k) => k !== key),
+                  },
+                  "Saved.",
+                )
+              }
+            />{" "}
+            {text}
+          </label>
+        ))}
+      </fieldset>
       <p>
         The account follows {count(acct.follows)} item(s); this browser follows {count(local)}.
       </p>
@@ -182,6 +209,21 @@ export function AccountView() {
         </button>
         {digest && (
           <ul className="s-acct-list">
+            {(digest.deadlines || []).map((d) => (
+              <li key={`d${d.slug}${d.kind}`}>
+                Deadline: <a className="s-link" href={`/hackathons/${d.slug}`}>{d.name}</a> {d.kind} closes {d.at.slice(0, 10)}
+              </li>
+            ))}
+            {(digest.activity || []).map((a) => (
+              <li key={`a${a.slug}`}>
+                <a className="s-link" href={`/r/${a.slug}`}>{a.name}</a> is now marked {a.status}
+              </li>
+            ))}
+            {(digest.trends || []).map((x) => (
+              <li key={`t${x.slug}`}>
+                Rising: <a className="s-link" href={`/r/${x.slug}`}>{x.name}</a>
+              </li>
+            ))}
             {digest.releases.map((r) => (
               <li key={`r${r.resource}${r.tag}`}>
                 <a className="s-link" href={`/r/${r.resource}`}>{r.name}</a> {r.tag}
@@ -196,7 +238,8 @@ export function AccountView() {
             {digest.hackathons.map((h) => (
               <li key={`h${h.slug}`}>Hackathon: <a className="s-link" href={`/hackathons/${h.slug}`}>{h.name}</a></li>
             ))}
-            {digest.releases.length + digest.resources.length + digest.papers.length + digest.hackathons.length === 0 && (
+            {digest.releases.length + digest.resources.length + digest.papers.length + digest.hackathons.length +
+              (digest.deadlines?.length || 0) + (digest.activity?.length || 0) + (digest.trends?.length || 0) === 0 && (
               <li>Nothing recorded for what you follow in the last 7 days.</li>
             )}
           </ul>
