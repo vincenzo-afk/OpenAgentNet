@@ -443,3 +443,77 @@ async def preview_digest(db: DB, x_account_token: Annotated[str | None, Header()
     row = await _account(db, x_account_token)
     return await accounts.digest(db, row.follows or {}, datetime.now(UTC) - timedelta(days=days),
                                  notify=accounts.clean_notify(row.notify))
+
+
+class PushIn(BaseModel):
+    subscription: dict[str, Any]
+
+
+@router.post("/account/push", status_code=status.HTTP_201_CREATED)
+async def add_push(body: PushIn, db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    """Register this browser for notifications (the browser's PushSubscription JSON)."""
+    from app.intel import push
+
+    row = await _account(db, x_account_token)
+    if not push.configured():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "browser notifications are not set up on this server")
+    sub = push.valid_subscription(body.subscription)
+    if sub is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a valid push subscription")
+    await push.register(db, row, sub)
+    return {"devices": await push.count(db, row)}
+
+
+class PushOut(BaseModel):
+    endpoint: str = Field(max_length=2000)
+
+
+@router.post("/account/push/remove")
+async def remove_push(body: PushOut, db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    from app.intel import push
+
+    row = await _account(db, x_account_token)
+    await push.unregister(db, row, body.endpoint)
+    return {"devices": await push.count(db, row)}
+
+
+# ----------------------------------------------------------------- pricing --
+@router.get("/prices")
+async def list_prices(db: DB, q: Annotated[str, Query(max_length=100)] = "",
+                      sort: Literal["name", "input", "output", "context"] = "name") -> dict[str, Any]:
+    from app.intel import pricing
+
+    return await pricing.current(db, q=q, sort=sort)
+
+
+@router.get("/prices/changes")
+async def price_changes(db: DB, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> dict[str, Any]:
+    from app.intel import pricing
+
+    return {"items": await pricing.recent_changes(db, limit)}
+
+
+@router.get("/prices/model/{model_id:path}")
+async def price_history(model_id: str, db: DB) -> dict[str, Any]:
+    from app.intel import pricing
+
+    rows = await pricing.history(db, model_id)
+    if not rows:
+        raise _404("model")
+    return {"model_id": model_id, "history": rows}
+
+
+@router.get("/prices/hf/{hf_id:path}")
+async def prices_for_hf(hf_id: str, db: DB) -> dict[str, Any]:
+    from app.intel import pricing
+
+    return {"hf_id": hf_id, "models": await pricing.for_hf_id(db, hf_id)}
+
+
+# ----------------------------------------------------------- announcements --
+@router.get("/announcements")
+async def list_announcements(db: DB, publisher: str | None = None, q: Annotated[str, Query(max_length=200)] = "",
+                             page: Page = 1) -> dict[str, Any]:
+    from app.intel import announcements
+
+    return await announcements.recent(db, publisher=publisher, q=q, page=page)

@@ -5,7 +5,7 @@ import { getEvents, getPapers, getPrompts } from "@/lib/intel";
 export const revalidate = 3600;
 
 const STATIC = ["", "/explore", "/hub", "/share", "/collaborate", "/connect", "/explore/submit", "/hardware", "/collections", "/stack", "/publishers", "/explore/quality",
-  "/new", "/research", "/releases", "/trends", "/prompts", "/model-history", "/hackathons", "/reports"];
+  "/new", "/research", "/releases", "/trends", "/prompts", "/model-history", "/hackathons", "/reports", "/announcements", "/pricing"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [data, cols, pubs, papers, prompts, events] = await Promise.all([

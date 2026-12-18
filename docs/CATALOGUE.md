@@ -314,13 +314,31 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   "changelog". Dates are taken only when the heading states one (ISO or written out); otherwise the entry is
   shown as undated.
 
+## Pricing, announcements, leaderboard, push and execution tests
+
+- **Pricing and availability history** (`/pricing`, `python -m app.catalogue prices`, run daily): OpenRouter's
+  public model list, in US$ per million tokens. A row is written only when a model first appears, its price or
+  context length changes, or it is no longer listed, so the table is a change log. These are OpenRouter's list
+  prices; a provider's own price can differ. Model listings whose Hugging Face id matches show their hosted prices.
+- **Announcements** (`/announcements`, `python -m app.catalogue announcements`): titles and links from ten
+  publishers' own RSS/Atom feeds (OpenAI, Google, Google DeepMind, Hugging Face, Mistral AI, NVIDIA, AWS, GitHub,
+  Ollama, Qwen), each checked by hand. Posts are announcements, not releases. Digests include posts from followed
+  publishers.
+- **Independent benchmark scores** (`python -m app.catalogue leaderboard`): Hugging Face's Open LLM Leaderboard v2
+  results, attached to model listings by Hugging Face id and labelled as archived in March 2025.
+- **Browser push notifications**: set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (generate with
+  `python -m app.catalogue vapid-keys`). On `/account` a browser can opt in; each digest then also sends a
+  notification. Push works without SMTP (notifications only). Endpoints reported gone are deleted.
+- **Execution tests** (`python -m app.catalogue exec-check --limit 10`) need Docker and refuse to run without it.
+  The package is installed in one container (npm scripts off) into a temporary volume, then imported in a second
+  container with no network, read-only files, all capabilities dropped and memory/CPU/process limits. A pass sets
+  `execution_tested` ("imports without error in an isolated container").
+
 ## Not built yet
 
-- Execution and compatibility tests. They require running untrusted code in an isolated sandbox, which this server
-  deliberately does not do. Moderators record them by hand on `/moderate`.
-- Push notifications.
-- MLH hackathons (its site sits behind bot protection) and Papers with Code links. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
-- Benchmark scores from sources other than model cards (leaderboards).
-- Release information from changelog web pages and provider announcements (GitHub Releases, changelog files in
-  the repository and registry versions are read), and pricing
-  or API-availability history.
+- Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
+- MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
+  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- Live leaderboards other than the archived Open LLM Leaderboard.
+- Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
+  versions are read), and prices straight from each provider rather than OpenRouter.

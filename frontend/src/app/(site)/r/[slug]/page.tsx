@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Flags } from "@/components/intel/Rows";
 import { Spark } from "@/components/intel/Spark";
-import { getResourceTrend } from "@/lib/intel";
+import { getPricesForHf, getResourceTrend, usd } from "@/lib/intel";
 import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
@@ -29,6 +29,7 @@ const RELATION_TEXT: Record<string, [string, string]> = {
 
 const safe = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
 
+type Board = { average: number | null; scores: Record<string, number>; precision?: string; submitted?: string; url: string };
 type Bench = { dataset: string; dataset_id: string | null; split: string | null; task: string | null; metric: string; value: number; verified: boolean };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -84,8 +85,12 @@ export default async function ResourcePage({ params }: Props) {
   if (!r) notFound();
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
-  const trend = await getResourceTrend(r.slug);
-  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+  const [trend, hosted] = await Promise.all([
+    getResourceTrend(r.slug),
+    r.source === "huggingface" && r.source_id ? getPricesForHf(r.source_id) : Promise.resolve(null),
+  ]);
+  const board = r.attributes?.leaderboard as Board | undefined;
+  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks", "leaderboard"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -158,6 +163,60 @@ export default async function ResourcePage({ params }: Props) {
                 <pre>{r.install}</pre>
               </div>
               <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {board && (
+            <section className="s-res-section">
+              <h2>Independent benchmark scores</h2>
+              <p className="s-muted">
+                Measured by Hugging Face for the{" "}
+                <a className="s-link" href={board.url} rel="noopener noreferrer" target="_blank">Open LLM Leaderboard v2</a>, which
+                stopped taking submissions; results as archived in March 2025
+                {board.submitted ? `, evaluated ${board.submitted}` : ""}{board.precision ? ` at ${board.precision}` : ""}. Scores are
+                normalised 0–100.
+              </p>
+              <div className="s-itable-wrap">
+                <table className="s-itable">
+                  <thead>
+                    <tr>
+                      {board.average !== null && <th>Average</th>}
+                      {Object.keys(board.scores).map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      {board.average !== null && <td>{board.average}</td>}
+                      {Object.values(board.scores).map((v, i) => (
+                        <td key={i}>{v}</td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {hosted && hosted.models.length > 0 && (
+            <section className="s-res-section">
+              <h2>Hosted prices</h2>
+              <p className="s-muted">OpenRouter list prices per million tokens for endpoints serving these weights.</p>
+              <ul className="s-acct-list">
+                {hosted.models.map((m) => {
+                  const last = m.history[m.history.length - 1];
+                  return (
+                    <li key={m.model_id}>
+                      <Link className="s-link" href={`/pricing/${m.model_id}`}>{last.name}</Link>:{" "}
+                      {last.available
+                        ? `${usd(last.prompt_usd_per_mtok)} in / ${usd(last.completion_usd_per_mtok)} out`
+                        : "no longer listed"}
+                      {m.history.length > 1 ? ` · ${m.history.length - 1} recorded change${m.history.length > 2 ? "s" : ""}` : ""}
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )}
 

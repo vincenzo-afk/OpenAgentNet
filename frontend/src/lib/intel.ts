@@ -296,3 +296,40 @@ export const getResourceTrend = (slug: string) =>
     `/intel/trends/resource/${encodeURIComponent(slug)}`,
     3600,
   );
+
+// ------------------------------------------------------------- pricing --
+export interface PriceRow {
+  model_id: string;
+  name: string;
+  hf_id: string | null;
+  available: boolean;
+  prompt_usd_per_mtok: number | null;
+  completion_usd_per_mtok: number | null;
+  context_length: number | null;
+  at: string;
+  source: string;
+}
+export const getPrices = (params: Search) =>
+  get<{ items: PriceRow[]; total: number; source: string }>(`/intel/prices${qs(params, ["q", "sort"])}`, 3600);
+export const getPriceChanges = () => get<{ items: PriceRow[] }>(`/intel/prices/changes`, 3600);
+export const getPriceHistory = (id: string) =>
+  get<{ model_id: string; history: PriceRow[] }>(`/intel/prices/model/${id}`, 3600);
+export const getPricesForHf = (hf: string) =>
+  get<{ hf_id: string; models: { model_id: string; history: PriceRow[] }[] }>(`/intel/prices/hf/${hf}`, 3600);
+export const usd = (v: number | null) =>
+  v === null ? "Varies" : v === 0 ? "Free" : `$${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`;
+
+// -------------------------------------------------------- announcements --
+export interface AnnouncementRow {
+  publisher: string;
+  title: string;
+  url: string;
+  feed_url: string;
+  published_at: string | null;
+  discovered_at: string;
+}
+export const getAnnouncements = (params: Search) =>
+  get<{ items: AnnouncementRow[]; total: number; page: number; per_page: number; publishers: string[] }>(
+    `/intel/announcements${qs(params, ["publisher", "q", "page"])}`,
+    900,
+  );

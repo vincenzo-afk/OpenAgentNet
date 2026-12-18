@@ -24,8 +24,8 @@ export default async function ReleasesPage({ searchParams }: Props) {
         <span className="s-eyebrow">Releases</span>
         <h1>Every published release.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} releases in the last {data.days} days, read from GitHub Releases of listings in the
-          catalogue. Only published releases count: commits and bare tags are never reported as releases. Flags such as
+          {data.total.toLocaleString()} releases in the last {data.days} days, read from GitHub Releases, changelog files and package
+          registries of listings in the catalogue. Only published releases count: commits and bare tags are never reported as releases. Flags such as
           &quot;breaking changes&quot; come from the wording of the release notes, not from our own analysis.
         </p>
       </section>

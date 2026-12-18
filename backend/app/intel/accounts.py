@@ -35,10 +35,11 @@ NOTIFY = {
     "hackathons": "New hackathons from followed organisers",
     "deadlines": "Registration and submission deadlines of followed hackathons",
     "activity": "Followed projects newly marked archived or unmaintained",
+    "announcements": "Posts on the official blogs of followed publishers",
     "trends": "Fastest-rising projects (GitHub stars, 7 days)",
     "discoveries": "How many resources were released or listed",
 }
-DEFAULT_NOTIFY = ["releases", "new_resources", "papers", "hackathons", "deadlines", "activity"]
+DEFAULT_NOTIFY = ["releases", "new_resources", "papers", "hackathons", "deadlines", "activity", "announcements"]
 MAX_PER_KIND = 200
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 PERIOD = {"daily": timedelta(days=1), "weekly": timedelta(days=7)}
@@ -141,7 +142,13 @@ def view(row: Subscriber) -> dict[str, Any]:
             "notify": clean_notify(row.notify), "notify_options": NOTIFY,
             "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None,
             "last_sent_at": row.last_sent_at.isoformat() if row.last_sent_at else None,
-            "email_enabled": email_configured()}
+            "email_enabled": email_configured(), "push_key": _push_key()}
+
+
+def _push_key() -> str | None:
+    from app.intel import push
+
+    return push.public_key() if push.configured() else None
 
 
 async def update(db: AsyncSession, row: Subscriber, *, follows: Any = None, frequency: str | None = None,
@@ -159,7 +166,8 @@ async def update(db: AsyncSession, row: Subscriber, *, follows: Any = None, freq
 
 
 # ------------------------------------------------------------------ digest --
-EMPTY_DIGEST = ("releases", "resources", "papers", "hackathons", "deadlines", "activity", "trends", "discoveries")
+EMPTY_DIGEST = ("releases", "resources", "papers", "hackathons", "deadlines", "activity", "announcements", "trends",
+                "discoveries")
 
 
 async def digest(db: AsyncSession, follows: dict[str, list[str]], since: datetime, limit: int = 20,
@@ -190,6 +198,10 @@ async def digest(db: AsyncSession, follows: dict[str, list[str]], since: datetim
             R.slug.in_(f["resource"]), R.maintenance_status.in_(["archived", "unmaintained"]),
             R.updated_at >= since))).all()
         out["activity"] = [{"slug": s_, "name": n, "status": st} for s_, n, st in rows]
+    if "announcements" in want and f.get("publisher"):
+        from app.intel import announcements
+
+        out["announcements"] = await announcements.since(db, f["publisher"], since, limit)
     if "trends" in want:
         from app.intel import trends
 
@@ -261,6 +273,9 @@ def render(d: dict[str, list], account_url: str) -> str | None:
     if d.get("activity"):
         lines += ["Activity", *[f"- {x['name']} is now marked {x['status']}  {site}/r/{x['slug']}"
                                 for x in d["activity"]], ""]
+    if d.get("announcements"):
+        lines += ["From publishers' blogs", *[f"- {a['publisher']}: {a['title']}  {a['url']}" for a in d["announcements"]],
+                  ""]
     if d.get("trends"):
         lines += ["Rising this week (GitHub stars gained)",
                   *[f"- {x['name']} (+{int(x['delta'] or 0):,})  {site}/r/{x['slug']}" for x in d["trends"]], ""]
@@ -276,9 +291,12 @@ def render(d: dict[str, list], account_url: str) -> str | None:
 
 async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
     """Send due digests. Run from cron: `python -m app.catalogue send-digests`."""
-    if not email_configured():
-        raise EmailUnavailable("email is not configured on this server")
+    from app.intel import push
+
+    if not email_configured() and not push.configured():
+        raise EmailUnavailable("neither email (SMTP_*) nor browser push (VAPID_*) is configured on this server")
     now = _now()
+    pushed = 0
     rows = (await db.execute(select(Subscriber).where(
         Subscriber.confirmed_at.is_not(None), Subscriber.frequency != "off").limit(limit))).scalars().all()
     sent = empty = skipped = 0
@@ -296,9 +314,13 @@ async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
             row.last_sent_at = now
             empty += 1
             continue
-        await send_email(row.email, "OpenAgentNet: what changed", body)
+        if email_configured():
+            await send_email(row.email, "OpenAgentNet: what changed", body)
+        n = sum(1 for ln in body.splitlines() if ln.startswith("- "))
+        pushed += (await push.notify(db, row, "OpenAgentNet", f"{n} update{'s' if n != 1 else ''} in what you follow",
+                                     f"{site}/account"))["sent"]
         row.last_sent_at = now
         sent += 1
         await db.commit()
     await db.commit()
-    return {"sent": sent, "nothing_new": empty, "not_due": skipped}
+    return {"sent": sent, "nothing_new": empty, "not_due": skipped, "browser_notifications": pushed}

@@ -7,6 +7,7 @@
  */
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/hub";
+import { PushToggle } from "@/components/intel/PushToggle";
 import { useTracking, type FollowKind } from "@/components/intel/Tracking";
 
 const TOKEN_KEY = "oan.account.v1";
@@ -20,6 +21,7 @@ interface Acct {
   confirmed_at: string | null;
   last_sent_at: string | null;
   email_enabled: boolean;
+  push_key?: string | null;
 }
 interface Digest {
   deadlines: { slug: string; name: string; kind: string; at: string }[];
@@ -144,7 +146,11 @@ export function AccountView() {
         Signed in as <strong>{acct.email}</strong>.{" "}
         {acct.last_sent_at ? `Last email ${acct.last_sent_at.slice(0, 10)}.` : "No digest sent yet."}
       </p>
-      {!acct.email_enabled && <p className="s-note">Email is not set up on this server, so no digests go out yet.</p>}
+      {!acct.email_enabled && (
+        <p className="s-note">
+          Email is not set up on this server{acct.push_key ? "; digests arrive as browser notifications only." : ", so no digests go out yet."}
+        </p>
+      )}
       <label className="s-ifield">
         <span>Digest email</span>
         <select value={acct.frequency} onChange={(e) => save({ frequency: e.target.value as Acct["frequency"] }, "Saved.")}>
@@ -153,6 +159,7 @@ export function AccountView() {
           <option value="off">Off</option>
         </select>
       </label>
+      <PushToggle token={token} publicKey={acct.push_key || null} />
       <fieldset className="s-acct-notify">
         <legend>What the email includes</legend>
         {Object.entries(acct.notify_options || {}).map(([key, text]) => (

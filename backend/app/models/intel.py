@@ -219,3 +219,46 @@ class Subscriber(Base):
     notify: Mapped[list | None] = mapped_column(JSONB)  # digest sections; None means the defaults
     last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ModelPrice(Base):
+    """One observation of a hosted model's list price, as an aggregator publishes it."""
+
+    __tablename__ = "model_prices"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source: Mapped[str] = mapped_column(Text, nullable=False)  # openrouter
+    model_id: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. "openai/gpt-4o"
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    hf_id: Mapped[str | None] = mapped_column(Text)
+    prompt_usd_per_mtok: Mapped[float | None] = mapped_column()  # US$ per million input tokens
+    completion_usd_per_mtok: Mapped[float | None] = mapped_column()
+    context_length: Mapped[int | None] = mapped_column(BigInteger)
+    available: Mapped[bool] = mapped_column(nullable=False, default=True)  # False: no longer listed
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    __table_args__ = (Index("ix_model_prices_model", "source", "model_id", "taken_at"),)
+
+
+class Announcement(Base):
+    """An entry from a publisher's own blog or news feed (RSS/Atom). Title and link only."""
+
+    __tablename__ = "announcements"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    publisher: Mapped[str] = mapped_column(Text, nullable=False)
+    feed_url: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PushSubscription(Base):
+    """A browser's Web Push endpoint, tied to an email account."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    subscriber_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("intel_subscribers.id", ondelete="CASCADE"), nullable=False)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

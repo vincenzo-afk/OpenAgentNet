@@ -79,6 +79,22 @@ async def run_intel(cmd: str, limit: int) -> dict:
                 await conn.client.aclose()
         if cmd == "citations":
             return await papers.refresh_citations(db, limit=limit)
+        if cmd == "prices":
+            from app.intel import pricing
+
+            return await pricing.snapshot(db)
+        if cmd == "announcements":
+            from app.intel import announcements
+
+            return await announcements.refresh(db)
+        if cmd == "leaderboard":
+            from app.intel import leaderboard
+
+            return await leaderboard.attach(db, await leaderboard.fetch())
+        if cmd == "exec-check":
+            from app.catalogue import exec_check
+
+            return await exec_check.check(db, limit=limit)
         if cmd == "scholar":
             return await papers.refresh_scholar(db, limit=limit)
         if cmd == "changelogs":
@@ -105,7 +121,8 @@ async def run_intel(cmd: str, limit: int) -> dict:
         return {"created": await prompts.seed(db)}
 
 
-INTEL_COMMANDS = ("papers", "citations", "scholar", "changelogs", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
+INTEL_COMMANDS = ("papers", "citations", "scholar", "changelogs", "prices", "announcements", "leaderboard",
+                  "exec-check", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
                   "send-digests", "install-check", "seed-prompts")
 
 
@@ -121,6 +138,7 @@ def main() -> None:
     ref.add_argument("--older-than-days", type=int, default=7)
     ref.add_argument("--no-links", action="store_true")
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
+    sub.add_parser("vapid-keys", help="generate keys for browser push notifications")
     mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
     mod.add_argument("name")
     for name in INTEL_COMMANDS:
@@ -129,6 +147,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd in INTEL_COMMANDS:
         print(json.dumps(asyncio.run(run_intel(args.cmd, args.limit)), indent=2, default=str))
+        return
+    if args.cmd == "vapid-keys":
+        from app.intel import push
+
+        for k, v in push.generate_keys().items():
+            print(f"{k}={v}")
         return
     if args.cmd == "moderator-token":
         from app.core.security import create_access_token
