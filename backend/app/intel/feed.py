@@ -162,3 +162,40 @@ async def family(db: AsyncSession, base_model: str) -> dict[str, Any] | None:
                          "names this base model. Announcements, API availability and deprecations are not tracked "
                          "unless listed here."),
     }
+
+
+# --------------------------------------------------------------------------- #
+# Weekly / monthly ecosystem report                                            #
+# --------------------------------------------------------------------------- #
+
+async def report(db: AsyncSession, period: str = "week") -> dict[str, Any]:
+    """A digest assembled only from counts and lists the other modules already measure."""
+    from app.intel import papers, releases, trends
+    from app.models.intel import ResearchPaper, ResourceRelease
+
+    window = "month" if period == "month" else "week"
+    days = WINDOWS[window]
+    since = _now() - timedelta(days=days)
+    by_type = (await db.execute(
+        select(R.resource_type, func.count()).where(R.hidden.is_(False), R.released_at >= since)
+        .group_by(R.resource_type).order_by(func.count().desc()))).all()
+    paper_count = (await db.execute(select(func.count()).select_from(ResearchPaper)
+                                    .where(ResearchPaper.published_at >= since))).scalar_one()
+    release_count = (await db.execute(select(func.count()).select_from(ResourceRelease).where(
+        func.coalesce(ResourceRelease.published_at, ResourceRelease.discovered_at) >= since,
+        ResourceRelease.kind == "release"))).scalar_one()
+    breaking = await releases.recent(db, days=days, flag="breaking", per_page=10)
+    security = await releases.recent(db, days=days, flag="security", per_page=10)
+    newest = await feed(db, window=window, view="released", sort="popular", per_page=10)
+    top_papers = await papers.search(db, since_days=days, sort="citations", per_page=8)
+    return {
+        "period": window, "since": since.isoformat(), "until": _now().isoformat(),
+        "released_by_type": [{"resource_type": t, "count": int(n)} for t, n in by_type],
+        "papers": int(paper_count), "releases": int(release_count),
+        "most_popular_new": newest["items"],
+        "breaking_releases": breaking["items"], "security_releases": security["items"],
+        "papers_most_cited": top_papers["items"],
+        "research_topics": (await trends.research_topics(db, days))[:8],
+        "release_activity": (await trends.release_activity(db, days))[:8],
+        "rising_stars": (await trends.metric_movers(db, "github_stars", days, limit=8)),
+    }

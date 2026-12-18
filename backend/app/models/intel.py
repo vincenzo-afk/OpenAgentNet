@@ -131,6 +131,7 @@ class Prompt(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
     reports: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    helpful: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # anonymous votes, one per browser
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     search_text: Mapped[str] = mapped_column(Text, nullable=False, default="")

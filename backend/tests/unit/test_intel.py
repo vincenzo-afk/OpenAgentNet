@@ -102,3 +102,29 @@ def test_kaggle_mapping():
                                            "deadline": "2030-01-01T00:00:00Z", "reward": "Knowledge",
                                            "tags": [{"name": "Tabular"}]})
     assert e["source_id"] and e["ends_at"].year == 2030 and e["themes"] == ["tabular"] and e["format"] == "online"
+
+
+def test_prompt_diff_marks_added_and_removed_lines():
+    lines = prompts.diff("a\nb\nc", "a\nB\nc\nd")
+    assert [(x["op"], x["text"]) for x in lines] == [(" ", "a"), ("-", "b"), ("+", "B"), (" ", "c"), ("+", "d")]
+
+
+def test_ics_adds_reminders_only_for_deadlines():
+    cal = hackathons.ics([{"slug": "a", "name": "A", "starts_at": "2026-06-01T00:00:00+00:00", "ends_at": None,
+                           "registration_deadline": "2026-05-20T00:00:00+00:00", "submission_deadline": None}], "https://s")
+    assert cal.count("BEGIN:VEVENT") == 2 and cal.count("BEGIN:VALARM") == 1 and "TRIGGER:-P2D" in cal
+
+
+def test_template_folder_links_instead_of_copying():
+    from app.catalogue.connectors import FlowiseTemplates, LangflowTemplates
+    from app.catalogue.service import prepare
+
+    entry = {"name": "CSV Agent.json", "path": "packages/server/marketplaces/chatflows/CSV Agent.json",
+             "html_url": "https://github.com/FlowiseAI/Flowise/blob/main/packages/server/marketplaces/chatflows/CSV%20Agent.json"}
+    rec = FlowiseTemplates.__new__(FlowiseTemplates).map(entry, {"description": "Analyse CSV", "nodes": [{}, {}],
+                                                                 "usecases": ["Data"]}, "packages/server/marketplaces/chatflows")
+    assert rec["website_url"] == entry["html_url"] and rec["attributes"] == {"platform": ["flowise"], "import_format": "json", "nodes": 2}
+    assert rec["license"] is None  # the Flowise repo reports no single SPDX licence
+    prepare(rec)
+    lf = LangflowTemplates.__new__(LangflowTemplates)
+    assert len(lf.nodes({"data": {"nodes": [{}, {}, {}]}})) == 3

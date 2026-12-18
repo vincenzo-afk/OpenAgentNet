@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips, Pager, SearchForm } from "@/components/intel/Pager";
 import { PaperRow } from "@/components/intel/Rows";
@@ -15,7 +16,7 @@ type Props = { searchParams: Promise<Search> };
 
 export default async function ResearchPage({ searchParams }: Props) {
   const params = await searchParams;
-  const data = await getPapers(qs(params, ["q", "topic", "author", "has_code", "since_days", "sort", "page", "paper_type"]));
+  const data = await getPapers(qs(params, ["q", "topic", "author", "institution", "venue", "new_code", "has_code", "since_days", "sort", "page", "paper_type"]));
   if (!data) return <Unavailable />;
   const topic = first(params.topic);
   return (
@@ -39,6 +40,17 @@ export default async function ResearchPage({ searchParams }: Props) {
         options={[["7", "Past week"], ["30", "Past month"], ["365", "Past year"]]}
       />
       <Chips base="/research" params={params} name="has_code" allLabel="Code or not" options={[["true", "Has code"], ["false", "No code linked"]]} />
+      <Chips base="/research" params={params} name="new_code" allLabel="All papers" options={[["true", "Code released later"]]} />
+      <Chips base="/research" params={params} name="paper_type" allLabel="Any type" options={[["preprint", "Preprints"], ["journal", "Journal / conference"]]} />
+      {(first(params.institution) || first(params.author) || first(params.venue)) && (
+        <p className="s-muted">
+          Showing {first(params.author) && `author “${first(params.author)}” `}
+          {first(params.institution) && `institution “${first(params.institution)}” `}
+          {first(params.venue) && `venue “${first(params.venue)}”`}
+          {" · "}
+          <Link href="/research" className="s-link">clear</Link>
+        </p>
+      )}
       <Chips base="/research" params={params} name="sort" allLabel={null} options={[["newest", "Newest"], ["citations", "Most cited"], ["relevance", "Best match"]]} />
       {topic && (
         <p>

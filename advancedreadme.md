@@ -90,7 +90,6 @@ Each paper should have a dedicated detail page containing:
 - Identify papers with newly released implementations.
 - Link papers to their corresponding GitHub repositories, models, datasets, and benchmarks.
 - Display related and potentially influential research.
-- Provide concise AI-assisted paper summaries, clearly distinguished from the original abstract and paper.
 - Allow users to mark papers as unread, reading, or completed.
 - Provide notifications when relevant papers are published.
 
@@ -105,7 +104,7 @@ Each paper should have a dedicated detail page containing:
 - Publisher websites.
 - Institutional research repositories.
 
-Preserve original publication links and attribution. Do not present automatically generated summaries as authoritative representations of a paper.
+Preserve original publication links and attribution. Show the authors' own abstract; the platform does not generate paper summaries.
 
 ## 2. New This Week — AI Discovery Feed
 
@@ -374,7 +373,7 @@ Never label a resource as trending based only on lifetime GitHub stars or a sing
 
 Build a comprehensive, searchable prompt library containing reusable prompts for AI models, agents, coding systems, and other AI applications.
 
-The goal is to help users discover, save, organize, test, and share useful prompts.
+The goal is to help users discover, save, organize, and share useful prompts. The platform never runs prompts against models.
 
 ### Prompt categories
 
@@ -466,7 +465,6 @@ Each prompt should have:
 - Filter prompts by model compatibility.
 - Provide placeholders and variable inputs.
 - Preview prompts before copying.
-- Test prompts using supported model integrations, where available.
 - Allow users to provide feedback and report problematic prompts.
 
 ### Prompt versioning

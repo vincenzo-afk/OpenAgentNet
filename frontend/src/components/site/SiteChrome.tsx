@@ -39,6 +39,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/releases", "Release tracker"],
       ["/model-history", "Model history"],
       ["/trends", "Trends"],
+      ["/reports", "Weekly report"],
       ["/prompts", "Prompt library"],
       ["/datasets", "Datasets"],
       ["/hackathons", "Hackathons"],

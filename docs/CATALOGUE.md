@@ -232,11 +232,20 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
 | Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set | `python -m app.catalogue hackathons-kaggle` |
+| Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | Following | `/following` | browser localStorage only (no account, nothing sent) | — |
+
+Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
+template folders those projects publish in their own GitHub repositories and linked, never copied. Hugging Face
+dataset commits are recorded as dataset versions. New PyPI/npm versions seen during `refresh` are added to the
+release tracker (PyPI with its upload date; npm without a date, shown as undated). Prompts take anonymous "helpful"
+votes (one per browser) and versions can be compared line by line. Papers filter by institution, venue and "code
+released later". Listing pages chart their measured stars/downloads, and hackathon calendar entries carry a
+reminder two days before each deadline.
 
 Rules the code enforces:
 
-- **Papers**: the abstract shown is the authors'; no generated summaries. Topics come from arXiv categories and
+- **Papers**: the abstract shown is the authors'. The platform never generates paper summaries and never runs prompts against models. Topics come from arXiv categories and
   wording. A model or dataset is linked to a paper only when its own card cites the arXiv id, or the paper's code
   link is the listing's repository.
 - **Releases**: flags (`breaking`, `security`, `deprecation`, `migration`) are read from the notes' wording and
@@ -263,9 +272,8 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   this server deliberately does not do. Moderators record them by hand on `/moderate`.
 - User accounts, email/push notifications and server-side personal feeds. Following is per-browser, and the Atom
   feeds and calendar file are the notification channel.
-- Testing prompts against models, and AI-written paper summaries (no model integration is configured).
 - Hackathon sources other than submissions and Kaggle (Devpost, MLH, Unstop, HackerEarth have no checked public API
   or terms), Papers with Code links, Semantic Scholar, and Kaggle/UCI dataset sources.
-- Connectors for the Dify, Flowise and Langflow template galleries, and benchmark scores for models.
+- A Dify template source (whether Dify publishes its templates in a usable form has not been checked), and benchmark scores for models.
 - Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
   or API-availability history.

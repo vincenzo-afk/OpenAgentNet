@@ -157,7 +157,11 @@ def ics(events: list[dict[str, Any]], site_url: str) -> str:
                       f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{s:%Y%m%d}",
                       f"DTEND;VALUE=DATE:{(e_end + timedelta(days=1)):%Y%m%d}",
                       f"SUMMARY:{esc(e['name'] + ('' if label == 'event' else ' — ' + label))}",
-                      f"URL:{site_url}/hackathons/{e['slug']}", "END:VEVENT"]
+                      f"URL:{site_url}/hackathons/{e['slug']}"]
+            if label != "event":  # a reminder two days before each deadline
+                lines += ["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P2D",
+                          f"DESCRIPTION:{esc(e['name'] + ' — ' + label + ' in 2 days')}", "END:VALARM"]
+            lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
 

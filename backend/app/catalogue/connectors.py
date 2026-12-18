@@ -251,6 +251,9 @@ class HuggingFaceDatasets(Connector):
             "tags": [t.lower() for t in tags if ":" not in t][:20],
             "popularity": int(item.get("downloads") or 0),
             "released_at": _parse_dt(item.get("createdAt")),
+            # Each commit to the dataset repo has a new sha; recording it gives a version history.
+            **({"version": str(item["sha"])[:12]} if item.get("sha") else {}),
+            **({"description": " ".join(str(item["description"]).split())[:1500]} if item.get("description") else {}),
             "source": "huggingface-datasets",
             "source_id": ds_id,
             "source_url": f"https://huggingface.co/datasets/{ds_id}",
@@ -480,6 +483,100 @@ class N8nTemplates(Connector):
         }
 
 
+class TemplateFolder(Connector):
+    """Workflow templates that a platform publishes as JSON files in its own GitHub repository.
+
+    We list the folder through the GitHub API, read each file once for its description and node
+    count, and link to the file on GitHub. Templates are never copied or re-hosted.
+    """
+
+    name = "template-folder"
+    platform = "other"
+    repo = ""
+    folders: tuple[str, ...] = ()
+    license: str | None = None
+
+    def __init__(self, *args: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        import os
+
+        if token := os.environ.get("GITHUB_TOKEN"):
+            self.client.headers["Authorization"] = f"Bearer {token}"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        seen = 0
+        for folder in self.folders:
+            listing = await self._get(f"https://api.github.com/repos/{self.repo}/contents/{folder}")
+            if not isinstance(listing, list):
+                raise SourceUnavailable(f"{self.name}: unexpected folder listing")
+            for entry in listing:
+                if seen >= limit:
+                    return
+                if entry.get("type") != "file" or not str(entry.get("name", "")).endswith(".json"):
+                    continue
+                try:
+                    data = await self._get(entry["download_url"])
+                except SourceUnavailable:
+                    continue
+                record = self.map(entry, data if isinstance(data, dict) else {}, folder)
+                if record:
+                    seen += 1
+                    yield record
+                await asyncio.sleep(self.delay)
+
+    def nodes(self, data: dict[str, Any]) -> list[dict[str, Any]]:
+        return [n for n in data.get("nodes") or [] if isinstance(n, dict)]
+
+    def map(self, entry: dict[str, Any], data: dict[str, Any], folder: str) -> dict[str, Any] | None:
+        title = str(entry["name"]).removesuffix(".json").strip()
+        if not title:
+            return None
+        nodes = self.nodes(data)
+        description = str(data.get("description") or "").strip().split("\n")[0][:500]
+        kind = folder.rstrip("/").split("/")[-1]
+        tags = [t.lower() for t in (data.get("usecases") or data.get("tags") or []) if isinstance(t, str)][:10]
+        return {
+            "name": f"{title} ({self.platform.capitalize()} template)",
+            "slug": f"{self.platform}-template-" + slugify(f"{kind}-{title}"),
+            "resource_type": "workflows",
+            "categories": ["workflows"],
+            "subcategories": [f"{self.platform.capitalize()} templates"],
+            "summary": description or f"{title}: a {self.platform.capitalize()} {kind.rstrip('s')} template.",
+            "publisher": self.repo.split("/")[0],
+            "website_url": entry.get("html_url"),
+            "repo_url": f"https://github.com/{self.repo}",
+            "license": self.license,
+            "pricing": "free",
+            "tags": tags,
+            "attributes": {"platform": [self.platform], "import_format": "json",
+                           **({"nodes": len(nodes)} if nodes else {})},
+            "source": self.name,
+            "source_id": entry.get("path"),
+            "source_url": entry.get("html_url"),
+            "information_status": "official",
+        }
+
+
+class FlowiseTemplates(TemplateFolder):
+    name = "flowise-templates"
+    platform = "flowise"
+    repo = "FlowiseAI/Flowise"
+    folders = ("packages/server/marketplaces/chatflows", "packages/server/marketplaces/agentflows",
+               "packages/server/marketplaces/agentflowsv2")
+
+
+class LangflowTemplates(TemplateFolder):
+    name = "langflow-templates"
+    platform = "langflow"
+    repo = "langflow-ai/langflow"
+    folders = ("src/backend/base/langflow/initial_setup/starter_projects",)
+    license = "mit"  # repository licence reported by GitHub
+
+    def nodes(self, data: dict[str, Any]) -> list[dict[str, Any]]:
+        inner = data.get("data") if isinstance(data.get("data"), dict) else {}
+        return [n for n in inner.get("nodes") or [] if isinstance(n, dict)]
+
+
 class GitHubTopics(Connector):
     """Repositories tagged with AI topics, via the GitHub search API (most-starred first).
 
@@ -645,7 +742,7 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

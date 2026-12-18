@@ -155,7 +155,9 @@ def _row(rel: ResourceRelease, r: R | None = None, previous: str | None = None, 
 async def recent(db: AsyncSession, *, days: int = 30, category: str | None = None, flag: str | None = None,
                  include_prereleases: bool = False, publisher: str | None = None, slugs: list[str] | None = None,
                  page: int = 1, per_page: int = 30) -> dict[str, Any]:
-    conds = [ResourceRelease.published_at >= datetime.now(UTC) - timedelta(days=days), R.hidden.is_(False)]
+    # Registry versions without a stated date are placed by when we first saw them (and shown as undated).
+    when = func.coalesce(ResourceRelease.published_at, ResourceRelease.discovered_at)
+    conds = [when >= datetime.now(UTC) - timedelta(days=days), R.hidden.is_(False)]
     if category:
         conds.append(R.categories.any(category))
     if flag:
@@ -169,7 +171,7 @@ async def recent(db: AsyncSession, *, days: int = 30, category: str | None = Non
     base = select(ResourceRelease, R).join(R, R.id == ResourceRelease.resource_id).where(and_(*conds))
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows = (await db.execute(
-        base.order_by(ResourceRelease.published_at.desc()).offset((page - 1) * per_page).limit(per_page)
+        base.order_by(when.desc()).offset((page - 1) * per_page).limit(per_page)
     )).all()
     return {"items": [_row(rel, r) for rel, r in rows], "total": total, "page": page, "per_page": per_page,
             "days": days}

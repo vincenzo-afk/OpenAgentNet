@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function PromptsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
-  const data = await getPrompts(qs(params, ["q", "category", "complexity", "output_format", "model", "author", "license", "sort", "page"]));
+  const data = await getPrompts(qs(params, ["q", "category", "complexity", "output_format", "model", "author", "license", "sort", "min_helpful", "page"]));
   if (!data) return <Unavailable />;
   const used = data.categories.filter((c) => c.count > 0 || c.slug === first(params.category));
   return (
@@ -34,6 +34,7 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
       <Chips base="/prompts" params={params} name="category" options={used.map((c) => [c.slug, `${c.name} (${c.count})`])} />
       <Chips base="/prompts" params={params} name="complexity" allLabel="Any level" options={[["basic", "Basic"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]]} />
       <Chips base="/prompts" params={params} name="output_format" allLabel="Any output" options={[["text", "Text"], ["markdown", "Markdown"], ["json", "JSON"], ["code", "Code"]]} />
+      <Chips base="/prompts" params={params} name="sort" allLabel={null} options={[["updated", "Recently updated"], ["newest", "Recently added"], ["helpful", "Most helpful"]]} />
       {data.items.length ? (
         <ul className="s-feed">
           {data.items.map((p) => (
@@ -43,6 +44,7 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
               </Link>
               <p className="s-muted">
                 {p.category_name} · {p.complexity} · by {p.author} · v{p.version} · updated {day(p.updated_at)}
+                {p.helpful > 0 && ` · ${p.helpful} found it helpful`}
                 {p.variables.length > 0 && ` · variables: ${p.variables.join(", ")}`}
               </p>
               <p>{p.description}</p>

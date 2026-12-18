@@ -38,12 +38,15 @@ async def list_papers(
     author: Annotated[str | None, Query(max_length=100)] = None, has_code: bool | None = None,
     paper_type: Literal["preprint", "journal"] | None = None, since_days: Annotated[int | None, Query(ge=1, le=3650)] = None,
     min_citations: Annotated[int | None, Query(ge=0)] = None,
+    institution: Annotated[str | None, Query(max_length=100)] = None,
+    venue: Annotated[str | None, Query(max_length=100)] = None, new_code: bool = False,
     sort: Literal["newest", "citations", "relevance"] = "newest", page: Page = 1,
 ) -> dict[str, Any]:
     if topic and topic not in papers.TOPICS:
         raise HTTPException(400, "unknown topic")
     return await papers.search(db, q=q, topic=topic, author=author, has_code=has_code, paper_type=paper_type,
-                               since_days=since_days, min_citations=min_citations, sort=sort, page=page)
+                               since_days=since_days, min_citations=min_citations, institution=institution,
+                               venue=venue, new_code=new_code, sort=sort, page=page)
 
 
 @router.get("/papers/{slug}")
@@ -64,6 +67,11 @@ async def new_this_week(
                           license_class=license_class, pricing=pricing, q=q, sort=sort, page=page)
     out["counts"] = await feed.counts(db, window)
     return out
+
+
+@router.get("/report")
+async def ecosystem_report(db: DB, period: Literal["week", "month"] = "week") -> dict[str, Any]:
+    return await feed.report(db, period)
 
 
 # --------------------------------------------------------------- releases --
@@ -127,10 +135,25 @@ async def list_prompts(
     db: DB, q: Annotated[str, Query(max_length=200)] = "", category: str | None = None,
     complexity: Literal["basic", "intermediate", "advanced"] | None = None, output_format: str | None = None,
     language: str | None = None, model: str | None = None, author: str | None = None, license: str | None = None,
-    sort: Literal["updated", "newest", "relevance"] = "updated", page: Page = 1,
+    sort: Literal["updated", "newest", "relevance", "helpful"] = "updated",
+    min_helpful: Annotated[int | None, Query(ge=1)] = None, page: Page = 1,
 ) -> dict[str, Any]:
     return await prompts.search(db, q=q, category=category, complexity=complexity, output_format=output_format,
-                                language=language, model=model, author=author, license=license, sort=sort, page=page)
+                                language=language, model=model, author=author, license=license, sort=sort,
+                                min_helpful=min_helpful, page=page)
+
+
+@router.get("/prompts/{slug}/compare")
+async def compare_prompt_versions(slug: str, db: DB, a: Annotated[int, Query(ge=1)],
+                                  b: Annotated[int, Query(ge=1)]) -> dict[str, Any]:
+    p = await prompts.get(db, slug)
+    if p is None:
+        raise _404("prompt")
+    by_v = {v["version"]: v for v in await prompts.versions(db, p)}
+    if a not in by_v or b not in by_v:
+        raise _404("version")
+    old, new = by_v[min(a, b)], by_v[max(a, b)]
+    return {"slug": slug, "title": p.title, "old": old, "new": new, "lines": prompts.diff(old["content"], new["content"])}
 
 
 @router.get("/prompts/{slug}")
@@ -182,6 +205,17 @@ async def submit_prompt(body: PromptIn, db: DB) -> dict[str, Any]:
 
 class ReportIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/submit/prompt-votes/{slug}", status_code=status.HTTP_202_ACCEPTED)
+async def vote_prompt(slug: str, db: DB) -> dict[str, Any]:
+    """Anonymous "this was helpful" vote. The website allows one per browser; the API is rate-limited per IP."""
+    p = await prompts.get(db, slug)
+    if p is None:
+        raise _404("prompt")
+    p.helpful = (p.helpful or 0) + 1
+    await db.commit()
+    return {"slug": slug, "helpful": p.helpful}
 
 
 @router.post("/submit/prompt-reports/{slug}", status_code=status.HTTP_202_ACCEPTED)

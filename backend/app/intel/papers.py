@@ -266,7 +266,8 @@ def card(p: ResearchPaper) -> dict[str, Any]:
 async def search(
     db: AsyncSession, *, q: str = "", topic: str | None = None, author: str | None = None,
     has_code: bool | None = None, paper_type: str | None = None, since_days: int | None = None,
-    min_citations: int | None = None, sort: str = "newest", page: int = 1, per_page: int = 24,
+    min_citations: int | None = None, institution: str | None = None, venue: str | None = None,
+    new_code: bool = False, sort: str = "newest", page: int = 1, per_page: int = 24,
 ) -> dict[str, Any]:
     conds = []
     rank = None
@@ -285,6 +286,15 @@ async def search(
         conds.append(ResearchPaper.paper_type == paper_type)
     if since_days:
         conds.append(ResearchPaper.published_at >= _now() - timedelta(days=since_days))
+    if institution:
+        conds.append(func.array_to_string(ResearchPaper.affiliations, "|").ilike(f"%{institution}%"))
+    if venue:
+        conds.append(ResearchPaper.venue.ilike(f"%{venue}%"))
+    if new_code:
+        # Code link present on a paper first published over 30 days ago: an implementation that came later.
+        conds.append(and_(func.cardinality(ResearchPaper.code_urls) > 0,
+                          ResearchPaper.published_at < _now() - timedelta(days=30),
+                          ResearchPaper.source_updated_at >= _now() - timedelta(days=30)))
     if min_citations:
         conds.append(ResearchPaper.citation_count >= min_citations)
     where = and_(*conds) if conds else True

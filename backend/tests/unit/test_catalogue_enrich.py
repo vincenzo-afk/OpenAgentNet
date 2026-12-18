@@ -189,6 +189,11 @@ async def test_packages_check_integrity_and_osv():
 
                 def first(self):
                     return None
+
+                def scalar_one(self):  # release upsert returns its discovered_at
+                    from datetime import UTC, datetime
+
+                    return datetime.now(UTC)
             return R()
 
         def add(self, _):

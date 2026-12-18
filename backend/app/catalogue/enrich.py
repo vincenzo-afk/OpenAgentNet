@@ -95,6 +95,9 @@ def apply_package(resource: CatalogueResource, registry: str, info: dict[str, An
     if registry == "pypi":
         data = info.get("info") or {}
         fields = {"version": data.get("version"), "license": (data.get("license_expression") or "").lower() or None}
+        uploads = [u.get("upload_time_iso_8601") for u in info.get("urls") or [] if isinstance(u, dict)]
+        if uploads and uploads[0]:
+            fields["released_at"] = uploads[0]
     else:  # npm /latest
         lic = info.get("license")
         fields = {"version": info.get("version"), "license": lic.lower() if isinstance(lic, str) else None}
@@ -203,6 +206,15 @@ class Enricher:
                 from app.catalogue.service import record_version
 
                 await record_version(db, resource.id, str(fields["version"]), registry)
+                from app.intel.releases import store as store_releases
+
+                version = str(fields["version"])
+                page = (f"https://pypi.org/project/{name}/{version}/" if registry == "pypi"
+                        else f"https://www.npmjs.com/package/{name}/v/{version}")
+                await store_releases(db, resource.id, [{
+                    "tag": version, "title": None, "notes": None, "url": page, "kind": "release",
+                    "source": registry, "flags": [], "published_at": _parse_dt(fields.get("released_at")),
+                }])
             if fields.get("version"):
                 await self.osv(resource, registry, name, fields["version"])
             done = True

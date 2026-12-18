@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Flags } from "@/components/intel/Rows";
+import { Spark } from "@/components/intel/Spark";
+import { getResourceTrend } from "@/lib/intel";
 import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
@@ -80,6 +82,7 @@ export default async function ResourcePage({ params }: Props) {
   if (!r) notFound();
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
+  const trend = await getResourceTrend(r.slug);
   const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
 
   const jsonLd = {
@@ -153,6 +156,16 @@ export default async function ResourcePage({ params }: Props) {
                 <pre>{r.install}</pre>
               </div>
               <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {trend && Object.values(trend.series).some((s) => s.length > 1) && (
+            <section className="s-res-section">
+              <h2>Measured over time</h2>
+              <p className="s-muted">Daily snapshots taken when OpenAgentNet refreshes this listing.</p>
+              {Object.entries(trend.series).map(([metric, points]) => (
+                <Spark key={metric} points={points} label={trend.metrics[metric] || metric} />
+              ))}
             </section>
           )}
 

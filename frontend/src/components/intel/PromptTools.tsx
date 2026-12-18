@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "@/lib/hub";
 
 /** Fill in a prompt's {{variables}} locally, preview it and copy it. Nothing is sent anywhere. */
@@ -156,5 +156,31 @@ export function SubmitForm({
         {state.busy ? "Sending…" : "Submit for review"}
       </button>
     </form>
+  );
+}
+
+/** One anonymous "helpful" vote per browser (remembered locally; the API also rate-limits per IP). */
+export function HelpfulVote({ slug, count }: { slug: string; count: number }) {
+  const key = `oan.helpful.${slug}`;
+  const [voted, setVoted] = useState(false);
+  const [n, setN] = useState(count);
+  useEffect(() => setVoted(localStorage.getItem(key) === "1"), [key]);
+  return (
+    <button
+      type="button"
+      className={`s-btn s-btn-sm ${voted ? "" : "s-btn-ghost"}`}
+      disabled={voted}
+      onClick={async () => {
+        const r = await fetch(`${API_BASE_URL}/intel/submit/prompt-votes/${encodeURIComponent(slug)}`, { method: "POST" }).catch(() => null);
+        if (r?.ok) {
+          localStorage.setItem(key, "1");
+          setVoted(true);
+          const data = await r.json().catch(() => ({}));
+          setN(typeof data.helpful === "number" ? data.helpful : n + 1);
+        }
+      }}
+    >
+      {voted ? "Marked helpful ✓" : "Helpful"} · {n}
+    </button>
   );
 }

@@ -56,6 +56,7 @@ def card(p: Prompt) -> dict[str, Any]:
         "category_name": CATEGORIES.get(p.category, p.category), "tags": p.tags, "variables": p.variables,
         "output_format": p.output_format, "complexity": p.complexity, "language": p.language,
         "author": p.author, "license": p.license, "version": p.version, "forked_from": p.forked_from,
+        "helpful": p.helpful or 0,
         "created_at": p.created_at.isoformat(), "updated_at": p.updated_at.isoformat(),
     }
 
@@ -68,7 +69,8 @@ def detail(p: Prompt) -> dict[str, Any]:
 
 async def search(db: AsyncSession, *, q: str = "", category: str | None = None, complexity: str | None = None,
                  output_format: str | None = None, language: str | None = None, model: str | None = None,
-                 author: str | None = None, license: str | None = None, sort: str = "updated", page: int = 1,
+                 author: str | None = None, license: str | None = None, sort: str = "updated",
+                 min_helpful: int | None = None, page: int = 1,
                  per_page: int = 24) -> dict[str, Any]:
     conds = [Prompt.status == "published"]
     rank = None
@@ -82,11 +84,15 @@ async def search(db: AsyncSession, *, q: str = "", category: str | None = None, 
             conds.append(col == val)
     if author:
         conds.append(Prompt.author.ilike(author))
+    if min_helpful:
+        conds.append(Prompt.helpful >= min_helpful)
     if model:
         conds.append(Prompt.stated_models.contains(cast([model.lower()], ARRAY(Text))))
     where = and_(*conds)
     total = (await db.execute(select(func.count()).select_from(Prompt).where(where))).scalar_one()
     order = [rank.desc()] if (rank is not None and sort == "relevance") else []
+    if sort == "helpful":
+        order.append(Prompt.helpful.desc())
     order += [Prompt.created_at.desc()] if sort == "newest" else [Prompt.updated_at.desc()]
     rows = (await db.execute(select(Prompt).where(where).order_by(*order)
                              .offset((page - 1) * per_page).limit(per_page))).scalars().all()
@@ -236,3 +242,15 @@ async def seed(db: AsyncSession) -> int:
         created += 1
     await db.commit()
     return created
+
+
+def diff(old: str, new: str) -> list[dict[str, str]]:
+    """Line diff between two prompt versions: [{"op": " "|"+"|"-", "text": ...}]."""
+    import difflib
+
+    out = []
+    for line in difflib.ndiff(old.splitlines(), new.splitlines()):
+        if line.startswith("? "):
+            continue
+        out.append({"op": line[0], "text": line[2:]})
+    return out

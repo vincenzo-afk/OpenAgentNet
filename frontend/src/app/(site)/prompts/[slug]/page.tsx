@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { PromptFiller, ReportPrompt } from "@/components/intel/PromptTools";
+import { HelpfulVote, PromptFiller, ReportPrompt } from "@/components/intel/PromptTools";
 import { SaveButton } from "@/components/intel/Tracking";
 import { day, getPrompt } from "@/lib/intel";
 
@@ -40,6 +40,7 @@ export default async function PromptPage({ params }: Props) {
         <p className="s-lead">{p.description}</p>
         <div className="s-toolbar">
           <SaveButton kind="prompt" slug={p.slug} title={p.title} />
+          <HelpfulVote slug={p.slug} count={p.helpful} />
           <Link className="s-btn s-btn-sm s-btn-ghost" href={`/prompts/submit?fork=${p.slug}`}>
             Fork and modify
           </Link>
@@ -101,6 +102,11 @@ export default async function PromptPage({ params }: Props) {
                 Version {v.version} · {day(v.created_at)}
                 {v.note && ` · ${v.note}`}
               </summary>
+              {v.version < p.version && (
+                <Link className="s-link" href={`/prompts/${p.slug}/compare?a=${v.version}&b=${p.version}`}>
+                  Compare with the current version →
+                </Link>
+              )}
               <pre className="s-code">{v.content}</pre>
             </details>
           ))}

@@ -29,7 +29,8 @@ export default async function PaperPage({ params }: Props) {
     ["Latest version", day(p.source_updated_at)],
     ["Added to OpenAgentNet", day(p.discovered_at)],
     ["Type", p.paper_type === "journal" ? "Journal / conference" : "Preprint"],
-    ["Venue", p.venue || "Not stated"],
+    ["Access", "Open access (arXiv)"],
+    ["Venue", p.venue ? <Link key="v" href={`/research?venue=${encodeURIComponent(p.venue)}`}>{p.venue}</Link> : "Not stated"],
     ["arXiv", p.arxiv_id || "—"],
     ["DOI", p.doi || "—"],
     ["arXiv categories", p.source_categories.join(", ")],
@@ -53,7 +54,16 @@ export default async function PaperPage({ params }: Props) {
             </span>
           ))}
         </p>
-        {p.affiliations.length > 0 && <p className="s-muted">{p.affiliations.join(" · ")}</p>}
+        {p.affiliations.length > 0 && (
+          <p className="s-muted">
+            {p.affiliations.map((a, i) => (
+              <span key={a}>
+                {i > 0 && " · "}
+                <Link href={`/research?institution=${encodeURIComponent(a)}`}>{a}</Link>
+              </span>
+            ))}
+          </p>
+        )}
         <div className="s-toolbar">
           {safe(p.url) && (
             <a className="s-btn" href={p.url} target="_blank" rel="noreferrer">

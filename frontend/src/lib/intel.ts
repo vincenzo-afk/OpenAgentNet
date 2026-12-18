@@ -165,6 +165,7 @@ export interface PromptCard {
   license: string;
   version: number;
   forked_from: string | null;
+  helpful: number;
   created_at: string;
   updated_at: string;
 }
@@ -181,6 +182,14 @@ export interface PromptDetail extends PromptCard {
 }
 export type PromptList = Paged<PromptCard> & { categories: { slug: string; name: string; count: number }[] };
 export const getPrompts = (q: string) => get<PromptList>(`/intel/prompts${q}`, 300);
+export const getPromptDiff = (slug: string, a: string, b: string) =>
+  get<{
+    slug: string;
+    title: string;
+    old: { version: number; created_at: string; note: string | null };
+    new: { version: number; created_at: string; note: string | null };
+    lines: { op: " " | "+" | "-"; text: string }[];
+  }>(`/intel/prompts/${encodeURIComponent(slug)}/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`, 300);
 export const getPrompt = (slug: string) => get<PromptDetail>(`/intel/prompts/${encodeURIComponent(slug)}`, 300);
 
 // ------------------------------------------------------------ hackathons --
@@ -261,3 +270,26 @@ export function day(iso: string | null | undefined): string {
   if (!iso) return "date not stated";
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
+
+// ---------------------------------------------------------------- report --
+export interface Report {
+  period: string;
+  since: string;
+  until: string;
+  released_by_type: { resource_type: string; count: number }[];
+  papers: number;
+  releases: number;
+  most_popular_new: FeedItem[];
+  breaking_releases: ReleaseRow[];
+  security_releases: ReleaseRow[];
+  papers_most_cited: PaperCard[];
+  research_topics: Trends["research_topics"];
+  release_activity: Trends["release_activity"];
+  rising_stars: Mover[];
+}
+export const getReport = (period: string) => get<Report>(`/intel/report?period=${period === "month" ? "month" : "week"}`, 1800);
+export const getResourceTrend = (slug: string) =>
+  get<{ metrics: Record<string, string>; series: Record<string, { day: string; value: number }[]> }>(
+    `/intel/trends/resource/${encodeURIComponent(slug)}`,
+    3600,
+  );
