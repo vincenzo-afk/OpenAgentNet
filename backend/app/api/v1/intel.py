@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import secrets
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -198,9 +200,37 @@ async def submit_prompt(body: PromptIn, db: DB) -> dict[str, Any]:
     if body.forked_from and await prompts.get(db, body.forked_from) is None:
         raise HTTPException(400, "the prompt you forked was not found")
     p = await prompts.create(db, data, status="pending")
+    token = secrets.token_urlsafe(32)
+    p.edit_token_hash = hashlib.sha256(token.encode()).hexdigest()
     await db.commit()
-    return {"slug": p.slug, "status": "pending",
-            "message": "Thanks. A moderator will review the prompt before it appears in the library."}
+    return {"slug": p.slug, "status": "pending", "edit_token": token,
+            "message": "Thanks. A moderator will review the prompt before it appears in the library. "
+                       "Keep the edit token: it is shown once and lets you revise this prompt."}
+
+
+class PromptEditIn(BaseModel):
+    content: str = Field(min_length=10, max_length=20000)
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/submit/prompt-edits/{slug}", status_code=status.HTTP_202_ACCEPTED)
+async def edit_own_prompt(slug: str, body: PromptEditIn, db: DB,
+                          x_edit_token: str = Header(default="", max_length=200)) -> dict[str, Any]:
+    """The author revises their own prompt with the token returned at submission.
+    A published prompt goes back to the moderation queue."""
+    p = await prompts.get(db, slug, include_pending=True)
+    digest = hashlib.sha256(x_edit_token.encode()).hexdigest()
+    if p is None or not p.edit_token_hash or not x_edit_token \
+            or not secrets.compare_digest(digest, p.edit_token_hash):
+        raise HTTPException(403, "edit token does not match this prompt")
+    if p.status == "rejected":
+        raise HTTPException(409, "rejected prompts cannot be edited")
+    before = p.version
+    await prompts.revise(db, p, body.content, body.note or "Edited by the author")
+    if p.version != before:
+        p.status = "pending"
+    await db.commit()
+    return {"slug": p.slug, "version": p.version, "status": p.status}
 
 
 class ReportIn(BaseModel):

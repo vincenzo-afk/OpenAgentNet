@@ -229,6 +229,7 @@ export interface EventDetail extends EventCard {
   discovered_at: string | null;
   updated_at: string | null;
   last_checked_at: string | null;
+  changes?: { at: string; field: string; old: unknown; new: unknown }[];
   related: EventCard[];
 }
 export const getEvents = (q: string) => get<Paged<EventCard> & { view: string }>(`/intel/hackathons${q}`, 600);

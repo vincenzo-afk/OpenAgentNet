@@ -131,6 +131,7 @@ class Prompt(Base):
     source_url: Mapped[str | None] = mapped_column(Text)
     forked_from: Mapped[str | None] = mapped_column(Text)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    edit_token_hash: Mapped[str | None] = mapped_column(Text)  # sha256 of the author's edit token
     status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
     reports: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     helpful: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # anonymous votes, one per browser
@@ -191,6 +192,7 @@ class Hackathon(Base):
     free: Mapped[bool | None] = mapped_column()
     details: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)  # tracks, judging, rules...
     cancelled: Mapped[bool] = mapped_column(nullable=False, default=False)
+    changes: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)  # [{at, field, old, new}]
     status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")  # moderation status
     source: Mapped[str] = mapped_column(Text, nullable=False, default="community")
     source_id: Mapped[str | None] = mapped_column(Text)

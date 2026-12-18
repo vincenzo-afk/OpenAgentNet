@@ -342,3 +342,13 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 - Live leaderboards other than the archived Open LLM Leaderboard.
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.
+
+## Author edits and hackathon change log
+
+- `POST /v1/intel/submit/prompts` returns an `edit_token` once. Only its sha256 hash is stored. The author sends it as
+  `X-Edit-Token` to `POST /v1/intel/submit/prompt-edits/{slug}` with `{content, note}`. Each change adds a prompt version
+  and puts the prompt back in the moderation queue. Rejected prompts can't be edited. The website has an edit page at
+  `/prompts/edit/{slug}#token=…`.
+- When a hackathon is refreshed from its source, changes to dates, deadlines, prize, format, location and cancellation
+  are added to `hackathons.changes` (the last 50 are kept). They are shown as a Changes table on the event page.
+  Migration 030 adds both columns.

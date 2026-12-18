@@ -90,7 +90,7 @@ export function SubmitForm({
   done: string;
 }) {
   const [form, setForm] = useState<Record<string, string | boolean>>(initial);
-  const [state, setState] = useState<{ busy?: boolean; ok?: boolean; error?: string }>({});
+  const [state, setState] = useState<{ busy?: boolean; ok?: boolean; error?: string; slug?: string; token?: string }>({});
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setState({ busy: true });
@@ -118,12 +118,23 @@ export function SubmitForm({
               ? data.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join("; ")
               : `Error ${r.status}`,
         );
-      setState({ ok: true });
+      setState({ ok: true, slug: data.slug, token: data.edit_token });
     } catch (err) {
       setState({ error: (err as Error).message });
     }
   };
-  if (state.ok) return <p className="s-success">{done}</p>;
+  if (state.ok)
+    return (
+      <div className="s-success">
+        <p>{done}</p>
+        {state.token && state.slug && (
+          <p>
+            Your edit token (shown once, so save it): <code>{state.token}</code>.{" "}
+            <a href={`/prompts/edit/${encodeURIComponent(state.slug)}#token=${state.token}`}>Edit this prompt</a>
+          </p>
+        )}
+      </div>
+    );
   return (
     <form className="s-form" onSubmit={submit}>
       {fields.map((f) => (
@@ -182,5 +193,56 @@ export function HelpfulVote({ slug, count }: { slug: string; count: number }) {
     >
       {voted ? "Marked helpful ✓" : "Helpful"} · {n}
     </button>
+  );
+}
+
+
+export function EditPromptForm({ slug, content }: { slug: string; content: string }) {
+  const [token, setToken] = useState("");
+  const [text, setText] = useState(content);
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState<{ ok?: boolean; text?: string }>({});
+  useEffect(() => {
+    const read = () => {
+      const m = /token=([\w-]+)/.exec(window.location.hash);
+      if (m) setToken(m[1]);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setMsg({});
+    try {
+      const r = await fetch(`${API_BASE_URL}/intel/submit/prompt-edits/${encodeURIComponent(slug)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Edit-Token": token },
+        body: JSON.stringify({ content: text, note: note || null }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Error ${r.status}`);
+      setMsg({ ok: true, text: `Saved as version ${data.version}. It waits for a moderator before it appears.` });
+    } catch (err) {
+      setMsg({ text: (err as Error).message });
+    }
+  };
+  return (
+    <form className="s-form" onSubmit={save}>
+      <label className="s-ifield">
+        Edit token
+        <input value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="off" />
+      </label>
+      <label className="s-ifield">
+        Prompt
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={14} required minLength={10} />
+      </label>
+      <label className="s-ifield">
+        What changed (optional)
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+      </label>
+      <button className="s-btn" type="submit">Save revision</button>
+      {msg.text && <p className={msg.ok ? "s-success" : "s-error"} role="status">{msg.text}</p>}
+    </form>
   );
 }

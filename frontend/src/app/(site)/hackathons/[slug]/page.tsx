@@ -98,6 +98,28 @@ export default async function EventPage({ params }: Props) {
           </div>
         )}
       </section>
+      {(e.changes?.length ?? 0) > 0 && (
+        <section className="s-res-section">
+          <h2>Changes</h2>
+          <div className="s-itable-wrap">
+            <table className="s-itable">
+              <thead>
+                <tr><th>Seen</th><th>What</th><th>Was</th><th>Now</th></tr>
+              </thead>
+              <tbody>
+                {e.changes!.slice(0, 20).map((c, i) => (
+                  <tr key={i}>
+                    <td>{day(c.at)}</td>
+                    <td>{c.field.replace(/_/g, " ")}</td>
+                    <td>{c.old == null ? "—" : String(c.old)}</td>
+                    <td>{c.new == null ? "—" : String(c.new)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {e.related.length > 0 && (
         <section className="s-res-section">
           <h2>Related events</h2>

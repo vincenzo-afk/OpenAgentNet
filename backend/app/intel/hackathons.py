@@ -68,7 +68,7 @@ def detail(h: H) -> dict[str, Any]:
             "team_size": h.team_size, "students": h.students, "individuals": h.individuals,
             "beginner_friendly": h.beginner_friendly, "free": h.free, "details": h.details,
             "discovered_at": _iso(h.discovered_at), "updated_at": _iso(h.updated_at),
-            "last_checked_at": _iso(h.last_checked_at)}
+            "last_checked_at": _iso(h.last_checked_at), "changes": list(h.changes or [])[::-1]}
 
 
 async def search(db: AsyncSession, *, view: str = "upcoming", q: str = "", country: str | None = None,
@@ -398,6 +398,28 @@ class HackerEarthHackathons:
         }
 
 
+TRACKED = ("starts_at", "ends_at", "registration_deadline", "submission_deadline", "prize", "prize_usd",
+           "format", "city", "country", "cancelled")
+MAX_CHANGES = 50
+
+
+def _plain(v: Any) -> Any:
+    return v.isoformat() if isinstance(v, datetime) else v
+
+
+def track_changes(row: Any, new: dict[str, Any]) -> list[dict[str, Any]]:
+    """Changes to dates, prizes, location and cancellation between a stored event and a fresh copy."""
+    at = _now().isoformat()
+    out = []
+    for f in TRACKED:
+        if f not in new:
+            continue
+        old, cur = _plain(getattr(row, f, None)), _plain(new[f])
+        if old != cur and not (old is None and cur is None):
+            out.append({"at": at, "field": f, "old": old, "new": cur})
+    return out
+
+
 async def store(db: AsyncSession, events: list[dict[str, Any]]) -> dict[str, int]:
     created = updated = 0
     for e in events:
@@ -408,9 +430,12 @@ async def store(db: AsyncSession, events: list[dict[str, Any]]) -> dict[str, int
             db.add(H(slug=await unique_slug(db, e["name"], year), **e, last_checked_at=_now()))
             created += 1
         else:
+            log = track_changes(row, e)
             for k, v in e.items():
                 if k != "status":
                     setattr(row, k, v)
+            if log:
+                row.changes = (list(row.changes or []) + log)[-MAX_CHANGES:]
             row.updated_at = row.last_checked_at = _now()
             updated += 1
     await db.commit()
