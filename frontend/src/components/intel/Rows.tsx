@@ -53,7 +53,8 @@ export function ReleaseItem({ r }: { r: ReleaseRow }) {
         {r.kind === "prerelease" && <span className="s-muted"> (pre-release)</span>}
       </span>
       <p className="s-muted">
-        Published {day(r.published_at)} on {r.source === "github" ? "GitHub Releases" : r.source}
+        {r.published_at ? `Published ${day(r.published_at)}` : "Undated"} in{" "}
+        {({ github: "GitHub Releases", changelog: "the project's changelog file", pypi: "PyPI", npm: "npm" } as Record<string, string>)[r.source] || r.source}
         {r.title && r.title !== r.tag && ` · ${r.title}`}
       </p>
       <Flags flags={r.flags} />

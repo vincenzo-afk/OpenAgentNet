@@ -193,3 +193,34 @@ def test_uci_and_kaggle_dataset_map():
                             "downloadCount": 10, "currentVersionNumber": 3, "tags": [{"name": "NLP"}]})
     assert k["slug"] == "kaggle-owner-cool-data" and k["license"] == "cc0-1.0" and k["version"] == "3"
     assert k["tags"] == ["nlp"] and KaggleDatasets.map({"ref": "bad", "title": "x"}) is None
+
+
+def test_parse_scholar_never_keeps_tldr():
+    from app.intel.papers import parse_scholar
+    out = parse_scholar({"url": "https://s2/x", "citationCount": 10, "influentialCitationCount": 2, "referenceCount": 3,
+                         "tldr": {"text": "machine summary"},
+                         "references": [{"paperId": "a", "title": "Attention", "year": 2017,
+                                         "externalIds": {"ArXiv": "1706.03762"}}, {"title": None}]})
+    assert out["citations"] == 10 and out["influential_citations"] == 2 and out["reference_count"] == 3
+    assert out["references"] == [{"title": "Attention", "year": 2017, "arxiv_id": "1706.03762", "doi": None, "s2_id": "a"}]
+    assert "tldr" not in out and "machine summary" not in str(out)
+
+
+def test_parse_changelog_formats():
+    from app.intel.releases import parse_changelog
+    text = """# Changelog
+## [Unreleased]
+- wip
+## [2.0.0] - 2026-06-07
+### Removed
+- Breaking: dropped py3.8
+## v1.1.0 (6th December, 2024)
+- Security fix for CVE-2024-1
+## 1.0.0
+- first
+"""
+    e = parse_changelog(text, "https://github.com/o/r/blob/HEAD/CHANGELOG.md")
+    assert [x["tag"] for x in e] == ["2.0.0", "1.1.0", "1.0.0"]
+    assert e[0]["published_at"].date().isoformat() == "2026-06-07" and "breaking" in e[0]["flags"]
+    assert e[1]["published_at"].date().isoformat() == "2024-12-06" and "security" in e[1]["flags"]
+    assert e[2]["published_at"] is None and e[0]["source"] == "changelog" and e[0]["kind"] == "changelog"

@@ -217,3 +217,79 @@ async def compare(db: AsyncSession, a_id: str, b_id: str) -> dict[str, Any] | No
     )).scalars().all() if older["published_at"] and newer["published_at"] else []
     return {"older": older, "newer": newer, "between": [_row(x, full=True) for x in between],
             "flags_since": sorted({f for x in [newer, *[_row(y) for y in between]] for f in x["flags"]})}
+
+
+# ------------------------------------------------------------- changelogs --
+CHANGELOG_FILES = ("CHANGELOG.md", "CHANGES.md", "HISTORY.md")
+# "## [1.2.3] - 2024-01-02", "## v1.2.3 (2024-01-02)", "## 1.2.3 — 2024-01-02", "## 1.2.3"
+CHANGELOG_HEAD = re.compile(
+    r"^#{1,3}\s+\[?v?(?P<ver>\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.]+)?)\]?(?P<rest>.*)$", re.M)
+_ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+_DMY = re.compile(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9}),?\s+(\d{4})")
+_MDY = re.compile(r"([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})")
+
+
+def heading_date(rest: str) -> datetime | None:
+    """A date written next to a version heading: 2024-01-02, 6th December 2024, December 6, 2024."""
+    if m := _ISO.search(rest):
+        fmt, val = "%Y-%m-%d", "-".join(m.groups())
+    elif m := _DMY.search(rest):
+        fmt, val = "%d %B %Y", f"{m.group(1)} {m.group(2)} {m.group(3)}"
+    elif m := _MDY.search(rest):
+        fmt, val = "%B %d %Y", f"{m.group(1)} {m.group(2)} {m.group(3)}"
+    else:
+        return None
+    for f in (fmt, fmt.replace("%B", "%b")):
+        try:
+            return datetime.strptime(val, f).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+    return None
+
+
+def parse_changelog(text: str, url: str, limit: int = 10) -> list[dict[str, Any]]:
+    """Version entries from a Keep-a-Changelog style file. Undated entries keep no date."""
+    heads = list(CHANGELOG_HEAD.finditer(text or ""))
+    out: list[dict[str, Any]] = []
+    for i, m in enumerate(heads[:limit]):
+        body = text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(text)].strip()[:NOTES_LIMIT]
+        date = heading_date(m.group("rest"))
+        out.append({"tag": m.group("ver")[:200], "title": None, "notes": body or None, "url": url,
+                    "kind": "changelog", "source": "changelog", "flags": flags(body), "published_at": date})
+    return out
+
+
+async def refresh_changelogs(db: AsyncSession, *, limit: int = 100, client: httpx.AsyncClient | None = None) -> dict:
+    """Read CHANGELOG.md for GitHub projects that publish no GitHub Releases (raw files, no API quota)."""
+    client = client or httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    has_gh = select(ResourceRelease.resource_id).where(ResourceRelease.source == "github")
+    rows = (await db.execute(
+        select(R.id, R.repo_url).where(R.hidden.is_(False), R.repo_url.ilike("https://github.com/%"),
+                                       R.id.not_in(has_gh))
+        .order_by(R.popularity.desc()).limit(limit))).all()
+    checked = found = new = 0
+    errors: list[str] = []
+    for rid, repo_url in rows:
+        repo = github_repo(repo_url)
+        if not repo:
+            continue
+        checked += 1
+        for name in CHANGELOG_FILES:
+            try:
+                resp = await client.get(f"https://raw.githubusercontent.com/{repo}/HEAD/{name}")
+            except httpx.HTTPError as exc:
+                errors.append(f"changelog: {exc.__class__.__name__}")
+                break
+            if resp.status_code == 429:
+                errors.append("changelog: rate limited")
+                await db.commit()
+                return {"checked": checked, "with_changelog": found, "new_entries": new, "errors": errors}
+            if resp.status_code != 200:
+                continue
+            entries = parse_changelog(resp.text, f"https://github.com/{repo}/blob/HEAD/{name}")
+            if entries:
+                found += 1
+                new += await store(db, rid, entries)
+            break
+    await db.commit()
+    return {"checked": checked, "with_changelog": found, "new_entries": new, "errors": errors}

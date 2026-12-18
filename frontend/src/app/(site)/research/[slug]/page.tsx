@@ -35,6 +35,23 @@ export default async function PaperPage({ params }: Props) {
     ["DOI", p.doi || "—"],
     ["arXiv categories", p.source_categories.join(", ")],
     ["Citations", p.citation_count !== null ? `${p.citation_count.toLocaleString()} (${p.citation_source}, checked ${day(p.last_checked_at)})` : "Not known yet"],
+    ...(p.scholar && !p.scholar.not_found
+      ? ([
+          [
+            "Semantic Scholar",
+            <span key="s2">
+              {p.scholar.citations?.toLocaleString() ?? "?"} citations, {p.scholar.influential_citations?.toLocaleString() ?? "?"} marked
+              influential by Semantic Scholar
+              {p.scholar.url && (
+                <>
+                  {" "}
+                  (<a className="s-link" href={p.scholar.url} rel="noopener noreferrer" target="_blank">source</a>, checked {day(p.scholar.checked_at || null)})
+                </>
+              )}
+            </span>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
   ];
   return (
     <div className="s-page">
@@ -135,6 +152,43 @@ export default async function PaperPage({ params }: Props) {
           </ul>
         </section>
       )}
+      {(p.cited_by_tracked?.length || 0) > 0 && (
+        <section className="s-res-section">
+          <h2>Follow-up research</h2>
+          <p className="s-muted">Papers tracked here whose reference list (from Semantic Scholar) includes this paper.</p>
+          <ul className="s-feed">
+            {p.cited_by_tracked!.map((x) => (
+              <PaperRow key={x.slug} p={x} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {(p.references?.length || 0) > 0 && (
+        <section className="s-res-section">
+          <h2>References</h2>
+          <p className="s-muted">
+            {p.scholar?.reference_count && p.scholar.reference_count > p.references!.length
+              ? `The first ${p.references!.length} of ${p.scholar.reference_count}, from Semantic Scholar.`
+              : "From Semantic Scholar."}
+          </p>
+          <ul className="s-acct-list">
+            {p.references!.map((r, i) => (
+              <li key={i}>
+                {r.slug ? (
+                  <Link className="s-link" href={`/research/${r.slug}`}>{r.title}</Link>
+                ) : r.arxiv_id ? (
+                  <a className="s-link" href={`https://arxiv.org/abs/${r.arxiv_id}`} rel="noopener noreferrer" target="_blank">{r.title}</a>
+                ) : r.doi ? (
+                  <a className="s-link" href={`https://doi.org/${r.doi}`} rel="noopener noreferrer" target="_blank">{r.title}</a>
+                ) : (
+                  r.title
+                )}
+                {r.year ? ` (${r.year})` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {p.later_on_same_topics.length > 0 && (
         <section className="s-res-section">
           <h2>Later papers on the same topics</h2>
@@ -146,7 +200,7 @@ export default async function PaperPage({ params }: Props) {
           </ul>
         </section>
       )}
-      <p className="s-muted">Metadata: arXiv API (CC0). Citations: OpenAlex (CC0).</p>
+      <p className="s-muted">Metadata: arXiv API (CC0). Citations: OpenAlex (CC0){p.scholar && !p.scholar.not_found ? "; references and influential citations: Semantic Scholar" : ""}.</p>
     </div>
   );
 }

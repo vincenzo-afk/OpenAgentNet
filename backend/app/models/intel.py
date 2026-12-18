@@ -40,6 +40,8 @@ class ResearchPaper(Base):
     project_url: Mapped[str | None] = mapped_column(Text)
     citation_count: Mapped[int | None] = mapped_column(Integer)
     citation_source: Mapped[str | None] = mapped_column(Text)
+    # Semantic Scholar: influential citation count, reference count and the references themselves.
+    scholar: Mapped[dict | None] = mapped_column(JSONB)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # first version (submission)
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # latest version
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

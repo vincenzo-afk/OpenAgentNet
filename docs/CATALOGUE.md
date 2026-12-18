@@ -302,12 +302,25 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   unmaintained, rising projects, catalogue-wide counts). Hackathon pages have "Follow deadlines"; daily digests
   list deadlines in the next 2 days, weekly ones the next 8.
 
+## Semantic Scholar and changelog files
+
+- `python -m app.catalogue scholar` reads Semantic Scholar's Graph API for tracked papers: citation and
+  "influential citation" counts and up to 40 references (set `SEMANTIC_SCHOLAR_API_KEY`; the shared free pool is
+  often rate-limited). Paper pages list the references (linking to tracked papers where we have them) and a
+  "Follow-up research" list of tracked papers that cite this one. Semantic Scholar's TLDR field is
+  machine-generated and is never stored.
+- `python -m app.catalogue changelogs` reads `CHANGELOG.md`, `CHANGES.md` or `HISTORY.md` (raw files, no API quota)
+  for GitHub projects that publish no GitHub Releases, and records each version heading as a release with source
+  "changelog". Dates are taken only when the heading states one (ISO or written out); otherwise the entry is
+  shown as undated.
+
 ## Not built yet
 
 - Execution and compatibility tests. They require running untrusted code in an isolated sandbox, which this server
   deliberately does not do. Moderators record them by hand on `/moderate`.
 - Push notifications.
-- MLH hackathons (its site sits behind bot protection), Papers with Code links and Semantic Scholar. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- MLH hackathons (its site sits behind bot protection) and Papers with Code links. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
 - Benchmark scores from sources other than model cards (leaderboards).
-- Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
+- Release information from changelog web pages and provider announcements (GitHub Releases, changelog files in
+  the repository and registry versions are read), and pricing
   or API-availability history.

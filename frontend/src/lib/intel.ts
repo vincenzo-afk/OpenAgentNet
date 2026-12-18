@@ -74,6 +74,9 @@ export interface PaperDetail extends PaperCard {
   resources: { slug: string; name: string; resource_type: string; evidence: string }[];
   by_same_authors: PaperCard[];
   later_on_same_topics: PaperCard[];
+  scholar?: { url?: string; citations?: number; influential_citations?: number; reference_count?: number; checked_at?: string; not_found?: boolean } | null;
+  references?: { title: string; year: number | null; arxiv_id: string | null; doi: string | null; slug: string | null }[];
+  cited_by_tracked?: PaperCard[];
 }
 export type PaperList = Paged<PaperCard> & { topics: { slug: string; name: string }[] };
 

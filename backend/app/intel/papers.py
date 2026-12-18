@@ -10,6 +10,7 @@ the abstract shown is the authors' own.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
@@ -201,6 +202,62 @@ async def upsert_papers(db: AsyncSession, papers: list[dict[str, Any]]) -> dict[
     return {"seen": len(papers), "created": created, "updated": updated}
 
 
+S2_API = "https://api.semanticscholar.org/graph/v1/paper"
+S2_FIELDS = ("url,citationCount,influentialCitationCount,referenceCount,"
+             "references.title,references.externalIds,references.year")
+
+
+def parse_scholar(data: dict[str, Any], cap: int = 40) -> dict[str, Any]:
+    """Keep counts and the reference list. The TLDR field is machine-generated and is never stored."""
+    refs = []
+    for r in data.get("references") or []:
+        if not isinstance(r, dict) or not r.get("title"):
+            continue
+        ext = r.get("externalIds") if isinstance(r.get("externalIds"), dict) else {}
+        refs.append({"title": str(r["title"])[:300], "year": r.get("year") if isinstance(r.get("year"), int) else None,
+                     "arxiv_id": ext.get("ArXiv"), "doi": ext.get("DOI"), "s2_id": r.get("paperId")})
+        if len(refs) >= cap:
+            break
+    out: dict[str, Any] = {"url": data.get("url"), "references": refs, "checked_at": _now().isoformat()}
+    for key, field in (("citations", "citationCount"), ("influential_citations", "influentialCitationCount"),
+                       ("reference_count", "referenceCount")):
+        if isinstance(data.get(field), int):
+            out[key] = data[field]
+    return out
+
+
+async def refresh_scholar(db: AsyncSession, client: httpx.AsyncClient | None = None, limit: int = 50,
+                          delay: float = 1.1) -> dict[str, Any]:
+    """Semantic Scholar's Graph API (set SEMANTIC_SCHOLAR_API_KEY for a dedicated rate limit)."""
+    headers = {"User-Agent": USER_AGENT}
+    if key := os.environ.get("SEMANTIC_SCHOLAR_API_KEY"):
+        headers["x-api-key"] = key
+    client = client or httpx.AsyncClient(timeout=20, headers=headers)
+    rows = (await db.execute(
+        select(ResearchPaper).where(ResearchPaper.arxiv_id.is_not(None) | ResearchPaper.doi.is_not(None))
+        .order_by(ResearchPaper.scholar["checked_at"].astext.asc().nulls_first()).limit(limit)
+    )).scalars().all()
+    found, errors = 0, []
+    for paper in rows:
+        ident = f"arXiv:{paper.arxiv_id}" if paper.arxiv_id else f"DOI:{paper.doi}"
+        try:
+            resp = await client.get(f"{S2_API}/{ident}", params={"fields": S2_FIELDS})
+        except httpx.HTTPError as exc:
+            errors.append(f"semantic-scholar: {exc.__class__.__name__}")
+            break
+        if resp.status_code == 429:
+            errors.append("semantic-scholar: rate limited (set SEMANTIC_SCHOLAR_API_KEY)")
+            break
+        if resp.status_code == 200:
+            paper.scholar = parse_scholar(resp.json())
+            found += 1
+        elif resp.status_code == 404:
+            paper.scholar = {"checked_at": _now().isoformat(), "not_found": True}
+        await asyncio.sleep(delay)
+    await db.commit()
+    return {"checked": len(rows), "found": found, "errors": errors}
+
+
 async def refresh_citations(db: AsyncSession, client: httpx.AsyncClient | None = None, limit: int = 50,
                             delay: float = 0.2) -> dict[str, Any]:
     """Fetch citation counts from OpenAlex for papers checked longest ago."""
@@ -349,8 +406,26 @@ async def get(db: AsyncSession, slug: str) -> dict[str, Any] | None:
             related_q.where(ResearchPaper.published_at > p.published_at)
             .order_by(ResearchPaper.published_at.asc()).limit(6)
         )).scalars().all()
+    scholar = dict(p.scholar or {})
+    refs = list(scholar.get("references") or [])
+    ids = [r["arxiv_id"] for r in refs if r.get("arxiv_id")]
+    local = {}
+    if ids:
+        local = dict((await db.execute(select(ResearchPaper.arxiv_id, ResearchPaper.slug)
+                                       .where(ResearchPaper.arxiv_id.in_(ids)))).all())
+    for r in refs:
+        r["slug"] = local.get(r.get("arxiv_id"))
+    followups = []
+    if p.arxiv_id:
+        followups = (await db.execute(
+            select(ResearchPaper).where(ResearchPaper.id != p.id,
+                                        ResearchPaper.scholar["references"].contains([{"arxiv_id": p.arxiv_id}]))
+            .order_by(ResearchPaper.published_at.desc().nulls_last()).limit(10))).scalars().all()
     data = card(p)
     data.update({
+        "scholar": {k: v for k, v in scholar.items() if k != "references"} or None,
+        "references": refs,
+        "cited_by_tracked": [card(x) for x in followups],
         "abstract": p.abstract,
         "authors": p.authors,
         "affiliations": p.affiliations,
