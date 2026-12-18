@@ -495,6 +495,8 @@ class TemplateFolder(Connector):
     repo = ""
     folders: tuple[str, ...] = ()
     license: str | None = None
+    extensions: tuple[str, ...] = (".json",)
+    import_format = "json"
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
@@ -512,10 +514,10 @@ class TemplateFolder(Connector):
             for entry in listing:
                 if seen >= limit:
                     return
-                if entry.get("type") != "file" or not str(entry.get("name", "")).endswith(".json"):
+                if entry.get("type") != "file" or not str(entry.get("name", "")).endswith(self.extensions):
                     continue
                 try:
-                    data = await self._get(entry["download_url"])
+                    data = await self.read(entry["download_url"])
                 except SourceUnavailable:
                     continue
                 record = self.map(entry, data if isinstance(data, dict) else {}, folder)
@@ -524,15 +526,24 @@ class TemplateFolder(Connector):
                     yield record
                 await asyncio.sleep(self.delay)
 
+    async def read(self, url: str) -> Any:
+        return await self._get(url)
+
     def nodes(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         return [n for n in data.get("nodes") or [] if isinstance(n, dict)]
 
+    def title(self, entry: dict[str, Any], data: dict[str, Any]) -> str:
+        name = str(entry["name"])
+        for ext in self.extensions:
+            name = name.removesuffix(ext)
+        return name.strip()
+
     def map(self, entry: dict[str, Any], data: dict[str, Any], folder: str) -> dict[str, Any] | None:
-        title = str(entry["name"]).removesuffix(".json").strip()
+        title = self.title(entry, data)
         if not title:
             return None
         nodes = self.nodes(data)
-        description = str(data.get("description") or "").strip().split("\n")[0][:500]
+        description = self.description(data)
         kind = folder.rstrip("/").split("/")[-1]
         tags = [t.lower() for t in (data.get("usecases") or data.get("tags") or []) if isinstance(t, str)][:10]
         return {
@@ -548,13 +559,80 @@ class TemplateFolder(Connector):
             "license": self.license,
             "pricing": "free",
             "tags": tags,
-            "attributes": {"platform": [self.platform], "import_format": "json",
+            "attributes": {"platform": [self.platform], "import_format": self.import_format,
                            **({"nodes": len(nodes)} if nodes else {})},
             "source": self.name,
             "source_id": entry.get("path"),
             "source_url": entry.get("html_url"),
             "information_status": "official",
         }
+
+
+    def description(self, data: dict[str, Any]) -> str:
+        return str(data.get("description") or "").strip().split("\n")[0][:500]
+
+
+class DifyTemplates(TemplateFolder):
+    """Dify app DSL files collected in svcvit/Awesome-Dify-Workflow (MIT, community-maintained).
+
+    Dify itself does not publish its template gallery as files, so this is a community
+    collection: listings are marked as community information, not official templates.
+    """
+
+    name = "dify-templates"
+    platform = "dify"
+    repo = "svcvit/Awesome-Dify-Workflow"
+    folders = ("DSL",)
+    license = "mit"
+    extensions = (".yml", ".yaml")
+    import_format = "yaml"
+
+    async def read(self, url: str) -> Any:
+        import yaml
+
+        try:
+            resp = await self.client.get(url)
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"{self.name}: {exc.__class__.__name__}") from exc
+        if resp.status_code >= 400:
+            raise SourceUnavailable(f"{self.name}: HTTP {resp.status_code}")
+        try:
+            data = yaml.safe_load(resp.text)
+        except yaml.YAMLError as exc:
+            raise SourceUnavailable(f"{self.name}: not YAML") from exc
+        return data if isinstance(data, dict) else {}
+
+    def nodes(self, data: dict[str, Any]) -> list[dict[str, Any]]:
+        graph = (data.get("workflow") or {}).get("graph") if isinstance(data.get("workflow"), dict) else None
+        return [n for n in (graph or {}).get("nodes") or [] if isinstance(n, dict)]
+
+    def title(self, entry: dict[str, Any], data: dict[str, Any]) -> str:
+        app = data.get("app") if isinstance(data.get("app"), dict) else {}
+        return str(app.get("name") or "").strip() or super().title(entry, data)
+
+    def description(self, data: dict[str, Any]) -> str:
+        app = data.get("app") if isinstance(data.get("app"), dict) else {}
+        return str(app.get("description") or "").strip().split("\n")[0][:500]
+
+    def map(self, entry: dict[str, Any], data: dict[str, Any], folder: str) -> dict[str, Any] | None:
+        if data.get("kind") not in (None, "app"):
+            return None
+        record = super().map(entry, data, folder)
+        if record:
+            mode = (data.get("app") or {}).get("mode") if isinstance(data.get("app"), dict) else None
+            base = super().title(entry, data)
+            slug = "dify-template-" + slugify(base)
+            if not base.isascii():  # non-Latin names lose characters in the slug; keep them distinct
+                import hashlib
+
+                slug += "-" + hashlib.sha1(str(entry.get("path")).encode()).hexdigest()[:6]
+            record["slug"] = slug
+            record["publisher"] = "svcvit"
+            record["information_status"] = "community"
+            if mode:
+                record["attributes"]["dify_mode"] = mode
+                record["tags"] = [str(mode)]
+        return record
 
 
 class FlowiseTemplates(TemplateFolder):
@@ -742,7 +820,7 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

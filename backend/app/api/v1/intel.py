@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -365,3 +365,79 @@ async def moderate_hackathon(slug: str, body: DecisionIn, db: DB, _: Moderator) 
     h.updated_at = datetime.now(h.discovered_at.tzinfo)
     await db.commit()
     return {"slug": slug, "status": h.status}
+
+
+# ---------------------------------------------------------------- accounts --
+class SignInIn(BaseModel):
+    email: str = Field(max_length=320)
+    follows: dict[str, list[str]] | None = None
+    frequency: Literal["daily", "weekly", "off"] | None = None
+
+
+class AccountIn(BaseModel):
+    follows: dict[str, list[str]] | None = None
+    frequency: Literal["daily", "weekly", "off"] | None = None
+
+
+async def _account(db: AsyncSession, token: str | None):
+    from app.intel import accounts
+
+    row = await accounts.by_token(db, token or "")
+    if row is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign-in link is invalid or was replaced by a newer one")
+    return row
+
+
+@router.post("/submit/account-link", status_code=status.HTTP_202_ACCEPTED)
+async def account_link(body: SignInIn, db: DB) -> dict[str, str]:
+    """Email a sign-in link. The answer is the same whether or not the address had an account."""
+    from app.intel import accounts
+
+    try:
+        await accounts.request_link(db, body.email, body.follows, body.frequency)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except accounts.EmailUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except OSError as exc:  # SMTP connection or send failure
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "the email could not be sent") from exc
+    return {"status": "sent", "detail": "If the address is valid, a sign-in link is on its way."}
+
+
+@router.get("/account")
+async def get_account(db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    from app.intel import accounts
+
+    return accounts.view(await _account(db, x_account_token))
+
+
+@router.put("/account")
+async def put_account(body: AccountIn, db: DB,
+                      x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    from app.intel import accounts
+
+    row = await _account(db, x_account_token)
+    try:
+        return await accounts.update(db, row, follows=body.follows, frequency=body.frequency)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(db: DB, x_account_token: Annotated[str | None, Header()] = None) -> Response:
+    row = await _account(db, x_account_token)
+    await db.delete(row)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/account/digest")
+async def preview_digest(db: DB, x_account_token: Annotated[str | None, Header()] = None,
+                         days: Annotated[int, Query(ge=1, le=31)] = 7) -> dict[str, Any]:
+    """What the next email would contain for the last `days` days."""
+    from datetime import UTC, timedelta
+
+    from app.intel import accounts
+
+    row = await _account(db, x_account_token)
+    return await accounts.digest(db, row.follows or {}, datetime.now(UTC) - timedelta(days=days))

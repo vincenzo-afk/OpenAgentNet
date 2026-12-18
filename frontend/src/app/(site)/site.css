@@ -3135,3 +3135,9 @@ body:has(.s-root) {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.s-acct { display: grid; gap: 1rem; max-width: 46rem; }
+.s-acct-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.s-acct-list { margin: 0.75rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+
+.s-itable-wrap { overflow-x: auto; }

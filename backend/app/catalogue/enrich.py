@@ -149,6 +149,39 @@ async def _record(db: AsyncSession, resource: CatalogueResource, source: str, so
         row.fields, row.content_hash, row.fetched_at = clean, digest, _now()
 
 
+def parse_model_index(card: dict[str, Any] | None, cap: int = 40) -> list[dict[str, Any]]:
+    """Benchmark results a publisher reports in a Hugging Face model card (``model-index``).
+
+    These are the publisher's own numbers. OpenAgentNet never runs evaluations; the
+    ``verified`` flag is Hugging Face's, copied as-is.
+    """
+    out: list[dict[str, Any]] = []
+    index = (card or {}).get("model-index")
+    if not isinstance(index, list):
+        return out
+    for entry in index:
+        for result in (entry or {}).get("results") or [] if isinstance(entry, dict) else []:
+            if not isinstance(result, dict):
+                continue
+            ds = result.get("dataset") if isinstance(result.get("dataset"), dict) else {}
+            task = result.get("task") if isinstance(result.get("task"), dict) else {}
+            for m in result.get("metrics") or []:
+                if not isinstance(m, dict) or not isinstance(m.get("value"), (int, float)) or isinstance(m.get("value"), bool):
+                    continue
+                out.append({
+                    "dataset": str(ds.get("name") or ds.get("type") or "")[:200],
+                    "dataset_id": str(ds.get("type") or "")[:200] or None,
+                    "split": ds.get("split") if isinstance(ds.get("split"), str) else None,
+                    "task": str(task.get("type") or task.get("name") or "")[:100] or None,
+                    "metric": str(m.get("name") or m.get("type") or "")[:100],
+                    "value": round(float(m["value"]), 4),
+                    "verified": bool(m.get("verified")),
+                })
+                if len(out) >= cap:
+                    return out
+    return out
+
+
 class Enricher:
     def __init__(self, client: httpx.AsyncClient | None = None, *, delay: float = 0.3):
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -169,6 +202,22 @@ class Enricher:
         if resp.status_code >= 400:
             raise SourceUnavailable(f"{url}: HTTP {resp.status_code}")
         return resp.json()
+
+    async def benchmarks(self, resource: CatalogueResource) -> bool:
+        """Copy reported benchmark results from a Hugging Face model card."""
+        if resource.source != "huggingface" or not resource.source_id:
+            return False
+        data = await self._json(f"https://huggingface.co/api/models/{resource.source_id}?expand[]=cardData")
+        results = parse_model_index((data or {}).get("cardData"))
+        attrs = dict(resource.attributes or {})
+        if attrs.get("benchmarks") == results or (not results and "benchmarks" not in attrs):
+            return False
+        if results:
+            attrs["benchmarks"] = results
+        else:
+            attrs.pop("benchmarks", None)
+        resource.attributes = attrs
+        return True
 
     async def github(self, db: AsyncSession, resource: CatalogueResource) -> bool:
         repo = github_repo(resource.repo_url)
@@ -285,6 +334,7 @@ async def refresh(
         try:
             changed = await enricher.github(db, resource)
             changed = await enricher.packages(db, resource) or changed
+            changed = await enricher.benchmarks(resource) or changed
             if check_links:
                 await enricher.links(resource)
             resource.last_checked_at = _now()

@@ -10,8 +10,9 @@ export default function FollowingPage() {
         <span className="s-eyebrow">Following</span>
         <h1>Your tracked items.</h1>
         <p className="s-lead">
-          Follows, saved items and reading status are kept in this browser only. There is no account and nothing is sent
-          to OpenAgentNet. For updates elsewhere, use the{" "}
+          Follows, saved items and reading status are kept in this browser only and nothing is sent to OpenAgentNet,
+          unless you <a href="/account" className="s-link">sign in by email</a> to copy follows to an account and get
+          digest emails. For updates elsewhere, use the{" "}
           <a href="/feeds/releases.xml" className="s-link">
             releases
           </a>{" "}

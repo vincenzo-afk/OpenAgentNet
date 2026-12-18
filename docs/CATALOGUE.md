@@ -231,7 +231,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
 | Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
-| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped) | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost` |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only) | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth` |
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | Following | `/following` | browser localStorage only (no account, nothing sent) | — |
 
@@ -266,14 +266,36 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 `search_papers`, `ai_releases`, `new_this_week`. Feeds: `/feeds/papers.xml?topic=`, `/feeds/releases.xml?slugs=`,
 `/feeds/hackathons.ics`.
 
+## Accounts, digests, benchmarks, Dify templates and install checks
+
+- **Accounts** (`/account`) are email-only: no password. `POST /v1/intel/submit/account-link` emails a sign-in link
+  whose token is stored only as a SHA-256 hash; a new link replaces the old token. The answer never says whether
+  the address already had an account. `GET/PUT/DELETE /v1/intel/account` (header `X-Account-Token`) read, change
+  and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
+  browser and the account in either direction. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`; without SMTP, sign-up answers 503 instead of pretending to send.
+- **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails confirmed accounts
+  whose daily or weekly period is due: releases of followed resources and publishers, new listings from followed
+  publishers, papers on followed topics or by followed authors, and hackathons from followed organisers. Only
+  recorded facts are listed; an account with nothing new gets no email.
+- **Reported benchmarks**: the refresh job copies the `model-index` results a publisher puts in a Hugging Face
+  model card (dataset, task, metric, value, Hugging Face's own "verified" flag) and shows them on the listing as
+  the publisher's numbers. OpenAgentNet runs no evaluations.
+- **Dify templates** (`ingest dify-templates`): Dify does not publish its own template gallery as files, so this
+  reads the community collection svcvit/Awesome-Dify-Workflow (MIT), links to each YAML file and marks the
+  listings as community information.
+- **Install checks** (`python -m app.catalogue install-check --limit 20`) set the `install_tested` check without
+  running package code: pip resolves with `--dry-run --only-binary=:all:` (wheels only, nothing built or
+  installed); npm writes only a lockfile with `--ignore-scripts` in a temporary folder. The note records the
+  platform and package count. A pass means "resolves on this platform", not that the package works.
+
 ## Not built yet
 
-- Install, execution and compatibility tests. They require running untrusted code in an isolated sandbox, which
-  this server deliberately does not do. Moderators record them by hand on `/moderate`.
-- User accounts, email/push notifications and server-side personal feeds. Following is per-browser, and the Atom
-  feeds and calendar file are the notification channel.
-- Hackathon sources other than submissions and Kaggle (MLH, Unstop, HackerEarth have no checked public API or
-  terms; Devpost's terms of use for its listing JSON have not been reviewed), Papers with Code links, Semantic Scholar, and Kaggle/UCI dataset sources.
-- A Dify template source (whether Dify publishes its templates in a usable form has not been checked), and benchmark scores for models.
+- Execution and compatibility tests. They require running untrusted code in an isolated sandbox, which this server
+  deliberately does not do. Moderators record them by hand on `/moderate`.
+- Push notifications.
+- MLH hackathons (its site sits behind bot protection), Papers with Code links, Semantic Scholar, and Kaggle/UCI
+  dataset sources. The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- Benchmark scores from sources other than model cards (leaderboards).
 - Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
   or API-availability history.

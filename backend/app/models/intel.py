@@ -202,3 +202,17 @@ class Hackathon(Base):
         UniqueConstraint("source", "source_id", name="uq_hackathon_source"),
         Index("ix_hackathons_dates", "status", "ends_at"),
     )
+
+
+class Subscriber(Base):
+    """An email-only account: no password. The secret is a token sent by email (stored hashed)."""
+
+    __tablename__ = "intel_subscribers"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(Text, nullable=False, unique=True)  # lower-cased
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    follows: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)  # kind -> [values]
+    frequency: Mapped[str] = mapped_column(Text, nullable=False, default="weekly")  # daily | weekly | off
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

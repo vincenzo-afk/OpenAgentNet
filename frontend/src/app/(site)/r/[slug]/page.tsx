@@ -29,6 +29,8 @@ const RELATION_TEXT: Record<string, [string, string]> = {
 
 const safe = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
 
+type Bench = { dataset: string; dataset_id: string | null; split: string | null; task: string | null; metric: string; value: number; verified: boolean };
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const r = await getResource(slug);
@@ -83,7 +85,7 @@ export default async function ResourcePage({ params }: Props) {
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
   const trend = await getResourceTrend(r.slug);
-  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -156,6 +158,49 @@ export default async function ResourcePage({ params }: Props) {
                 <pre>{r.install}</pre>
               </div>
               <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {Array.isArray(r.attributes?.benchmarks) && r.attributes.benchmarks.length > 0 && (
+            <section className="s-res-section">
+              <h2>Reported benchmark results</h2>
+              <p className="s-muted">
+                As the publisher states them in the model card. OpenAgentNet does not run evaluations; &ldquo;verified&rdquo; is
+                Hugging Face&apos;s own flag.
+              </p>
+              <div className="s-itable-wrap">
+                <table className="s-itable">
+                  <thead>
+                    <tr>
+                      <th>Dataset</th>
+                      <th>Task</th>
+                      <th>Metric</th>
+                      <th>Value</th>
+                      <th>Verified</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(r.attributes.benchmarks as Bench[]).map((b, i) => (
+                      <tr key={i}>
+                        <td>
+                          {b.dataset_id ? (
+                            <a className="s-link" href={`https://huggingface.co/datasets/${b.dataset_id}`} rel="noopener noreferrer" target="_blank">
+                              {b.dataset}
+                            </a>
+                          ) : (
+                            b.dataset
+                          )}
+                          {b.split ? ` (${b.split})` : ""}
+                        </td>
+                        <td>{b.task || "—"}</td>
+                        <td>{b.metric}</td>
+                        <td>{b.value}</td>
+                        <td>{b.verified ? "Yes" : "No"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
 

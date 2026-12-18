@@ -2,7 +2,9 @@
 
 Events come from organisers and the community (held for moderation) and from
 Kaggle's official API when an API key is configured, and Devpost's public
-hackathon listing (the JSON its own site uses). Pages are never scraped. The
+hackathon listing (the JSON its own site uses), Unstop's public API and
+HackerEarth's public events feed. Pages are never scraped; MLH is not included
+because its site sits behind bot protection. The
 phase shown (upcoming / registration open / running / judging / ended) is
 computed from the organiser's dates; when a date is missing the phase says so
 rather than guessing.
@@ -285,6 +287,114 @@ class DevpostHackathons:
             "prize": prize if prize not in ("$0", "0") else None, "individuals": True, "free": True,
             "source": "devpost", "source_id": str(item["id"]), "status": "published",
             "details": {"registrations": item.get("registrations_count")},
+        }
+
+
+def _parse_iso(v: Any) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
+    except ValueError:
+        return None
+    return d.astimezone(UTC) if d and d.tzinfo else None
+
+
+class UnstopHackathons:
+    """Unstop's public opportunity API (robots.txt allows /api/public/*): open hackathons only."""
+
+    name = "unstop"
+    API = "https://unstop.com/api/public/opportunity/search-result"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self, pages: int = 10) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for page in range(1, pages + 1):
+            try:
+                resp = await self.client.get(self.API, params={"opportunity": "hackathons", "oppstatus": "open",
+                                                               "per_page": 30, "page": page})
+            except httpx.HTTPError as exc:
+                raise SourceUnavailable(f"unstop: {exc.__class__.__name__}") from exc
+            if resp.status_code >= 400:
+                raise SourceUnavailable(f"unstop: HTTP {resp.status_code}")
+            data = (resp.json() or {}).get("data") or {}
+            items = data.get("data") or []
+            out += [m for m in (self.map(i) for i in items) if m]
+            if not items or page >= int(data.get("last_page") or 0):
+                break
+        return out
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        if not item.get("id") or not item.get("title") or not item.get("seo_url"):
+            return None
+        if item.get("visibility") not in (None, "public", 1, "1", True):
+            return None
+        req = item.get("regnRequirements") if isinstance(item.get("regnRequirements"), dict) else {}
+        org = item.get("organisation") if isinstance(item.get("organisation"), dict) else {}
+        cash = [p for p in item.get("prizes") or [] if isinstance(p, dict) and p.get("cash")]
+        prize = None
+        if cash:
+            total = sum(int(p["cash"]) for p in cash if str(p["cash"]).isdigit())
+            prize = f"{cash[0].get('currencyCode') or ''} {total:,} in cash prizes".strip() if total else None
+        eligible = [f.get("name") for f in item.get("filters") or [] if isinstance(f, dict) and f.get("type") == "eligible"]
+        size = (f"{req.get('min_team_size')}-{req.get('max_team_size')}"
+                if req.get("min_team_size") and req.get("max_team_size") else None)
+        region = str(item.get("region") or "").lower()
+        skills = [str(x.get("skill") or x.get("name") or "").lower() for x in item.get("required_skills") or []
+                  if isinstance(x, dict)]
+        return {
+            "name": item["title"], "organizer": org.get("name") or "Unstop", "organizer_type": None,
+            "description": "", "url": item["seo_url"], "registration_url": item["seo_url"],
+            "format": "online" if region == "online" else "in-person",
+            "starts_at": None, "ends_at": _parse_iso(item.get("end_date")),
+            "submission_deadline": _parse_iso(item.get("end_date")), "registration_deadline": _parse_iso(req.get("end_regn_dt")),
+            "themes": [t for t in skills if t][:10], "prize": prize, "team_size": size,
+            "eligibility": ", ".join(e for e in eligible if e) or None,
+            "students": True if eligible and all("graduate" in e.lower() or "student" in e.lower() for e in eligible if e) else None,
+            "individuals": (req.get("min_team_size") in (1, "1")) if req.get("min_team_size") else None,
+            "free": not item.get("isPaid"), "source": "unstop", "source_id": str(item["id"]), "status": "published",
+            "details": {"registrations": item.get("registerCount"),
+                        "registration_opens": req.get("start_regn_dt")},
+        }
+
+
+class HackerEarthHackathons:
+    """HackerEarth's public events JSON (the feed behind its browser extension). Hackathons only."""
+
+    name = "hackerearth"
+    API = "https://www.hackerearth.com/chrome-extension/events/"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self) -> list[dict[str, Any]]:
+        try:
+            resp = await self.client.get(self.API)
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"hackerearth: {exc.__class__.__name__}") from exc
+        if resp.status_code >= 400:
+            raise SourceUnavailable(f"hackerearth: HTTP {resp.status_code}")
+        return [m for m in (self.map(i) for i in (resp.json() or {}).get("response") or []) if m]
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        import re
+
+        url = item.get("url") or ""
+        if not item.get("title") or "/challenges/hackathon/" not in url:
+            return None
+        desc = re.sub(r"\s+", " ", (item.get("description") or "").replace("\u00a0", " ")).strip()
+        return {
+            "name": item["title"], "organizer": "HackerEarth", "organizer_type": "company",
+            "description": desc.removesuffix("..").strip()[:500], "url": url, "registration_url": url,
+            "format": "online", "starts_at": _parse_iso(str(item.get("start_utc_tz") or "").replace(" ", "T")),
+            "ends_at": _parse_iso(str(item.get("end_utc_tz") or "").replace(" ", "T")),
+            "submission_deadline": _parse_iso(str(item.get("end_utc_tz") or "").replace(" ", "T")),
+            "registration_deadline": None, "themes": [], "prize": None,
+            "students": True if item.get("college") else None, "free": True,
+            "source": "hackerearth", "source_id": url.rstrip("/").split("/")[-1], "status": "published",
+            "details": {},
         }
 
 

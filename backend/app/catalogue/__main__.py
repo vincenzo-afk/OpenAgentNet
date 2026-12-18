@@ -83,16 +83,26 @@ async def run_intel(cmd: str, limit: int) -> dict:
             return await releases.refresh_releases(db, limit=limit)
         if cmd == "hackathons-kaggle":
             return await hackathons.store(db, await hackathons.KaggleCompetitions().fetch())
-        if cmd == "hackathons-devpost":
-            src = hackathons.DevpostHackathons()
+        if cmd in ("hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth"):
+            src = {"hackathons-devpost": hackathons.DevpostHackathons, "hackathons-unstop": hackathons.UnstopHackathons,
+                   "hackathons-hackerearth": hackathons.HackerEarthHackathons}[cmd]()
             try:
                 return await hackathons.store(db, await src.fetch())
             finally:
                 await src.client.aclose()
+        if cmd == "install-check":
+            from app.catalogue import install_check
+
+            return await install_check.check(db, limit=limit)
+        if cmd == "send-digests":
+            from app.intel import accounts
+
+            return await accounts.send_digests(db)
         return {"created": await prompts.seed(db)}
 
 
-INTEL_COMMANDS = ("papers", "citations", "releases", "hackathons-kaggle", "hackathons-devpost", "seed-prompts")
+INTEL_COMMANDS = ("papers", "citations", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
+                  "send-digests", "install-check", "seed-prompts")
 
 
 def main() -> None:

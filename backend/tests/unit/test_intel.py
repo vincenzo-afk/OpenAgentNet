@@ -145,3 +145,36 @@ def test_devpost_dates_and_map():
         "themes": [{"name": "Machine Learning/AI"}], "organization_name": "Org"})
     assert m["prize"] == "$120,000" and m["format"] == "online" and m["themes"] == ["machine learning/ai"]
     assert hackathons.DevpostHackathons.map({"id": 2, "title": "Y", "url": "u", "invite_only": True}) is None
+
+
+def test_dify_template_map():
+    from app.catalogue.connectors import DifyTemplates
+    c = DifyTemplates.__new__(DifyTemplates)
+    data = {"kind": "app", "app": {"name": "Translator", "mode": "workflow", "description": "Translate code"},
+            "workflow": {"graph": {"nodes": [{"id": 1}, {"id": 2}]}}}
+    r = c.map({"name": "Translator.yml", "path": "DSL/Translator.yml", "html_url": "https://g/x"}, data, "DSL")
+    assert r["slug"] == "dify-template-translator" and r["attributes"]["nodes"] == 2
+    assert r["attributes"]["import_format"] == "yaml" and r["information_status"] == "community"
+    r2 = c.map({"name": "Agent工具调用.yml", "path": "DSL/Agent工具调用.yml"}, {"kind": "app"}, "DSL")
+    assert r2["slug"].startswith("dify-template-agent-") and len(r2["slug"]) > len("dify-template-agent-")
+    assert c.map({"name": "x.yml", "path": "p"}, {"kind": "plugin"}, "DSL") is None
+
+
+def test_unstop_and_hackerearth_map():
+    from app.intel import hackathons
+    u = hackathons.UnstopHackathons.map({
+        "id": 5, "title": "AI Jam", "seo_url": "https://unstop.com/hackathons/ai-jam-5", "visibility": "public",
+        "region": "online", "organisation": {"name": "DTU"}, "end_date": "2027-01-03T00:33:00+05:30",
+        "regnRequirements": {"start_regn_dt": "2026-12-17T00:00:00+05:30", "end_regn_dt": "2026-12-26T00:35:29+05:30",
+                             "min_team_size": 1, "max_team_size": 4},
+        "prizes": [{"cash": 5000, "currencyCode": "INR"}, {"cash": 2000}], "isPaid": False,
+        "filters": [{"type": "eligible", "name": "Undergraduate"}], "required_skills": [{"skill": "Python"}]})
+    assert u["starts_at"] is None and u["registration_deadline"].isoformat() == "2026-12-25T19:05:29+00:00"
+    assert u["prize"] == "INR 7,000 in cash prizes" and u["team_size"] == "1-4" and u["individuals"] is True
+    assert u["themes"] == ["python"] and u["free"] is True and u["format"] == "online"
+    h = hackathons.HackerEarthHackathons.map({
+        "title": "ContextCon", "url": "https://www.hackerearth.com/challenges/hackathon/contextcon/",
+        "start_utc_tz": "2026-11-07 13:30:00+00:00", "end_utc_tz": "2027-01-17 17:30:00+00:00",
+        "description": "\n\u00a0 Meko solves ..", "college": False})
+    assert h["source_id"] == "contextcon" and h["ends_at"].year == 2027 and h["description"] == "Meko solves"
+    assert hackathons.HackerEarthHackathons.map({"title": "Quiz", "url": "https://www.hackerearth.com/challenges/competitive/x/"}) is None

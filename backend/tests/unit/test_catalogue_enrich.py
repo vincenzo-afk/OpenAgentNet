@@ -370,3 +370,15 @@ def test_github_and_npm_connectors_map():
     p = prepare(n)
     assert p["repo_url"] == "https://github.com/vercel/ai" and "npm:ai" in dedupe_keys(p)
     assert NpmPackages.map({"package": {"name": "x"}, "flags": {"deprecated": "yes"}}, "llm") is None
+
+
+def test_parse_model_index_keeps_reported_numbers_only():
+    from app.catalogue.enrich import parse_model_index
+    card = {"model-index": [{"results": [{"task": {"type": "QA"}, "dataset": {"name": "SQuAD", "type": "squad",
+                                                                              "split": "dev"},
+                                          "metrics": [{"type": "f1", "value": 88.123456, "verified": True},
+                                                      {"type": "em", "value": "n/a"}, {"type": "x", "value": True}]}]}]}
+    out = parse_model_index(card)
+    assert out == [{"dataset": "SQuAD", "dataset_id": "squad", "split": "dev", "task": "QA", "metric": "f1",
+                    "value": 88.1235, "verified": True}]
+    assert parse_model_index({}) == [] and parse_model_index(None) == []

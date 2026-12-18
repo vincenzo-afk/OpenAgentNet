@@ -13,6 +13,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.30",
     "asyncpg>=0.29.0",
     "alembic>=1.13.0",
+    "pyyaml>=6.0",
     "pydantic>=2.7.0",
     "pydantic-settings>=2.3.0",
     "PyJWT[crypto]>=2.10.0",

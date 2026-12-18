@@ -78,6 +78,14 @@ class Settings(BaseSettings):
     catalogue_embedding_api_key: str = ""
 
     # Payload limits
+    # Email for account sign-in links and digests. Without smtp_host, sign-up answers 503.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    site_url: str = "http://localhost:3000"
     max_payload_bytes: int = 1_048_576  # 1MB
     validate_task_payloads: bool = False
     require_message_signatures: bool = False
