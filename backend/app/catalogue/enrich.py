@@ -56,6 +56,7 @@ def apply_github(resource: CatalogueResource, repo: dict[str, Any]) -> dict[str,
     spdx = ((repo.get("license") or {}).get("spdx_id") or "").lower()
     fields = {
         "stars": repo.get("stargazers_count"),
+        "forks": repo.get("forks_count"),
         "archived": bool(repo.get("archived")),
         "pushed_at": repo.get("pushed_at"),
         "license": spdx if spdx and spdx != "noassertion" else None,
@@ -176,6 +177,11 @@ class Enricher:
             return True
         fields = apply_github(resource, data)
         await _record(db, resource, "github", repo, f"https://github.com/{repo}", fields)
+        if resource.id is not None:
+            from app.intel.trends import snapshot
+
+            await snapshot(db, resource.id, "github_stars", fields.get("stars"))
+            await snapshot(db, resource.id, "github_forks", fields.get("forks"))
         return True
 
     async def packages(self, db: AsyncSession, resource: CatalogueResource) -> bool:

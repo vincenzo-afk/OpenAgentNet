@@ -89,6 +89,7 @@ export interface ResourceDetail extends ResourceCard {
   alternatives: ResourceCard[];
   works_with: ResourceCard[];
   versions: { version: string; source: string; seen_at: string | null }[];
+  releases: { id: string; tag: string; kind: string; flags: string[]; published_at: string | null; url: string | null }[];
 }
 
 export interface SearchResult {

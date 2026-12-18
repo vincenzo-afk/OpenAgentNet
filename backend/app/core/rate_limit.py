@@ -21,6 +21,8 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/catalogue/publisher/": (60, 3600),  # 60/hour: publisher edits
     "/v1/catalogue/events": (120, 60),  # 120/min per IP: anonymous click events
     "/v1/catalogue": (240, 60),  # 240/min per IP: public catalogue search and pages
+    "/v1/intel/submit": (10, 3600),  # 10/hour: prompts, events and reports wait for moderation
+    "/v1/intel": (240, 60),  # 240/min per IP: papers, feeds, trends, prompts, events
     "/v1/auth/token": (30, 60),  # 30/min key sign-ins
     "/v1/discovery/search": (200, 60),  # 200/min
     "/v1/messages": (1000, 60),  # 1000/min

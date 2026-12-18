@@ -394,6 +394,18 @@ CATEGORIES: tuple[Category, ...] = (
     ),
     Category("datasets", "AI Datasets", "Training, evaluation, multimodal, speech, vision and code datasets.",
              ("Training", "Evaluation", "Multimodal", "Speech", "Vision", "Code", "Domain-specific"),
+             facets=(
+                 Facet("modalities", "Modality", "multi",
+                       ("text", "image", "audio", "video", "tabular", "timeseries", "3d", "geospatial", "document")),
+                 Facet("tasks", "Task", "multi"),
+                 Facet("languages", "Language", "multi"),
+                 Facet("size_category", "Number of records", "enum", (
+                     "n<1k", "1k<n<10k", "10k<n<100k", "100k<n<1m", "1m<n<10m", "10m<n<100m", "100m<n<1b",
+                     "1b<n<10b", "10b<n<100b", "100b<n<1t", "n>1t")),
+                 Facet("formats", "File format", "multi", ("parquet", "json", "csv", "arrow", "imagefolder",
+                                                           "audiofolder", "text", "webdataset")),
+                 Facet("access", "Access", "enum", ("open", "gated")),
+             ),
              group="Data", keywords=("dataset", "datasets")),
     Category("vector-databases", "Vector Databases",
              "Vector storage and similarity search, hybrid search, filtering and distributed indexes.",
@@ -484,7 +496,8 @@ def validate_attributes(categories: list[str], attributes: dict[str, Any]) -> di
                 raise AttributeError_(f"'{key}' must be one of: {', '.join(f.options)}")
         elif f.type == "multi":
             values = value if isinstance(value, list) else [value]
-            bad = [v for v in values if v not in f.options]
+            # A multi facet with no fixed options is open-ended (tasks, languages): any short string.
+            bad = [v for v in values if (v not in f.options if f.options else not (isinstance(v, str) and 0 < len(v) <= 60))]
             if bad:
                 raise AttributeError_(f"'{key}' has unknown value(s) {bad}; allowed: {', '.join(f.options)}")
             value = sorted(set(values), key=values.index)

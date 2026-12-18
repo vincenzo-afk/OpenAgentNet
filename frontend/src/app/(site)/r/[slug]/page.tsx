@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { Flags } from "@/components/intel/Rows";
+import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
 
@@ -78,7 +80,7 @@ export default async function ResourcePage({ params }: Props) {
   if (!r) notFound();
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
-  const specs = Object.entries(r.attributes).filter(([k, v]) => k !== "hf_id" && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -121,6 +123,11 @@ export default async function ResourcePage({ params }: Props) {
         )}
         <p className="s-lead">{r.summary}</p>
         <OfficialLinks r={r} />
+        <p className="s-toolbar">
+          <FollowButton kind="resource" value={r.slug} label="Follow releases" />
+          {r.publisher && <FollowButton kind="publisher" value={r.publisher} label={`Follow ${r.publisher}`} />}
+          {r.resource_type === "datasets" && <SaveButton kind="dataset" slug={r.slug} title={r.name} />}
+        </p>
         {r.network_agent_id && (
           <p className="s-note">
             This is also a live agent on the OpenAgentNet network:{" "}
@@ -146,6 +153,57 @@ export default async function ResourcePage({ params }: Props) {
                 <pre>{r.install}</pre>
               </div>
               <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {(r.releases?.length ?? 0) > 0 && (
+            <section className="s-res-section">
+              <h2>Releases</h2>
+              <p className="s-muted">Published releases from the source repository. Flags come from the notes&apos; wording.</p>
+              <ul className="s-feed">
+                {r.releases.map((rel, i) => (
+                  <li key={rel.id}>
+                    <Link href={`/releases/${rel.id}`} className="s-mono">
+                      {rel.tag}
+                    </Link>{" "}
+                    <span className="s-muted">
+                      {rel.published_at ? new Date(rel.published_at).toLocaleDateString("en-GB") : ""}
+                      {rel.kind === "prerelease" && " · pre-release"}
+                    </span>{" "}
+                    <Flags flags={rel.flags} />
+                    {i > 0 && (
+                      <Link className="s-link s-muted" href={`/releases/compare?a=${r.releases[i].id}&b=${r.releases[0].id}`}>
+                        {" "}
+                        changes since →
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {(Array.isArray(r.attributes?.arxiv_ids) || typeof r.attributes?.base_model === "string") && (
+            <section className="s-res-section">
+              <h2>Papers and lineage</h2>
+              <ul className="s-feed">
+                {(Array.isArray(r.attributes.arxiv_ids) ? (r.attributes.arxiv_ids as string[]) : []).map((id) => (
+                  <li key={id}>
+                    Cites arXiv{" "}
+                    <a className="s-link" href={`https://arxiv.org/abs/${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">
+                      {id}
+                    </a>{" "}
+                    · <Link href={`/research/arxiv-${id}`}>details here if tracked</Link>
+                  </li>
+                ))}
+                {typeof r.attributes.base_model === "string" && (
+                  <li>
+                    {String(r.attributes.base_relation || "derived").replace(/^./, (c) => c.toUpperCase())} from{" "}
+                    <Link href={`/model-history?base=${encodeURIComponent(r.attributes.base_model)}`}>{r.attributes.base_model}</Link>{" "}
+                    <span className="s-muted">(stated on the source card)</span>
+                  </li>
+                )}
+              </ul>
             </section>
           )}
 

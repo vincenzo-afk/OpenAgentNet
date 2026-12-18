@@ -6,6 +6,11 @@
     python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
     python -m app.catalogue moderator-token alice      # sign-in token for the /moderate page
     python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
+    python -m app.catalogue papers --limit 300         # recent AI papers from the arXiv API
+    python -m app.catalogue citations --limit 100      # citation counts from OpenAlex
+    python -m app.catalogue releases --limit 100       # GitHub Releases of popular listings
+    python -m app.catalogue hackathons-kaggle          # Kaggle competitions (needs KAGGLE_USERNAME/KAGGLE_KEY)
+    python -m app.catalogue seed-prompts               # editorial starter prompts (CC0)
 """
 
 from __future__ import annotations
@@ -62,6 +67,28 @@ async def run_refresh(limit: int, days: int, links: bool) -> dict:
         return stats.to_dict()
 
 
+async def run_intel(cmd: str, limit: int) -> dict:
+    from app.intel import hackathons, papers, prompts, releases
+
+    async with get_session_factory()() as db:
+        if cmd == "papers":
+            conn = papers.ArxivConnector()
+            try:
+                return await papers.upsert_papers(db, await conn.fetch(limit=limit))
+            finally:
+                await conn.client.aclose()
+        if cmd == "citations":
+            return await papers.refresh_citations(db, limit=limit)
+        if cmd == "releases":
+            return await releases.refresh_releases(db, limit=limit)
+        if cmd == "hackathons-kaggle":
+            return await hackathons.store(db, await hackathons.KaggleCompetitions().fetch())
+        return {"created": await prompts.seed(db)}
+
+
+INTEL_COMMANDS = ("papers", "citations", "releases", "hackathons-kaggle", "seed-prompts")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.catalogue")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -76,7 +103,13 @@ def main() -> None:
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
     mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
     mod.add_argument("name")
+    for name in INTEL_COMMANDS:
+        cmd = sub.add_parser(name)
+        cmd.add_argument("--limit", type=int, default=100)
     args = parser.parse_args()
+    if args.cmd in INTEL_COMMANDS:
+        print(json.dumps(asyncio.run(run_intel(args.cmd, args.limit)), indent=2, default=str))
+        return
     if args.cmd == "moderator-token":
         from app.core.security import create_access_token
 

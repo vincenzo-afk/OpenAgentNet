@@ -140,6 +140,7 @@ class HuggingFaceModels(Connector):
             attrs["inference_engines"] = engines
         if item.get("gated"):
             attrs["gated"] = True  # weights need the publisher's approval to download
+        attrs.update(card_links(tags))
         org, _, short = model_id.partition("/")
         released = item.get("createdAt")
         return {
@@ -161,6 +162,98 @@ class HuggingFaceModels(Connector):
             "source": "huggingface",
             "source_id": model_id,
             "source_url": f"https://huggingface.co/{model_id}",
+            "information_status": "extracted",
+        }
+
+
+def card_links(tags: list[str]) -> dict[str, Any]:
+    """Evidence the Hub card itself states: cited arXiv papers and the base model it derives from."""
+    out: dict[str, Any] = {}
+    arxiv = sorted({t.split(":", 1)[1] for t in tags if t.startswith("arxiv:")})
+    if arxiv:
+        out["arxiv_ids"] = arxiv[:20]
+    for t in tags:
+        if t.startswith("base_model:"):
+            parts = t.split(":")
+            if len(parts) == 2:
+                out.setdefault("base_model", parts[1])
+            elif len(parts) == 3:  # base_model:finetune:org/name
+                out["base_model"], out["base_relation"] = parts[2], parts[1]
+    return out
+
+
+DATASET_SIZES = ("n<1k", "1k<n<10k", "10k<n<100k", "100k<n<1m", "1m<n<10m", "10m<n<100m", "100m<n<1b", "1b<n<10b",
+                 "10b<n<100b", "100b<n<1t", "n>1t")
+
+
+class HuggingFaceDatasets(Connector):
+    """Most-downloaded datasets from the public Hugging Face Hub API."""
+
+    name = "huggingface-datasets"
+    API = "https://huggingface.co/api/datasets"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        items = await self._get(self.API, {"sort": "downloads", "direction": "-1", "limit": min(limit, 1000),
+                                           "full": "false"})
+        if not isinstance(items, list):
+            raise SourceUnavailable("huggingface-datasets: unexpected response shape")
+        for item in items:
+            record = self.map(item)
+            if record:
+                yield record
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        ds_id = item.get("id")
+        if not ds_id or "/" not in ds_id:
+            return None
+        tags = [str(t) for t in item.get("tags") or []]
+
+        def values(prefix: str) -> list[str]:
+            return sorted({t.split(":", 1)[1].lower() for t in tags if t.startswith(prefix + ":")})
+
+        lic = values("license")
+        attrs: dict[str, Any] = {"hf_id": ds_id}
+        from app.catalogue.taxonomy import BY_SLUG
+
+        allowed = {f.key: set(f.options) for f in BY_SLUG["datasets"].facets if f.options}
+        for key, prefix in (("modalities", "modality"), ("tasks", "task_categories"), ("languages", "language"),
+                            ("formats", "format")):
+            vals = [v for v in values(prefix) if key not in allowed or v in allowed[key]]
+            if vals:
+                attrs[key] = vals[:30]
+        sizes = values("size_categories")
+        if sizes and sizes[0] in DATASET_SIZES:
+            attrs["size_category"] = sizes[0]
+        if not lic and not attrs.get("modalities") and not attrs.get("tasks"):
+            return None  # an empty card (no licence, modality or task) is not a useful listing
+        attrs["access"] = "gated" if item.get("gated") else "open"
+        attrs.update(card_links([t.lower() for t in tags]))
+        org, _, short = ds_id.partition("/")
+        modality = (attrs.get("modalities") or ["data"])[0]
+        sub = {"image": "Vision", "audio": "Speech", "video": "Multimodal", "text": "Training"}.get(modality,
+                                                                                                    "Domain-specific")
+        if any("benchmark" in t.lower() or "evaluation" in t.lower() for t in tags):
+            sub = "Evaluation"
+        return {
+            "name": short,
+            "slug": "hfd-" + ds_id.lower().replace("/", "-").replace(".", "-"),
+            "resource_type": "datasets",
+            "categories": ["datasets"],
+            "subcategories": [sub],
+            "summary": f"{modality.capitalize()} dataset published by {org} on Hugging Face.",
+            "publisher": org,
+            "website_url": f"https://huggingface.co/datasets/{ds_id}",
+            "download_url": f"https://huggingface.co/datasets/{ds_id}/tree/main",
+            "license": lic[0] if lic else None,
+            "pricing": "free",
+            "attributes": attrs,
+            "tags": [t.lower() for t in tags if ":" not in t][:20],
+            "popularity": int(item.get("downloads") or 0),
+            "released_at": _parse_dt(item.get("createdAt")),
+            "source": "huggingface-datasets",
+            "source_id": ds_id,
+            "source_url": f"https://huggingface.co/datasets/{ds_id}",
             "information_status": "extracted",
         }
 
@@ -552,7 +645,11 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages)}
+
+
+# Which public signal a connector's ``popularity`` holds, for trend snapshots.
+SNAPSHOT_METRIC = {"huggingface": "hf_downloads", "huggingface-datasets": "hf_downloads", "npm": "npm_downloads"}
 
 
 async def ingest(db: AsyncSession, connector: Connector, limit: int = 200) -> IngestStats:
@@ -563,7 +660,12 @@ async def ingest(db: AsyncSession, connector: Connector, limit: int = 200) -> In
             stats.seen += 1
             try:
                 async with db.begin_nested():
-                    _, action = await service.upsert(db, record)
+                    resource, action = await service.upsert(db, record)
+                    metric = SNAPSHOT_METRIC.get(connector.name)
+                    if metric and resource is not None and resource.id is not None:
+                        from app.intel.trends import snapshot
+
+                        await snapshot(db, resource.id, metric, record.get("popularity"))
                 setattr(stats, action, getattr(stats, action) + 1)
             except (ValueError, TypeError) as exc:
                 stats.skipped += 1

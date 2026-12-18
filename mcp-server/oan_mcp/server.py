@@ -419,6 +419,55 @@ async def recommend_stack(
     }
 
 
+@mcp.tool()
+async def search_papers(
+    query: Annotated[str, Field(description="Words to find in title, authors or abstract")] = "",
+    topic: Annotated[str | None, Field(description="e.g. agents, rag, reasoning, compression, safety")] = None,
+    has_code: bool | None = None,
+    since_days: Annotated[int | None, Field(ge=1, le=3650)] = None,
+) -> dict[str, Any]:
+    """Recent AI research papers (arXiv) with authors' code links and OpenAlex citation counts where known."""
+    params: dict[str, Any] = {"q": query}
+    for key, value in (("topic", topic), ("since_days", since_days)):
+        if value:
+            params[key] = value
+    if has_code is not None:
+        params["has_code"] = str(has_code).lower()
+    data = await _api("GET", "/intel/papers", params=params)
+    return {"total": data.get("total"), "papers": data.get("items", [])}
+
+
+@mcp.tool()
+async def ai_releases(
+    days: Annotated[int, Field(ge=1, le=365)] = 14,
+    category: Annotated[str | None, Field(description="catalogue category slug, e.g. local-inference")] = None,
+    flag: Annotated[str | None, Field(description="breaking, security, deprecation or migration")] = None,
+) -> dict[str, Any]:
+    """Published releases (GitHub Releases) of catalogue resources. Flags come from the release notes' wording."""
+    params: dict[str, Any] = {"days": days}
+    if category:
+        params["category"] = category
+    if flag:
+        params["flag"] = flag
+    data = await _api("GET", "/intel/releases", params=params)
+    return {"total": data.get("total"), "releases": data.get("items", [])}
+
+
+@mcp.tool()
+async def new_this_week(
+    view: Annotated[str, Field(description="released, listed, updated, papers or releases")] = "released",
+    window: Annotated[str, Field(description="today, week or month")] = "week",
+    category: str | None = None,
+) -> dict[str, Any]:
+    """What appeared in the AI ecosystem recently. "released" uses the source's own release date;
+    "listed" is resources OpenAgentNet first saw in the window that were released earlier."""
+    params: dict[str, Any] = {"view": view, "window": window}
+    if category:
+        params["category"] = category
+    data = await _api("GET", "/intel/new", params=params)
+    return {"total": data.get("total"), "since": data.get("since"), "items": data.get("items", [])}
+
+
 def main() -> None:
     mcp.run("stdio")
 

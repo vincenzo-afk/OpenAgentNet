@@ -161,3 +161,13 @@ async def test_recommend_stack_is_public(api):
     method, path, token, kwargs = api.calls[-1]
     assert (path, token) == ("/catalogue/stack", None)
     assert kwargs["params"] == {"goal": "voice", "self_hosted": "true"}
+
+
+async def test_intel_tools_are_public(api):
+    await server.search_papers(query="agents", has_code=True)
+    assert api.calls[-1][1:3] == ("/intel/papers", None)
+    assert api.calls[-1][3]["params"] == {"q": "agents", "has_code": "true"}
+    await server.ai_releases(flag="breaking")
+    assert api.calls[-1][3]["params"] == {"days": 14, "flag": "breaking"}
+    await server.new_this_week(view="listed")
+    assert api.calls[-1][1] == "/intel/new"

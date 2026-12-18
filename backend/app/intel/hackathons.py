@@ -1,0 +1,235 @@
+"""Hackathon and competition directory.
+
+Events come from organisers and the community (held for moderation) and from
+Kaggle's official API when an API key is configured. Nothing is scraped. The
+phase shown (upcoming / registration open / running / judging / ended) is
+computed from the organiser's dates; when a date is missing the phase says so
+rather than guessing.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.catalogue.connectors import USER_AGENT, SourceUnavailable
+from app.catalogue.identity import slugify
+from app.models.intel import Hackathon as H
+
+PHASES = ("upcoming", "registration-open", "running", "judging", "ended", "cancelled", "dates-unknown")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def phase(h: H, now: datetime | None = None) -> str:
+    now = now or _now()
+    if h.cancelled:
+        return "cancelled"
+    if h.ends_at and now > h.ends_at:
+        return "ended"
+    if h.submission_deadline and h.ends_at and h.submission_deadline < now <= h.ends_at:
+        return "judging"
+    if h.starts_at and now >= h.starts_at:
+        return "running"
+    if h.registration_deadline and now <= h.registration_deadline:
+        return "registration-open"
+    if h.starts_at and now < h.starts_at:
+        return "upcoming"
+    return "dates-unknown"
+
+
+def _iso(d: datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def card(h: H) -> dict[str, Any]:
+    return {
+        "slug": h.slug, "name": h.name, "organizer": h.organizer, "organizer_type": h.organizer_type,
+        "format": h.format, "city": h.city, "country": h.country, "themes": h.themes, "prize": h.prize,
+        "starts_at": _iso(h.starts_at), "ends_at": _iso(h.ends_at),
+        "registration_deadline": _iso(h.registration_deadline), "submission_deadline": _iso(h.submission_deadline),
+        "phase": phase(h), "url": h.url, "source": h.source,
+    }
+
+
+def detail(h: H) -> dict[str, Any]:
+    return {**card(h), "description": h.description, "registration_url": h.registration_url,
+            "technologies": h.technologies, "prize_usd": h.prize_usd, "eligibility": h.eligibility,
+            "team_size": h.team_size, "students": h.students, "individuals": h.individuals,
+            "beginner_friendly": h.beginner_friendly, "free": h.free, "details": h.details,
+            "discovered_at": _iso(h.discovered_at), "updated_at": _iso(h.updated_at),
+            "last_checked_at": _iso(h.last_checked_at)}
+
+
+async def search(db: AsyncSession, *, view: str = "upcoming", q: str = "", country: str | None = None,
+                 city: str | None = None, fmt: str | None = None, students: bool | None = None,
+                 individuals: bool | None = None, beginner: bool | None = None, free: bool | None = None,
+                 organizer: str | None = None, organizer_type: str | None = None, theme: str | None = None,
+                 min_prize: int | None = None, page: int = 1, per_page: int = 24) -> dict[str, Any]:
+    now = _now()
+    conds = [H.status == "published"]
+    if view == "upcoming":  # not ended, not cancelled
+        conds += [H.cancelled.is_(False), or_(H.ends_at.is_(None), H.ends_at >= now)]
+    elif view == "active":
+        conds += [H.cancelled.is_(False), H.starts_at <= now, or_(H.ends_at.is_(None), H.ends_at >= now)]
+    elif view == "closing-soon":
+        conds += [H.cancelled.is_(False), H.registration_deadline >= now,
+                  H.registration_deadline <= now + timedelta(days=7)]
+    elif view == "new":
+        conds += [H.discovered_at >= now - timedelta(days=14)]
+    elif view == "past":
+        conds += [or_(H.ends_at < now, H.cancelled.is_(True))]
+    if q.strip():
+        like = f"%{q.strip()}%"
+        conds.append(or_(H.name.ilike(like), H.description.ilike(like), H.organizer.ilike(like),
+                         func.array_to_string(H.themes, " ").ilike(like),
+                         func.array_to_string(H.technologies, " ").ilike(like)))
+    for col, val in ((H.country, country), (H.city, city), (H.organizer, organizer)):
+        if val:
+            conds.append(func.lower(col) == val.lower())
+    if fmt:
+        conds.append(H.format == fmt)
+    if organizer_type:
+        conds.append(H.organizer_type == organizer_type)
+    for col, val in ((H.students, students), (H.individuals, individuals), (H.beginner_friendly, beginner),
+                     (H.free, free)):
+        if val is not None:
+            conds.append(col.is_(val))
+    if theme:
+        conds.append(H.themes.any(theme.lower()))
+    if min_prize:
+        conds.append(H.prize_usd >= min_prize)
+    where = and_(*conds)
+    total = (await db.execute(select(func.count()).select_from(H).where(where))).scalar_one()
+    order = H.ends_at.desc() if view == "past" else func.coalesce(H.registration_deadline, H.starts_at, H.ends_at).asc()
+    rows = (await db.execute(select(H).where(where).order_by(order.nulls_last()).offset((page - 1) * per_page)
+                             .limit(per_page))).scalars().all()
+    return {"items": [card(h) for h in rows], "total": total, "page": page, "per_page": per_page, "view": view}
+
+
+async def get(db: AsyncSession, slug: str) -> dict[str, Any] | None:
+    h = (await db.execute(select(H).where(H.slug == slug, H.status == "published"))).scalar_one_or_none()
+    if h is None:
+        return None
+    out = detail(h)
+    related = (await db.execute(
+        select(H).where(H.status == "published", H.id != h.id, H.cancelled.is_(False),
+                        or_(H.ends_at.is_(None), H.ends_at >= _now()),
+                        or_(H.organizer == h.organizer, H.themes.overlap(h.themes or ["-"])))
+        .limit(6))).scalars().all()
+    out["related"] = [card(x) for x in related]
+    return out
+
+
+async def unique_slug(db: AsyncSession, name: str, year: int | None) -> str:
+    base = slugify(f"{name} {year or ''}")[:70] or "event"
+    slug, n = base, 2
+    while (await db.execute(select(H.id).where(H.slug == slug))).first():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def ics(events: list[dict[str, Any]], site_url: str) -> str:
+    """An iCalendar file with each event's dates and deadlines as separate all-day entries."""
+
+    def esc(s: str) -> str:
+        return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+    stamp = _now().strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OpenAgentNet//Hackathons//EN", "CALSCALE:GREGORIAN"]
+    for e in events:
+        entries = [("event", e.get("starts_at"), e.get("ends_at")),
+                   ("registration closes", e.get("registration_deadline"), None),
+                   ("submissions due", e.get("submission_deadline"), None)]
+        for label, start, end in entries:
+            if not start:
+                continue
+            s = datetime.fromisoformat(start)
+            e_end = datetime.fromisoformat(end) if end else s
+            lines += ["BEGIN:VEVENT", f"UID:{e['slug']}-{label.replace(' ', '-')}@openagentnet",
+                      f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{s:%Y%m%d}",
+                      f"DTEND;VALUE=DATE:{(e_end + timedelta(days=1)):%Y%m%d}",
+                      f"SUMMARY:{esc(e['name'] + ('' if label == 'event' else ' — ' + label))}",
+                      f"URL:{site_url}/hackathons/{e['slug']}", "END:VEVENT"]
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines) + "\r\n"
+
+
+class KaggleCompetitions:
+    """Kaggle's official API (needs KAGGLE_USERNAME and KAGGLE_KEY)."""
+
+    name = "kaggle"
+    API = "https://www.kaggle.com/api/v1/competitions/list"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        user, key = os.environ.get("KAGGLE_USERNAME"), os.environ.get("KAGGLE_KEY")
+        if not (user and key):
+            raise SourceUnavailable("kaggle: set KAGGLE_USERNAME and KAGGLE_KEY (from kaggle.com/settings)")
+        self.client = client or httpx.AsyncClient(timeout=30, auth=(user, key), headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self, pages: int = 3) -> list[dict[str, Any]]:
+        out = []
+        for page in range(1, pages + 1):
+            try:
+                resp = await self.client.get(self.API, params={"page": page, "sortBy": "latestDeadline"})
+            except httpx.HTTPError as exc:
+                raise SourceUnavailable(f"kaggle: {exc.__class__.__name__}") from exc
+            if resp.status_code >= 400:
+                raise SourceUnavailable(f"kaggle: HTTP {resp.status_code}")
+            items = resp.json()
+            if not isinstance(items, list) or not items:
+                break
+            out += [m for m in (self.map(i) for i in items) if m]
+        return out
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        ref = item.get("ref") or ""
+        if not ref or not item.get("title"):
+            return None
+        url = item.get("url") or f"https://www.kaggle.com/competitions/{ref.rstrip('/').split('/')[-1]}"
+
+        def dt(v: Any) -> datetime | None:
+            try:
+                return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
+            except ValueError:
+                return None
+
+        reward = item.get("reward")
+        tags = [t.get("name", "").lower() for t in item.get("tags") or [] if isinstance(t, dict)]
+        return {
+            "name": item["title"], "organizer": item.get("organizationName") or "Kaggle",
+            "organizer_type": "company", "description": item.get("description") or "", "url": url,
+            "registration_url": url, "format": "online", "starts_at": dt(item.get("enabledDate")),
+            "ends_at": dt(item.get("deadline")), "submission_deadline": dt(item.get("deadline")),
+            "registration_deadline": dt(item.get("newEntrantDeadline")), "themes": [t for t in tags if t][:10],
+            "prize": str(reward) if reward else None, "individuals": True,
+            "free": True, "source": "kaggle", "source_id": ref, "status": "published",
+            "details": {"category": item.get("category")},
+        }
+
+
+async def store(db: AsyncSession, events: list[dict[str, Any]]) -> dict[str, int]:
+    created = updated = 0
+    for e in events:
+        row = (await db.execute(select(H).where(H.source == e["source"], H.source_id == e["source_id"]))
+               ).scalar_one_or_none()
+        if row is None:
+            year = e["starts_at"].year if e.get("starts_at") else None
+            db.add(H(slug=await unique_slug(db, e["name"], year), **e, last_checked_at=_now()))
+            created += 1
+        else:
+            for k, v in e.items():
+                if k != "status":
+                    setattr(row, k, v)
+            row.updated_at = row.last_checked_at = _now()
+            updated += 1
+    await db.commit()
+    return {"created": created, "updated": updated}

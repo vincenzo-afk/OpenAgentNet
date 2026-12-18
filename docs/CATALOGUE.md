@@ -217,12 +217,55 @@ slug, with no IP address or user identifier. They power click-through and the tr
 
 The MCP server adds `recommend_stack`.
 
+## Ecosystem intelligence (advancedreadme.md)
+
+Separate tables (migration `024`), linked to catalogue listings by id or slug. Every row keeps the source's own
+date (publication, release, event start) apart from the date OpenAgentNet discovered it and last checked it.
+
+| Module | Page | Source | Command |
+| --- | --- | --- | --- |
+| Research papers | `/research`, `/research/{slug}` | arXiv API (CC0 metadata, 3 s between requests); citation counts and affiliations from OpenAlex | `python -m app.catalogue papers --limit 300`, `citations` |
+| New this week | `/new` | catalogue `released_at` (source date) vs `created_at` (discovered), versions seen, papers, releases | — |
+| Release tracker | `/releases`, `/releases/{id}`, `/releases/compare` | GitHub Releases of listings with a GitHub repo (drafts skipped; commits and bare tags never count) | `python -m app.catalogue releases` |
+| Trends | `/trends` | daily snapshots of GitHub stars/forks (on `refresh`) and Hugging Face / npm downloads (on `ingest`) | — |
+| Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
+| Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
+| Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set | `python -m app.catalogue hackathons-kaggle` |
+| Following | `/following` | browser localStorage only (no account, nothing sent) | — |
+
+Rules the code enforces:
+
+- **Papers**: the abstract shown is the authors'; no generated summaries. Topics come from arXiv categories and
+  wording. A model or dataset is linked to a paper only when its own card cites the arXiv id, or the paper's code
+  link is the listing's repository.
+- **Releases**: flags (`breaking`, `security`, `deprecation`, `migration`) are read from the notes' wording and
+  shown as "the notes mention …". Notes are displayed as plain text.
+- **Trends**: change over a window against a baseline at least that old, with the measurement dates shown.
+  Popularity, release activity, research interest and on-site clicks are separate lists, never one score. Minimum
+  absolute changes stop tiny numbers producing large percentages.
+- **Prompts**: untrusted text, displayed escaped and never executed. "Written for" models are the author's claim.
+  Every content change is a new numbered version. Reports go to the moderation queue.
+- **Hackathons**: the phase (upcoming, registration open, running, judging, ended, cancelled, dates unknown) is
+  computed from the organiser's dates. Nothing is scraped. `.ics` export per event or for all upcoming events.
+- **Model history** pages say they are incomplete: only Hub creation dates, versions seen and derivatives naming the
+  base model are included. Official = same publisher as the base model.
+
+API: `GET /v1/intel/{papers,new,releases,releases/compare,trends,trends/resource/{slug},prompts,hackathons,
+hackathons.ics,model-history,model-history/family}`; moderated `POST /v1/intel/submit/{prompts,hackathons,
+prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/queue` and decisions. MCP tools:
+`search_papers`, `ai_releases`, `new_this_week`. Feeds: `/feeds/papers.xml?topic=`, `/feeds/releases.xml?slugs=`,
+`/feeds/hackathons.ics`.
+
 ## Not built yet
 
 - Install, execution and compatibility tests. They require running untrusted code in an isolated sandbox, which
   this server deliberately does not do. Moderators record them by hand on `/moderate`.
-- Personalised discovery, email alerts for one listing, and user accounts. The feeds and anonymous metrics are
-  the account-free equivalents.
-- Connectors for the Dify, Flowise and Langflow template galleries (their APIs and terms have not been checked
-  yet), and benchmark scores for models.
-- The modules in `advancedreadme.md` (research tracker, releases, trends, prompts, hackathons) are a separate spec.
+- User accounts, email/push notifications and server-side personal feeds. Following is per-browser, and the Atom
+  feeds and calendar file are the notification channel.
+- Testing prompts against models, and AI-written paper summaries (no model integration is configured).
+- Hackathon sources other than submissions and Kaggle (Devpost, MLH, Unstop, HackerEarth have no checked public API
+  or terms), Papers with Code links, Semantic Scholar, and Kaggle/UCI dataset sources.
+- Connectors for the Dify, Flowise and Langflow template galleries, and benchmark scores for models.
+- Release information from changelog pages or provider announcements (only GitHub Releases is read), and pricing
+  or API-availability history.

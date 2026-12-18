@@ -62,6 +62,12 @@ const TOOLS = [
   { href: "/compare?slugs=ollama,llama-cpp,vllm", title: "Compare side by side", body: "Licence, pricing, maintenance and specs for up to four resources. Differences marked." },
   { href: "/collections", title: "Collections", body: "Hand-picked sets: AI on a laptop, a coding setup, self-hosted RAG, safe agents." },
   { href: "/stack", title: "Build a stack", body: "Pick a goal. Get a model, runtime, tools and guardrails that fit together." },
+  { href: "/new", title: "New this week", body: "Models, tools and MCP servers by their real release dates, plus fresh papers and releases." },
+  { href: "/research", title: "Research papers", body: "Recent arXiv papers by topic, with the authors' code links and citation counts." },
+  { href: "/releases", title: "Release tracker", body: "Published releases of frameworks and engines, with breaking-change notes flagged." },
+  { href: "/trends", title: "Trends", body: "Growth measured over a stated window: stars, downloads, releases and research topics." },
+  { href: "/prompts", title: "Prompt library", body: "Reviewed, versioned prompts with fill-in variables. Copy, fork or submit your own." },
+  { href: "/hackathons", title: "Hackathons", body: "AI hackathons and competitions with organiser-stated deadlines and a calendar feed." },
 ];
 
 const STEPS = [

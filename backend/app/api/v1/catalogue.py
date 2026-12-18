@@ -200,6 +200,9 @@ async def get_resource(slug: str, db: DB) -> dict[str, Any]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
     r = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalar_one()
     data["works_with"] = await extras.works_with(db, r)
+    from app.intel import releases
+
+    data["releases"] = await releases.history(db, r.id, limit=15)
     return data
 
 

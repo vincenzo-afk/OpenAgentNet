@@ -8,6 +8,7 @@ from app.models.catalogue import (
     CatalogueSubmission,
 )
 from app.models.federation import FederatedRegistry
+from app.models.intel import Hackathon, MetricSnapshot, Prompt, PromptVersion, ResearchPaper, ResourceRelease
 from app.models.base import Base
 from app.models.marketplace import MarketplaceEscrow, MarketplaceListing
 from app.models.memory import MemoryObject, MemoryPermission

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { call, MOD_TOKEN, parseAttributes, readToken, saveToken } from "@/lib/moderation";
+import { IntelQueue } from "@/components/moderation/IntelQueue";
 
 interface Submission {
   id: string;
@@ -26,7 +27,7 @@ const CHECKS = [
   ["execution_tested", "Execution tested"],
   ["compatibility_tested", "Compatibility tested"],
 ];
-const TABS = ["Queue", "Edit listing", "Verification", "Relations"] as const;
+const TABS = ["Queue", "Edit listing", "Verification", "Relations", "Prompts & events"] as const;
 type Tab = (typeof TABS)[number];
 
 function Flash({ msg }: { msg: { ok?: string; error?: string } }) {
@@ -446,6 +447,7 @@ export function ModerationConsole() {
         {tab === "Edit listing" && <EditListing token={token} slug={editSlug} />}
         {tab === "Verification" && <Verification token={token} />}
         {tab === "Relations" && <Relations token={token} />}
+        {tab === "Prompts & events" && <IntelQueue token={token} />}
       </div>
     </div>
   );
