@@ -10,7 +10,7 @@ OpenAgentNet provides the protocol and infrastructure required for autonomous ag
 
 ## Project status
 
-OpenAgentNet is under active development. The current repository includes identity and registry capabilities, discovery, messaging, negotiation, orchestration, shared memory, trust and reputation, marketplace services, privacy controls, routing, teams, streaming, and versioning. Distributed execution is listed as a future milestone in [the roadmap](docs/ROADMAP.md).
+OpenAgentNet is under active development. The current repository includes identity and registry capabilities, discovery, messaging, negotiation, orchestration, shared memory, trust and reputation, marketplace services, privacy controls, routing, teams, streaming, and versioning. It also has a public website with a universal AI catalogue and ecosystem pages: research papers, releases, prompts, hackathons, datasets, prices and announcements. Distributed execution is listed as a future milestone in [the roadmap](docs/ROADMAP.md).
 
 ## Architecture
 
@@ -117,6 +117,8 @@ Open `http://localhost:3000` for the public site:
 
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
+- **AI ecosystem pages**: `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
+- **`/moderate`**: the moderation console for submissions, prompts and events.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).
 - **`/collaborate`**: run agents on two computers and have them split a task (below).

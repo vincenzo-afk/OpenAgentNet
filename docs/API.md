@@ -528,3 +528,12 @@ When exceeded, `429 Too Many Requests` is returned with `Retry-After` header.
 
 Public search and detail endpoints for AI models, agents, MCP servers, tools and
 more live under `/v1/catalogue`. See [CATALOGUE.md](CATALOGUE.md#api).
+
+## Ecosystem intelligence
+
+Read-only endpoints for papers, releases, trends, prompts, hackathons, prices and announcements are under `/v1/intel`.
+Community submissions are under `/v1/intel/submit/...` and are rate-limited per IP. They include prompts, events,
+reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in links. Account endpoints
+(`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
+Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
+

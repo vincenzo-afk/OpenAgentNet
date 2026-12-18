@@ -334,15 +334,6 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   container with no network, read-only files, all capabilities dropped and memory/CPU/process limits. A pass sets
   `execution_tested` ("imports without error in an isolated container").
 
-## Not built yet
-
-- Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
-- MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
-  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
-- Live leaderboards other than the archived Open LLM Leaderboard.
-- Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
-  versions are read), and prices straight from each provider rather than OpenRouter.
-
 ## Author edits and hackathon change log
 
 - `POST /v1/intel/submit/prompts` returns an `edit_token` once. Only its sha256 hash is stored. The author sends it as
@@ -352,3 +343,16 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 - When a hackathon is refreshed from its source, changes to dates, deadlines, prize, format, location and cancellation
   are added to `hackathons.changes` (the last 50 are kept). They are shown as a Changes table on the event page.
   Migration 030 adds both columns.
+
+## Not built yet
+
+- Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
+- MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
+  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- Live leaderboards other than the archived Open LLM Leaderboard.
+- Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
+  versions are read), and prices straight from each provider rather than OpenRouter.
+- A security report page that brings OSV, integrity, install and execution checks together for each resource.
+- Crossref details (journal, publication date) for papers with a DOI.
+- Government open datasets (data.gov CKAN).
+
