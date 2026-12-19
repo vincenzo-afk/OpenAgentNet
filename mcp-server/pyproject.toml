@@ -21,6 +21,7 @@ test = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.scripts]
 oan-mcp = "oan_mcp.server:main"
+oan-agent = "oan_mcp.worker:main"
 
 [tool.setuptools.packages.find]
 include = ["oan_mcp*"]

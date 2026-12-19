@@ -27,6 +27,22 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+PUSH_TIMEOUT_SECONDS = 5.0
+
+
+def _parse_time(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("since/until must be ISO-8601 timestamps") from exc
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _pushable(endpoint: str | None) -> bool:
+    """Only push to real http(s) endpoints; ``inbox:`` and empty ones poll instead."""
+    return bool(endpoint) and str(endpoint).startswith(("http://", "https://"))
+
+
 class MessagingService:
     async def send_heartbeat(self, db: AsyncSession, agent_id: str) -> dict[str, Any]:
         """Record a heartbeat from an agent (PROTOCOL.md section 10)."""
@@ -253,18 +269,22 @@ class MessagingService:
         # the agent's endpoint in the background: the NATS inbox-forwarding
         # push path has proven unreliable in long-running FastAPI processes,
         # so the synchronous HTTP attempt here guarantees delivery.
+        # Agents running on personal computers usually have no reachable
+        # endpoint: they pull work from GET /tasks/inbox instead. Keep the push
+        # attempt short so the sender is never blocked by an unreachable host.
         delivery_mode = "queued"
-        try:
-            async with httpx.AsyncClient(timeout=min(ttl_seconds, 60) or 30.0) as client:
-                response = await client.post(
-                    recipient.endpoint,
-                    json=envelope,
-                    headers={"Content-Type": "application/json"},
-                )
-                if response.status_code < 400:
-                    delivery_mode = "http"
-        except Exception:
-            pass
+        if _pushable(recipient.endpoint):
+            try:
+                async with httpx.AsyncClient(timeout=PUSH_TIMEOUT_SECONDS) as client:
+                    response = await client.post(
+                        recipient.endpoint,
+                        json={**envelope, "message_id": message_id},
+                        headers={"Content-Type": "application/json"},
+                    )
+                    if response.status_code < 400:
+                        delivery_mode = "http"
+            except Exception:
+                pass
 
         try:
             nats_ok = await publish_to_agent(str(recipient.id), envelope)
@@ -436,53 +456,44 @@ class MessagingService:
         until: str | None = None,
         limit: int = 20,
         offset: int = 0,
+        status: str | None = None,
+        capability: str | None = None,
     ) -> dict[str, Any]:
         agent_uuid = parse_agent_id(agent_id)
         if not agent_uuid:
             raise ValueError("Invalid agent_id")
-        query = select(Task)
 
+        # Every filter runs in SQL so ``total`` and paging agree with ``items``.
+        conditions = []
         if direction == "sent":
-            query = query.where(Task.from_agent_id == agent_uuid)
+            conditions.append(Task.from_agent_id == agent_uuid)
         elif direction == "received":
-            query = query.where(Task.to_agent_id == agent_uuid)
+            conditions.append(Task.to_agent_id == agent_uuid)
         else:
-            query = query.where(
-                (Task.from_agent_id == agent_uuid) | (Task.to_agent_id == agent_uuid)
-            )
-
-        # Apply time filters
+            conditions.append((Task.from_agent_id == agent_uuid) | (Task.to_agent_id == agent_uuid))
         if since:
-            query = query.where(Task.created_at >= since)
+            conditions.append(Task.created_at >= _parse_time(since))
         if until:
-            query = query.where(Task.created_at <= until)
+            conditions.append(Task.created_at <= _parse_time(until))
+        if status:
+            conditions.append(Task.status == status)
+        if capability:
+            conditions.append(Task.capability_name == capability)
+        if message_type:
+            conditions.append(Task.type == message_type)
 
-        count_query = select(func.count(Task.id))
-        if direction == "sent":
-            count_query = count_query.where(Task.from_agent_id == agent_uuid)
-        elif direction == "received":
-            count_query = count_query.where(Task.to_agent_id == agent_uuid)
-        else:
-            count_query = count_query.where(
-                (Task.from_agent_id == agent_uuid) | (Task.to_agent_id == agent_uuid)
-            )
-
-        if since:
-            count_query = count_query.where(Task.created_at >= since)
-        if until:
-            count_query = count_query.where(Task.created_at <= until)
-
-        total_result = await db.execute(count_query)
+        total_result = await db.execute(select(func.count(Task.id)).where(*conditions))
         total = total_result.scalar() or 0
 
-        query = query.order_by(Task.created_at.desc()).offset(offset).limit(limit)
+        query = (
+            select(Task)
+            .where(*conditions)
+            .order_by(Task.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
         result = await db.execute(query)
-        tasks = result.scalars().all()
-
-        items = [self._task_to_dict(t) for t in tasks]
-        # Filter by message_type if provided
-        if message_type:
-            items = [i for i in items if i["type"] == message_type]
+        items = [self._task_to_dict(t) for t in result.scalars().all()]
 
         return {
             "total": total,
@@ -491,9 +502,51 @@ class MessagingService:
             "items": items,
         }
 
+    async def claim_inbox(
+        self, db: AsyncSession, agent_id: str, limit: int = 5
+    ) -> list[dict[str, Any]]:
+        """Hand pending tasks to the executor that polls for them.
+
+        Each task is claimed exactly once (pending -> running), so two workers
+        sharing one identity never run the same task twice. Tasks whose TTL ran
+        out before anyone picked them up are closed as ``timeout``.
+        """
+        agent_uuid = parse_agent_id(agent_id)
+        if not agent_uuid:
+            raise ValueError("Invalid agent_id")
+        now = utcnow()
+        result = await db.execute(
+            select(Task)
+            .where(Task.to_agent_id == agent_uuid, Task.status.in_(("pending", "acked")))
+            .order_by(Task.created_at.asc())
+            .limit(max(1, min(limit, 20)) * 4)
+            .with_for_update(skip_locked=True)
+        )
+        claimed: list[Task] = []
+        changed = False
+        for task in result.scalars().all():
+            created = task.created_at or now
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=UTC)
+            if (now - created).total_seconds() > (task.ttl_seconds or 60):
+                task.status = "timeout"
+                task.error_code = "TTL_EXPIRED"
+                task.error_message = "No executor picked the task up before its TTL ran out"
+                task.completed_at = now
+                changed = True
+                continue
+            if len(claimed) < limit:
+                task.status = "running"
+                claimed.append(task)
+                changed = True
+        if changed:
+            await db.flush()
+            await db.commit()
+        return [self._task_to_dict(t) for t in claimed]
+
     def _task_to_dict(self, task: Task) -> dict[str, Any]:
-        capability = ""
-        if isinstance(task.payload, dict):
+        capability = task.capability_name or ""
+        if not capability and isinstance(task.payload, dict):
             capability = task.payload.get("name", task.payload.get("slug", ""))
         return {
             "message_id": str(task.id),
@@ -501,9 +554,14 @@ class MessagingService:
             "to_agent_id": str(task.to_agent_id),
             "contract_id": str(task.contract_id) if task.contract_id else None,
             "capability": capability,
-            "type": "task.request",
+            "type": task.type or "task.request",
             "payload": task.payload,
             "status": task.status,
+            "result": task.result,
+            "error_code": task.error_code,
+            "error_message": task.error_message,
+            "execution_ms": task.execution_ms,
+            "ttl_seconds": task.ttl_seconds,
             "created_at": task.created_at.isoformat() if task.created_at else None,
             "delivered_at": task.completed_at.isoformat() if task.completed_at else None,
         }

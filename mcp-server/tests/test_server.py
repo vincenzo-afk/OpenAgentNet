@@ -142,3 +142,32 @@ async def test_hub_login_token_and_my_agents(api):
 async def test_tools_are_registered():
     names = {t.name for t in await server.mcp.list_tools()}
     assert {"publish_agent", "discover_agents", "send_task", "get_task", "get_agent", "my_agents", "hub_login_token"} <= names
+
+
+async def test_catalogue_tools_are_public(api):
+    await server.search_catalogue(query="coding model for cpu", category="models", limit=5)
+    method, path, token, kwargs = api.calls[-1]
+    assert (method, path, token) == ("GET", "/catalogue/resources", None)
+    assert kwargs["params"] == {"q": "coding model for cpu", "per_page": 5, "category": "models"}
+    await server.get_catalogue_resource("ollama")
+    assert api.calls[-1][1] == "/catalogue/resources/ollama"
+    await server.models_for_hardware(device="cpu", ram_gb=16, task="coding")
+    assert api.calls[-1][1] == "/catalogue/hardware-match"
+    assert api.calls[-1][3]["params"] == {"device": "cpu", "ram_gb": 16, "task": "coding"}
+
+
+async def test_recommend_stack_is_public(api):
+    await server.recommend_stack(goal="voice", self_hosted=True)
+    method, path, token, kwargs = api.calls[-1]
+    assert (path, token) == ("/catalogue/stack", None)
+    assert kwargs["params"] == {"goal": "voice", "self_hosted": "true"}
+
+
+async def test_intel_tools_are_public(api):
+    await server.search_papers(query="agents", has_code=True)
+    assert api.calls[-1][1:3] == ("/intel/papers", None)
+    assert api.calls[-1][3]["params"] == {"q": "agents", "has_code": "true"}
+    await server.ai_releases(flag="breaking")
+    assert api.calls[-1][3]["params"] == {"days": 14, "flag": "breaking"}
+    await server.new_this_week(view="listed")
+    assert api.calls[-1][1] == "/intel/new"

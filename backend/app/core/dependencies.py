@@ -55,19 +55,22 @@ async def get_optional_subject(request: Request) -> dict | None:
     return payload
 
 
+OPERATOR_SCOPES = frozenset({"admin", "catalogue:moderate", "catalogue:publish"})
+
+
 def require_scope(required_scope: str):
     async def _check(
         payload: Annotated[dict, Depends(get_current_subject)],
     ) -> dict:
         scopes = payload.get("scopes", [])
-        if (
-            required_scope not in scopes
-            and "admin" not in scopes
-            # Tokens issued at registration carry "agent:all", which grants all
-            # agent-operated scopes (messages:*, tasks:*, discovery:*, memory:*,
-            # marketplace:*, negotiate:*, workflow:*, agent:*, trust:*).
-            and "agent:all" not in scopes
-        ):
+        if required_scope in scopes or "admin" in scopes:
+            return payload
+        # Tokens issued at registration carry "agent:all", which grants all
+        # agent-operated scopes (messages:*, tasks:*, discovery:*, memory:*,
+        # marketplace:*, negotiate:*, workflow:*, agent:*, trust:*) but never
+        # operator ones: anyone can register an agent, so "agent:all" must not
+        # unlock admin or moderation routes.
+        if "agent:all" not in scopes or required_scope in OPERATOR_SCOPES:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Missing required scope: {required_scope}",

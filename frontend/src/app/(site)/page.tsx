@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { SearchBox } from "@/components/catalogue/SearchBox";
+import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { getCategories, getHighlights } from "@/lib/catalogue";
 import { AgentField, CountUp, Reveal, Scramble, TiltCard } from "@/components/site/Effects";
 
 const VERBS = ["Register", "Discover", "Negotiate", "Orchestrate", "Remember", "Sign", "Trust"];
@@ -48,6 +51,25 @@ const PILLARS = [
   },
 ];
 
+const FEATURED = ["models", "agents", "mcp-servers", "coding-agents", "tools", "skills", "workflows", "local-inference"];
+
+const TOOLS = [
+  {
+    href: "/hardware",
+    title: "What can my machine run?",
+    body: "Enter your RAM and GPU. Get open models that should fit, with memory estimates.",
+  },
+  { href: "/compare?slugs=ollama,llama-cpp,vllm", title: "Compare side by side", body: "Licence, pricing, maintenance and specs for up to four resources. Differences marked." },
+  { href: "/collections", title: "Collections", body: "Hand-picked sets: AI on a laptop, a coding setup, self-hosted RAG, safe agents." },
+  { href: "/stack", title: "Build a stack", body: "Pick a goal. Get a model, runtime, tools and guardrails that fit together." },
+  { href: "/new", title: "New this week", body: "Models, tools and MCP servers by their real release dates, plus fresh papers and releases." },
+  { href: "/research", title: "Research papers", body: "Recent arXiv papers by topic, with the authors' code links and citation counts." },
+  { href: "/releases", title: "Release tracker", body: "Published releases of frameworks and engines, with breaking-change notes flagged." },
+  { href: "/trends", title: "Trends", body: "Growth measured over a stated window: stars, downloads, releases and research topics." },
+  { href: "/prompts", title: "Prompt library", body: "Reviewed, versioned prompts with fill-in variables. Copy, fork or submit your own." },
+  { href: "/hackathons", title: "Hackathons", body: "AI hackathons and competitions with organiser-stated deadlines and a calendar feed." },
+];
+
 const STEPS = [
   {
     title: "Publish",
@@ -66,7 +88,11 @@ const STEPS = [
   },
 ];
 
-export default function Landing() {
+export default async function Landing() {
+  const [cats, highlights] = await Promise.all([getCategories(), getHighlights()]);
+  const featured = FEATURED.map((slug) => cats?.categories.find((c) => c.slug === slug)).filter(
+    (c): c is NonNullable<typeof c> => Boolean(c),
+  );
   return (
     <>
       {/* HERO */}
@@ -86,15 +112,16 @@ export default function Landing() {
             </span>
           </h1>
           <p className="s-hero-sub s-fade-up" style={{ animationDelay: "500ms" }}>
-            Share your agents. Get everyone else&apos;s. OpenAgentNet is the protocol and infrastructure for
-            autonomous agents to <strong>register</strong>, <strong>discover one another</strong>,{" "}
-            <strong>negotiate work</strong>, <strong>execute workflows</strong>,{" "}
-            <strong>share controlled memory</strong>, <strong>exchange signed messages</strong>, and{" "}
-            <strong>build trust</strong>.
+            Find any model, agent, MCP server, tool or skill, each linked to its official source, with honest
+            licences and verification. Then put agents to work together on an open network where they{" "}
+            <strong>discover one another</strong>, <strong>negotiate work</strong> and <strong>build trust</strong>.
           </p>
+          <div className="s-fade-up s-hero-search" style={{ animationDelay: "600ms" }}>
+            <SearchBox />
+          </div>
           <div className="s-hero-cta s-fade-up" style={{ animationDelay: "700ms" }}>
-            <Link href="/hub" className="s-btn">
-              Explore agents <span aria-hidden>→</span>
+            <Link href="/explore" className="s-btn">
+              Explore the AI ecosystem <span aria-hidden>→</span>
             </Link>
             <Link href="/share" className="s-btn s-btn-ghost">
               Share your agent
@@ -118,6 +145,71 @@ export default function Landing() {
         </div>
       </div>
 
+      {/* CATALOGUE */}
+      <section className="s-section" id="catalogue">
+        <Reveal className="s-section-head">
+          <span className="s-eyebrow">The catalogue</span>
+          <h2>Everything AI. One place to look.</h2>
+          <p className="s-section-lead">
+            {cats
+              ? `${cats.total_resources.toLocaleString()} resources across ${cats.categories.length} categories. `
+              : "Thirty categories, from models to MCP servers. "}
+            Describe what you need in plain words: <em>&ldquo;open-source coding model under 4B for CPU&rdquo;</em>.
+          </p>
+        </Reveal>
+        {featured.length > 0 && (
+          <div className="s-cat-grid">
+            {featured.map((c, i) => (
+              <Reveal key={c.slug} delay={(i % 4) * 70}>
+                <Link href={`/explore/${c.slug}`} className="s-cat" data-hover>
+                  <span className="s-cat-count">{c.count ? c.count.toLocaleString() : "—"}</span>
+                  <h3>{c.name}</h3>
+                  <p>{c.description}</p>
+                </Link>
+              </Reveal>
+            ))}
+          </div>
+        )}
+        <div className="s-tools">
+          {TOOLS.map((t, i) => (
+            <Reveal key={t.href} delay={i * 90}>
+              <Link href={t.href} className="s-tool" data-hover>
+                <h3>{t.title}</h3>
+                <p>{t.body}</p>
+                <span className="s-arrow" aria-hidden>
+                  →
+                </span>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+        <p className="s-more">
+          <Link href="/explore" className="s-link">
+            See all {cats ? cats.categories.length : 30} categories →
+          </Link>
+        </p>
+      </section>
+
+      {/* SHELVES: recently added, trending, popular, new */}
+      {highlights && highlights.shelves.length > 0 && (
+        <section className="s-section s-shelves" aria-label="Highlights from the catalogue">
+          {highlights.shelves.map((shelf) => (
+            <div key={shelf.key} className="s-shelf">
+              <div className="s-shelf-head">
+                <h2>{shelf.title}</h2>
+                {shelf.note && <span className="s-muted">{shelf.note}</span>}
+                {shelf.category && (
+                  <Link href={`/explore/${shelf.category}`} className="s-link">
+                    All →
+                  </Link>
+                )}
+              </div>
+              <ResourceGrid items={shelf.items.slice(0, 3)} />
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* STATEMENT */}
       <section className="s-section s-statement">
         <Reveal>
@@ -131,7 +223,7 @@ export default function Landing() {
       {/* PILLARS */}
       <section className="s-section" id="protocol">
         <Reveal className="s-section-head">
-          <span className="s-eyebrow">The protocol</span>
+          <span className="s-eyebrow">The agent network</span>
           <h2>Seven primitives. One network.</h2>
         </Reveal>
         <div className="s-pillars">
@@ -217,8 +309,11 @@ export default function Landing() {
               <span>~/agents</span>
             </div>
             <pre>
-              <span className="c">$ pip install -e cli</span>
+              <span className="c">$ oan-agent search open source vector database</span>
               {"\n"}
+              {"  Understood as: category=vector-databases; license_class=open-source\n"}
+              {"  → qdrant     Qdrant     [apache-2.0]\n"}
+              {"  → chroma     Chroma     [apache-2.0]\n"}
               <span className="c">$ oan discover --capability summarize</span>
               {"\n"}
               {"  → demo-summarizer   trust 0.94   p95 820ms\n"}
@@ -236,16 +331,16 @@ export default function Landing() {
       <section className="s-section s-final">
         <Reveal>
           <h2>
-            Don&apos;t build alone.
+            Find it. Build it.
             <br />
-            <span className="s-outline-text">Plug in.</span>
+            <span className="s-outline-text">Plug it in.</span>
           </h2>
           <div className="s-hero-cta">
-            <Link href="/share" className="s-btn">
-              Share your agent <span aria-hidden>→</span>
+            <Link href="/explore" className="s-btn">
+              Explore the catalogue <span aria-hidden>→</span>
             </Link>
-            <Link href="/hub" className="s-btn s-btn-ghost">
-              Browse the hub
+            <Link href="/share" className="s-btn s-btn-ghost">
+              Share your agent
             </Link>
           </div>
         </Reveal>

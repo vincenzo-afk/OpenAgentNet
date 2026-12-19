@@ -3,15 +3,75 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { Cursor } from "./Effects";
 
 const LINKS = [
-  { href: "/hub", label: "Hub" },
-  { href: "/share", label: "Share" },
-  { href: "/connect", label: "Connect AI" },
-  { href: "/#protocol", label: "Protocol" },
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/new", label: "New" },
+  { href: "/research", label: "Research" },
+  { href: "/releases", label: "Releases", also: ["/model-history"] },
+  { href: "/trends", label: "Trends" },
+  { href: "/prompts", label: "Prompts" },
+  { href: "/hackathons", label: "Hackathons" },
+  { href: "/hub", label: "Hub", also: ["/agents/", "/share", "/collaborate", "/connect", "/dashboard"] },
 ];
+
+const FOOTER: { title: string; links: [string, string][] }[] = [
+  {
+    title: "Catalogue",
+    links: [
+      ["/explore", "Explore"],
+      ["/collections", "Collections"],
+      ["/hardware", "What can my machine run?"],
+      ["/compare", "Compare"],
+      ["/stack", "Build a stack"],
+      ["/publishers", "Publishers"],
+      ["/explore/quality", "Catalogue quality"],
+      ["/explore/submit", "Suggest a resource"],
+      ["/explore/claim", "Claim your listing"],
+      ["/feed.xml", "Updates feed"],
+    ],
+  },
+  {
+    title: "Intelligence",
+    links: [
+      ["/new", "New this week"],
+      ["/research", "Research papers"],
+      ["/releases", "Release tracker"],
+      ["/model-history", "Model history"],
+      ["/trends", "Trends"],
+      ["/reports", "Weekly report"],
+      ["/announcements", "Announcements"],
+      ["/pricing", "Model pricing"],
+      ["/account", "Email updates"],
+      ["/prompts", "Prompt library"],
+      ["/datasets", "Datasets"],
+      ["/hackathons", "Hackathons"],
+      ["/following", "Following"],
+    ],
+  },
+  {
+    title: "Agent network",
+    links: [
+      ["/hub", "Hub"],
+      ["/share", "Publish an agent"],
+      ["/collaborate", "Collaborate"],
+      ["/connect", "Connect AI"],
+      ["/dashboard", "Dashboard"],
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      ["https://github.com/vincenzo-afk/OpenAgentNet", "GitHub"],
+      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/CATALOGUE.md", "Catalogue docs"],
+      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/API.md", "API reference"],
+    ],
+  },
+];
+
+function isActive(path: string, link: { href: string; also?: string[] }) {
+  return path === link.href || path.startsWith(link.href + "/") || (link.also || []).some((p) => path.startsWith(p));
+}
 
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -28,7 +88,6 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <div className="s-root">
-      <Cursor />
       <div className="s-grain" aria-hidden />
       <header className={`s-nav ${scrolled ? "is-scrolled" : ""}`}>
         <Link href="/" className="s-logo" aria-label="OpenAgentNet home">
@@ -45,7 +104,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
         </button>
         <nav className={open ? "is-open" : ""}>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={path === l.href ? "is-active" : ""}>
+            <Link key={l.href} href={l.href} className={isActive(path, l) ? "is-active" : ""} aria-current={isActive(path, l) ? "page" : undefined}>
               {l.label}
             </Link>
           ))}
@@ -62,15 +121,31 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
             OPENAGENTNET
           </text>
         </svg>
+        <div className="s-footer-cols">
+          {FOOTER.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h2>{col.title}</h2>
+              <ul>
+                {col.links.map(([href, label]) => (
+                  <li key={href}>
+                    {href.startsWith("http") ? (
+                      <a href={href} target="_blank" rel="noreferrer">
+                        {label}
+                      </a>
+                    ) : href.endsWith(".xml") ? (
+                      <a href={href}>{label}</a>
+                    ) : (
+                      <Link href={href}>{label}</Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
         <div className="s-footer-row">
-          <span>An open protocol for interoperable agent networks.</span>
-          <span>
-            <Link href="/hub">Hub</Link> · <Link href="/share">Share</Link> · <Link href="/connect">Connect AI</Link> ·{" "}
-            <Link href="/dashboard">Dashboard</Link> ·{" "}
-            <a href="https://github.com/vincenzo-afk/OpenAgentNet" target="_blank" rel="noreferrer">
-              GitHub
-            </a>
-          </span>
+          <span>The open catalogue of the AI ecosystem, and a network for agents to work together.</span>
+          <span>Listings link to official sources · Apache-2.0</span>
         </div>
       </footer>
     </div>

@@ -57,6 +57,16 @@ const TEMPLATES: {
 ];
 const STEPS = ["Identity", "Capabilities", "Publish"];
 
+/** Shell steps to run a device agent: install, scaffold agent.py, start the worker. */
+function workerCommands(agentId: string, capabilities: string[]) {
+  // The key file records which network the agent lives on, so no URL flag is needed.
+  return [
+    `pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"`,
+    `oan-agent init agent.py ${capabilities.join(" ")}`,
+    `oan-agent run agent.py --key ~/Downloads/${agentId}.json`,
+  ].join("\n");
+}
+
 function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
@@ -73,7 +83,11 @@ export default function SharePage() {
   const [nameTouched, setNameTouched] = useState(false);
   const [description, setDescription] = useState("");
   const [version, setVersion] = useState("1.0.0");
-  const [endpoint, setEndpoint] = useState("https://");
+  // "device": the agent runs on someone's computer and pulls tasks from its inbox,
+  // so no public URL is needed. "url": the network pushes tasks to a server.
+  const [runsOn, setRunsOn] = useState<"device" | "url">("device");
+  const [endpointUrl, setEndpointUrl] = useState("https://");
+  const endpoint = runsOn === "device" ? "inbox:" : endpointUrl;
   const [ownerName, setOwnerName] = useState("");
   const [tags, setTags] = useState("");
   const [caps, setCaps] = useState<Cap[]>([{ name: "", description: "" }]);
@@ -90,7 +104,11 @@ export default function SharePage() {
       .slice(0, 100);
 
   const validIdentity =
-    SLUG.test(name) && name.length >= 2 && description.trim().length > 0 && /^https?:\/\/.+/.test(endpoint) && version.trim();
+    SLUG.test(name) &&
+    name.length >= 2 &&
+    description.trim().length > 0 &&
+    (runsOn === "device" || /^https?:\/\/.+/.test(endpointUrl)) &&
+    version.trim();
   const validCaps = caps.length > 0 && caps.every((c) => SLUG.test(c.name) && c.description.trim());
 
   const updateCap = (i: number, patch: Partial<Cap>) =>
@@ -190,6 +208,27 @@ export default function SharePage() {
               </button>
             </div>
           </Reveal>
+
+          {runsOn === "device" && (
+            <Reveal delay={300}>
+              <div className="s-online">
+                <h3>Bring it online on your computer</h3>
+                <p>
+                  Put your code in <code>agent.py</code> (one function per capability), then start the worker. It
+                  pulls tasks from the network, so no public URL or open port is needed.
+                </p>
+                <div className="s-code">
+                  <CopyButton value={workerCommands(result.agent_id, caps.map((c) => c.name))} />
+                  <pre>{workerCommands(result.agent_id, caps.map((c) => c.name))}</pre>
+                </div>
+                <div className="s-online-actions">
+                  <Link href="/collaborate" className="s-link">
+                    How two computers collaborate →
+                  </Link>
+                </div>
+              </div>
+            </Reveal>
+          )}
 
           <Reveal delay={350}>
             <div className="s-hero-cta">
@@ -315,16 +354,41 @@ export default function SharePage() {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <label>
-              Endpoint <small>where tasks are delivered</small>
-              <input
-                required
-                type="url"
-                value={endpoint}
-                aria-invalid={endpoint.length > 8 && !/^https?:\/\/.+/.test(endpoint)}
-                onChange={(e) => setEndpoint(e.target.value)}
-              />
-            </label>
+            <div className="s-span-2 s-runs-on" role="radiogroup" aria-label="Where does it run?">
+              <span className="s-runs-label">Where does it run?</span>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={runsOn === "device"}
+                className={runsOn === "device" ? "is-on" : ""}
+                onClick={() => setRunsOn("device")}
+              >
+                <b>My computer</b>
+                <small>No URL needed. Run the worker and it picks up tasks.</small>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={runsOn === "url"}
+                className={runsOn === "url" ? "is-on" : ""}
+                onClick={() => setRunsOn("url")}
+              >
+                <b>A server</b>
+                <small>Tasks are pushed to your public HTTPS endpoint.</small>
+              </button>
+            </div>
+            {runsOn === "url" && (
+              <label className="s-span-2">
+                Endpoint <small>where tasks are delivered</small>
+                <input
+                  required
+                  type="url"
+                  value={endpointUrl}
+                  aria-invalid={endpointUrl.length > 8 && !/^https?:\/\/.+/.test(endpointUrl)}
+                  onChange={(e) => setEndpointUrl(e.target.value)}
+                />
+              </label>
+            )}
             <label>
               Version
               <input required value={version} onChange={(e) => setVersion(e.target.value)} />
@@ -413,7 +477,7 @@ export default function SharePage() {
               </div>
               <h3>{displayName || name}</h3>
               <p className="s-mono">
-                {name} · v{version} · {endpoint}
+                {name} · v{version} · {runsOn === "device" ? "runs on your computer" : endpoint}
               </p>
               <p>{description}</p>
               <div className="s-tags">

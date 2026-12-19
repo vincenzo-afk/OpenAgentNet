@@ -1,0 +1,358 @@
+# Universal AI Catalogue
+
+OpenAgentNet has two connected parts:
+
+| | Network agents | Catalogue resources |
+|---|---|---|
+| What | Agents with an OpenAgentNet identity that exchange signed tasks | Anything AI-related people want to find: models, MCP servers, tools, coding agents, workflows, infrastructure… |
+| Stored in | `agents` (+ trust, tasks, negotiations…) | `catalogue_resources` (+ relations, source records, submissions) |
+| Website | `/hub`, `/share`, `/collaborate` | `/explore`, `/explore/<category>`, `/r/<slug>` |
+| API | `/v1/agents`, `/v1/tasks`, `/v1/public/agents` | `/v1/catalogue/*` |
+
+A resource can point at a network agent (`network_agent_id`), but no resource
+has to register as an agent to be listed. This document covers the catalogue.
+The product vision it implements is in [`advreadme.md`](../advreadme.md).
+
+## What is built (phases 1–2, foundations of 3)
+
+- **One catalogue table** with shared fields (canonical slug, type, categories,
+  links, licence, pricing, provenance, verification, timestamps) and typed
+  per-category metadata in `attributes`.
+- **30 categories** (`backend/app/catalogue/taxonomy.py`), each with its own
+  subcategories and filters. There is no global filter panel: models filter by
+  parameters, context, hardware and quantization; MCP servers by transport,
+  auth and install method; coding agents by surface, MCP and skills support.
+  Adding a category or filter is a change to that one file.
+- **Search** (`backend/app/catalogue/service.py`): PostgreSQL full-text search,
+  trigram matching for typos and autocomplete, facet filters, facet counts,
+  five sort orders and server-side pagination.
+- **Practical requests** (`backend/app/catalogue/query.py`): "3B open-weight
+  coding models that run on CPU" becomes `category=models,
+  parameters_b≤3.6, availability=open-weight, tasks=coding, hardware=cpu`.
+  The website shows the interpretation, and if it matches nothing the search
+  falls back to the words as typed.
+- **Detail pages** with only the fields that apply, official links, install
+  instructions, licence and pricing, technical metadata, evidence-backed
+  relations, alternatives and per-source attribution.
+- **Verification in ten separate dimensions** (source, publisher, metadata,
+  documentation, licence, integrity, security scan, install, execution,
+  compatibility). Nothing is shown as checked unless it was.
+- **Information status** on every listing: official, extracted, community,
+  verified or unverified.
+- **Licences recorded as published.** Public weights are classed
+  `open-weight`, not `open-source`, unless the licence itself is an
+  OSI-approved one.
+- **Ingestion connectors** (`backend/app/catalogue/connectors.py`) for the
+  Hugging Face Hub API and the official MCP Registry, with duplicate
+  resolution, merge rules and source records.
+- **Community submissions** (new resources, corrections, duplicates,
+  ownership claims), held for moderation.
+- **SEO**: server-rendered pages, dynamic titles and descriptions, canonical
+  URLs, Open Graph, JSON-LD, `sitemap.xml`, `robots.txt`, and `noindex` on
+  filtered and sorted views so only meaningful pages are indexed.
+
+## Running it
+
+```bash
+cd backend
+alembic upgrade head                                    # creates the catalogue tables (needs pg_trgm)
+python -m app.catalogue seed                            # editorial starter set (46 resources)
+python -m app.catalogue ingest huggingface --limit 200  # most-downloaded models per task
+python -m app.catalogue ingest mcp-registry --limit 500 # servers from the official MCP Registry
+```
+
+The starter set is a small, hand-picked list with links to each official
+source. Every entry is marked **unverified**: it records what the publisher
+states and has passed none of the verification checks.
+
+## Duplicates and merging
+
+Two listings are the same resource when they share a GitHub repository
+(normalised to `owner/name`), a package (`npm:`, `pypi:`) or a Hugging Face
+id. When an incoming record matches an existing one:
+
+- The same source updates the fields it owns.
+- Another source only fills **empty** fields and adds categories, tags and
+  attributes it knows. It never overwrites `official` or `verified` listings.
+- Every source's own version of the fields is kept in
+  `catalogue_source_records`, with a content hash and fetch time, so
+  conflicts stay visible and attributable.
+
+Ingestion isolates bad records (one failure does not stop a run), stops on
+HTTP 429 instead of hammering the source, and identifies itself with a
+generic User-Agent.
+
+## API
+
+All read endpoints are public and rate-limited (240/min per IP; submissions
+10/hour).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v1/catalogue/categories` | All categories with counts |
+| `GET /v1/catalogue/categories/{slug}` | One category with its filters |
+| `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false` |
+| `GET /v1/catalogue/resources/{slug}` | Full resource page data |
+| `GET /v1/catalogue/suggest?q=` | Autocomplete (categories and resources) |
+| `GET /v1/catalogue/interpret?q=` | How a request is turned into filters |
+| `GET /v1/catalogue/verification-checks` | The ten verification dimensions |
+| `GET /v1/catalogue/sitemap` | Slugs and update times for the sitemap |
+| `POST /v1/catalogue/submissions` | Suggest, correct, report a duplicate or claim a listing |
+
+Filters are one query parameter per value, so every filtered view is a plain
+shareable URL. Values of one filter are OR-ed and different filters are
+AND-ed:
+
+```
+/v1/catalogue/resources?category=models&f.tasks=coding&f.hardware=cpu&max.parameters_b=4&sort=popular
+```
+
+Unknown filters, unknown values and wrong types return `400` rather than being
+silently ignored.
+
+## Phases 3–5 (freshness, coverage, discovery)
+
+**Freshness and link checks.** `python -m app.catalogue refresh [--limit 100] [--older-than-days 7] [--no-links]`
+re-reads each listing's GitHub repository (stars, last push, archived, licence), PyPI and npm packages (version,
+licence) and checks that every official link answers. It fills only empty fields, records each source for
+provenance, and writes the `license_identified` and `source_checked` verification checks with a note saying
+exactly what was checked. It stops cleanly when an API rate-limits it; set `GITHUB_TOKEN` for a higher limit.
+To run it on a schedule set `CATALOGUE_REFRESH_INTERVAL_HOURS` (0, the default, means off) and
+`CATALOGUE_REFRESH_BATCH`.
+
+**Maintenance status** comes from the last push: active (within 180 days), maintained (within two years),
+unmaintained, or archived.
+
+**Coverage.** The starter set now covers 82 resources across every phase-4 category: tools, skills, datasets,
+RAG, evaluation, security, providers, compute, research papers, SDKs, UI, memory, voice, fine-tuning tooling and
+automation platforms. Open data licences (CC0, CC-BY, ODC-BY) count as open.
+
+**Meaning-based search (optional).** Point `CATALOGUE_EMBEDDING_URL` at any OpenAI-compatible `/embeddings`
+endpoint that returns 768 dimensions, such as Ollama at `http://localhost:11434/v1` with `nomic-embed-text`
+(`CATALOGUE_EMBEDDING_MODEL`, `CATALOGUE_EMBEDDING_API_KEY`). Run `alembic upgrade head` (migration 022), then
+`python -m app.catalogue embed`. Search then adds closeness of meaning to the keyword score, so "talk to my PDFs"
+finds RAG tools without sharing a word. If the embedding server is down, search falls back to keywords for a
+minute at a time; it never fails because of it. Responses say `"semantic": true` when it was used.
+
+**Compare** `GET /v1/catalogue/compare?slugs=a,b,c` (2–4), page `/compare`. Rows that differ are marked.
+
+**Hardware match** `GET /v1/catalogue/hardware-match?device=cpu&ram_gb=16[&vram_gb=8][&task=coding]`, page
+`/hardware`. Lists open models whose listed `hardware` includes the device and whose size should fit:
+about 0.6 GB per billion parameters at 4-bit and 2 GB at 16-bit, plus 1 GB for the runtime. These are labelled
+as estimates everywhere; long contexts need more memory.
+
+**Collections** `GET /v1/catalogue/collections[/{slug}]`, pages `/collections`. Defined in
+`app/catalogue/extras.py`.
+
+**Moderation** (operators with the `catalogue:moderate` or `admin` scope; ordinary agent tokens never pass):
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/v1/catalogue/moderation/submissions?status=pending` | Queue, oldest first |
+| POST | `/v1/catalogue/moderation/submissions/{id}` `{"decision":"accept"\|"reject"}` | Accepting a new resource publishes it as community information |
+| PATCH | `/v1/catalogue/moderation/resources/{slug}` | Edit fields; attributes are validated, URLs must be http(s) |
+| POST | `/v1/catalogue/moderation/resources/{slug}/verification` | Record one check with a note, signed by the reviewer |
+| POST | `/v1/catalogue/moderation/resources/{slug}/relations` | Add an evidence-backed relation |
+
+**For agents.** The MCP server adds `search_catalogue`, `get_catalogue_resource` and `models_for_hardware`
+(no account needed). The CLI adds `oan-agent search open source vector database [--category ...] [--json]`.
+
+## Moderation, publishers, sources and notifications
+
+**Moderation page** `/moderate` (not indexed). An operator creates a sign-in token on the server with
+`python -m app.catalogue moderator-token your-name`; it needs the server's signing key, so only operators can
+make one. The token is kept for the browser tab only. The page has four sections: the submission queue
+(publish, mark done, reject, jump to editing), listing editor (including hiding a listing), verification checks
+(signed `reviewer:moderator:<name>` and shown on the listing with your note) and relations.
+
+**Publisher claims** `/explore/claim` (linked from every listing as "I publish this — claim it").
+
+1. `POST /v1/catalogue/claims {"resource_slug": "..."}` returns a one-time code; only its hash is stored.
+2. The publisher puts the code in `https://<listing website host>/.well-known/openagentnet.txt`, or commits
+   `.well-known/openagentnet.txt` to the listing's GitHub repository.
+3. `POST /v1/catalogue/claims/{id}/verify {"code": "..."}` fetches only those two addresses (https only, no
+   redirects, public IP addresses only, at most 4 KB). On a match the listing passes `publisher_checked` and the
+   publisher receives a token with the `catalogue:publish` scope for that one listing.
+4. `PATCH /v1/catalogue/publisher/resources/{slug}` edits the summary, description, docs link, install command,
+   tags and details. Licence, website and repository stay with moderators. Edited listings show as official
+   information.
+
+Agent tokens (`agent:all`) can never moderate or publish.
+
+**More sources.** `python -m app.catalogue ingest smithery --limit 500` (public Smithery MCP registry) and
+`ingest n8n-templates --limit 500` (free templates from n8n's public library; paid ones are skipped).
+
+**More automated verification** during `refresh`:
+- `integrity_checked`: PyPI publishes SHA-256 digests for every file of the latest release, or npm publishes an
+  integrity hash.
+- `security_scanned`: OSV.dev lists no known vulnerabilities for that exact package version. When it does, the
+  note names the advisories.
+
+**Notifications** come as Atom feeds that any feed reader, Slack or email-from-RSS service can follow:
+`/feed.xml` for all recent changes and `/feed.xml?category=models` for one category, backed by
+`GET /v1/catalogue/changes`.
+
+## Discovery, publishers and quality
+
+Migration `023` adds version history, anonymous search events and community collections.
+
+| Page | API | What it is |
+| --- | --- | --- |
+| `/` shelves | `GET /v1/catalogue/highlights` | Recently added, trending (most opened from search in 7 days; hidden until there are clicks), popular models and agents, new MCP servers, featured coding tools |
+| `/publishers`, `/publishers/{slug}` | `GET /v1/catalogue/publishers[/{slug}]` | Everything a publisher has listed, which listings they have claimed, last change. Publishers with one listing are `noindex` |
+| `/stack` | `GET /v1/catalogue/stack?goal=rag&open_source=true&self_hosted=true` | One to three picks per layer for six goals (local chat, RAG, coding, agent app, voice, automation). Ranked by popularity; starting points, not tested combinations |
+| `/explore/quality` | `GET /v1/catalogue/quality` | Source attribution, licence coverage, metadata completeness, freshness, link health, duplicates, all ten verification checks, search success and click-through, submissions, version updates. Counted from the data, never estimated |
+| `/collections` | `POST /v1/catalogue/submissions {"kind":"collection",...}` | Anyone can suggest a collection (2–30 existing listings); a moderator publishes it from `/moderate` |
+| listing page | `GET /v1/catalogue/resources/{slug}` | Now includes `versions` (every version a source has reported), `works_with` (other types sharing a collection) and `logo_url` (the GitHub owner's avatar, loaded from GitHub, never mirrored) |
+
+**Search events** (`POST /v1/catalogue/events/click`) store only the query, category, result count and opened
+slug, with no IP address or user identifier. They power click-through and the trending shelf.
+
+**More sources:**
+- `ingest github --limit 900` searches nine AI topics, most-starred first, skipping forks and archived repos. Set
+  `GITHUB_TOKEN` for a higher rate limit.
+- `ingest npm --limit 600` searches the `mcp-server`, `ai-sdk` and `llm` keywords and skips deprecated or insecure
+  packages.
+- Both deduplicate against existing listings by repository and package name.
+
+The MCP server adds `recommend_stack`.
+
+## Ecosystem intelligence (advancedreadme.md)
+
+Separate tables (migration `024`), linked to catalogue listings by id or slug. Every row keeps the source's own
+date (publication, release, event start) apart from the date OpenAgentNet discovered it and last checked it.
+
+| Module | Page | Source | Command |
+| --- | --- | --- | --- |
+| Research papers | `/research`, `/research/{slug}` | arXiv API (CC0 metadata, 3 s between requests); citation counts and affiliations from OpenAlex | `python -m app.catalogue papers --limit 300`, `citations` |
+| New this week | `/new` | catalogue `released_at` (source date) vs `created_at` (discovered), versions seen, papers, releases | — |
+| Release tracker | `/releases`, `/releases/{id}`, `/releases/compare` | GitHub Releases of listings with a GitHub repo (drafts skipped; commits and bare tags never count) | `python -m app.catalogue releases` |
+| Trends | `/trends` | daily snapshots of GitHub stars/forks (on `refresh`) and Hugging Face / npm downloads (on `ingest`) | — |
+| Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
+| Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
+| Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only) | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth` |
+| Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
+| Following | `/following` | browser localStorage only (no account, nothing sent) | — |
+
+Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
+template folders those projects publish in their own GitHub repositories and linked, never copied. Hugging Face
+dataset commits are recorded as dataset versions. New PyPI/npm versions seen during `refresh` are added to the
+release tracker (PyPI with its upload date; npm without a date, shown as undated). Prompts take anonymous "helpful"
+votes (one per browser) and versions can be compared line by line. Papers filter by institution, venue and "code
+released later". Listing pages chart their measured stars/downloads, and hackathon calendar entries carry a
+reminder two days before each deadline.
+
+Rules the code enforces:
+
+- **Papers**: the abstract shown is the authors'. The platform never generates paper summaries and never runs prompts against models. Topics come from arXiv categories and
+  wording. A model or dataset is linked to a paper only when its own card cites the arXiv id, or the paper's code
+  link is the listing's repository.
+- **Releases**: flags (`breaking`, `security`, `deprecation`, `migration`) are read from the notes' wording and
+  shown as "the notes mention …". Notes are displayed as plain text.
+- **Trends**: change over a window against a baseline at least that old, with the measurement dates shown.
+  Popularity, release activity, research interest and on-site clicks are separate lists, never one score. Minimum
+  absolute changes stop tiny numbers producing large percentages.
+- **Prompts**: untrusted text, displayed escaped and never executed. "Written for" models are the author's claim.
+  Every content change is a new numbered version. Reports go to the moderation queue.
+- **Hackathons**: the phase (upcoming, registration open, running, judging, ended, cancelled, dates unknown) is
+  computed from the organiser's dates. Nothing is scraped. `.ics` export per event or for all upcoming events.
+- **Model history** pages say they are incomplete: only Hub creation dates, versions seen and derivatives naming the
+  base model are included. Official = same publisher as the base model.
+
+API: `GET /v1/intel/{papers,new,releases,releases/compare,trends,trends/resource/{slug},prompts,hackathons,
+hackathons.ics,model-history,model-history/family}`; moderated `POST /v1/intel/submit/{prompts,hackathons,
+prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/queue` and decisions. MCP tools:
+`search_papers`, `ai_releases`, `new_this_week`. Feeds: `/feeds/papers.xml?topic=`, `/feeds/releases.xml?slugs=`,
+`/feeds/hackathons.ics`.
+
+## Accounts, digests, benchmarks, Dify templates and install checks
+
+- **Accounts** (`/account`) are email-only: no password. `POST /v1/intel/submit/account-link` emails a sign-in link
+  whose token is stored only as a SHA-256 hash; a new link replaces the old token. The answer never says whether
+  the address already had an account. `GET/PUT/DELETE /v1/intel/account` (header `X-Account-Token`) read, change
+  and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
+  browser and the account in either direction. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`; without SMTP, sign-up answers 503 instead of pretending to send.
+- **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails confirmed accounts
+  whose daily or weekly period is due: releases of followed resources and publishers, new listings from followed
+  publishers, papers on followed topics or by followed authors, and hackathons from followed organisers. Only
+  recorded facts are listed; an account with nothing new gets no email.
+- **Reported benchmarks**: the refresh job copies the `model-index` results a publisher puts in a Hugging Face
+  model card (dataset, task, metric, value, Hugging Face's own "verified" flag) and shows them on the listing as
+  the publisher's numbers. OpenAgentNet runs no evaluations.
+- **Dify templates** (`ingest dify-templates`): Dify does not publish its own template gallery as files, so this
+  reads the community collection svcvit/Awesome-Dify-Workflow (MIT), links to each YAML file and marks the
+  listings as community information.
+- **Install checks** (`python -m app.catalogue install-check --limit 20`) set the `install_tested` check without
+  running package code: pip resolves with `--dry-run --only-binary=:all:` (wheels only, nothing built or
+  installed); npm writes only a lockfile with `--ignore-scripts` in a temporary folder. The note records the
+  platform and package count. A pass means "resolves on this platform", not that the package works.
+
+## Datasets, ecosystem graph and notification choices
+
+- **UCI datasets** (`ingest uci-datasets`) come from the UCI ML Repository's public JSON API: records, features,
+  splits, DOI, introductory paper and last-update date (used as the version). The API states no per-dataset
+  licence, so none is recorded. **Kaggle datasets** (`ingest kaggle-datasets`) use Kaggle's official API and need
+  `KAGGLE_USERNAME`/`KAGGLE_KEY`; this connector has unit tests but has not been run against Kaggle.
+- **Ecosystem graph** (`/graph/{slug}`, `GET /v1/catalogue/graph/{slug}?depth=1..3`): resources reachable through
+  stored relations, at most 60, with each relation's source and evidence link. Nothing is inferred.
+- **Notification choices**: accounts pick which digest sections they get (releases, new listings, papers, new
+  hackathons, deadlines of followed hackathons and organisers, followed projects newly marked archived or
+  unmaintained, rising projects, catalogue-wide counts). Hackathon pages have "Follow deadlines"; daily digests
+  list deadlines in the next 2 days, weekly ones the next 8.
+
+## Semantic Scholar and changelog files
+
+- `python -m app.catalogue scholar` reads Semantic Scholar's Graph API for tracked papers: citation and
+  "influential citation" counts and up to 40 references (set `SEMANTIC_SCHOLAR_API_KEY`; the shared free pool is
+  often rate-limited). Paper pages list the references (linking to tracked papers where we have them) and a
+  "Follow-up research" list of tracked papers that cite this one. Semantic Scholar's TLDR field is
+  machine-generated and is never stored.
+- `python -m app.catalogue changelogs` reads `CHANGELOG.md`, `CHANGES.md` or `HISTORY.md` (raw files, no API quota)
+  for GitHub projects that publish no GitHub Releases, and records each version heading as a release with source
+  "changelog". Dates are taken only when the heading states one (ISO or written out); otherwise the entry is
+  shown as undated.
+
+## Pricing, announcements, leaderboard, push and execution tests
+
+- **Pricing and availability history** (`/pricing`, `python -m app.catalogue prices`, run daily): OpenRouter's
+  public model list, in US$ per million tokens. A row is written only when a model first appears, its price or
+  context length changes, or it is no longer listed, so the table is a change log. These are OpenRouter's list
+  prices; a provider's own price can differ. Model listings whose Hugging Face id matches show their hosted prices.
+- **Announcements** (`/announcements`, `python -m app.catalogue announcements`): titles and links from ten
+  publishers' own RSS/Atom feeds (OpenAI, Google, Google DeepMind, Hugging Face, Mistral AI, NVIDIA, AWS, GitHub,
+  Ollama, Qwen), each checked by hand. Posts are announcements, not releases. Digests include posts from followed
+  publishers.
+- **Independent benchmark scores** (`python -m app.catalogue leaderboard`): Hugging Face's Open LLM Leaderboard v2
+  results, attached to model listings by Hugging Face id and labelled as archived in March 2025.
+- **Browser push notifications**: set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (generate with
+  `python -m app.catalogue vapid-keys`). On `/account` a browser can opt in; each digest then also sends a
+  notification. Push works without SMTP (notifications only). Endpoints reported gone are deleted.
+- **Execution tests** (`python -m app.catalogue exec-check --limit 10`) need Docker and refuse to run without it.
+  The package is installed in one container (npm scripts off) into a temporary volume, then imported in a second
+  container with no network, read-only files, all capabilities dropped and memory/CPU/process limits. A pass sets
+  `execution_tested` ("imports without error in an isolated container").
+
+## Author edits and hackathon change log
+
+- `POST /v1/intel/submit/prompts` returns an `edit_token` once. Only its sha256 hash is stored. The author sends it as
+  `X-Edit-Token` to `POST /v1/intel/submit/prompt-edits/{slug}` with `{content, note}`. Each change adds a prompt version
+  and puts the prompt back in the moderation queue. Rejected prompts can't be edited. The website has an edit page at
+  `/prompts/edit/{slug}#token=…`.
+- When a hackathon is refreshed from its source, changes to dates, deadlines, prize, format, location and cancellation
+  are added to `hackathons.changes` (the last 50 are kept). They are shown as a Changes table on the event page.
+  Migration 030 adds both columns.
+
+## Not built yet
+
+- Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
+- MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
+  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+- Live leaderboards other than the archived Open LLM Leaderboard.
+- Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
+  versions are read), and prices straight from each provider rather than OpenRouter.
+- A security report page that brings OSV, integrity, install and execution checks together for each resource.
+- Crossref details (journal, publication date) for papers with a DOI.
+- Government open datasets (data.gov CKAN).
+

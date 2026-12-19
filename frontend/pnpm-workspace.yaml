@@ -2,5 +2,30 @@
 # unrs-resolver is required by Next.js on the supported Node.js runtime.
 allowBuilds:
   unrs-resolver: true
+  sharp: true
+minimumReleaseAgeExclude:
+  - '@next/env@15.5.31'
+  - '@next/eslint-plugin-next@15.5.31'
+  - '@next/swc-darwin-arm64@15.5.31'
+  - '@next/swc-darwin-x64@15.5.31'
+  - '@next/swc-linux-arm64-gnu@15.5.31'
+  - '@next/swc-linux-arm64-musl@15.5.31'
+  - '@next/swc-linux-x64-gnu@15.5.31'
+  - '@next/swc-linux-x64-musl@15.5.31'
+  - '@next/swc-win32-arm64-msvc@15.5.31'
+  - '@next/swc-win32-x64-msvc@15.5.31'
+  - eslint-config-next@15.5.31
+  - next@15.5.31
+# Security floors for transitive dependencies (Dependabot alerts).
+# Ranges are scoped so no package jumps to an incompatible major line.
 overrides:
   postcss: 8.5.23
+  sharp: ^0.35.5
+  "semver@>=7.0.0 <7.8.6": ^7.8.6
+  "cross-spawn@>=7.0.0 <7.1.1": ^7.1.1
+  "minimatch@>=7.0.0 <11.0.8": ^11.0.8
+  "brace-expansion@<1.1.21": ^1.1.21
+  "brace-expansion@>=4.0.0 <5.0.12": ^5.0.12
+  "glob@<14.0.6": ^14.0.6
+  "source-map-js@>=1.0.0 <1.2.2": ^1.2.2
+  "js-yaml@>=4.0.0 <4.3.2": ^4.3.2

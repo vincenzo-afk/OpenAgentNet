@@ -1,7 +1,14 @@
 from app.models.agent import Agent, ApiKey
 from app.models.agent_version import AgentVersion
 from app.models.audit import AuditEvent
+from app.models.catalogue import (
+    CatalogueRelation,
+    CatalogueResource,
+    CatalogueSourceRecord,
+    CatalogueSubmission,
+)
 from app.models.federation import FederatedRegistry
+from app.models.intel import Hackathon, MetricSnapshot, Prompt, PromptVersion, ResearchPaper, ResourceRelease
 from app.models.base import Base
 from app.models.marketplace import MarketplaceEscrow, MarketplaceListing
 from app.models.memory import MemoryObject, MemoryPermission
@@ -38,5 +45,9 @@ __all__ = [
     "MarketplaceListing",
     "MarketplaceEscrow",
     "AuditEvent",
+    "CatalogueResource",
+    "CatalogueRelation",
+    "CatalogueSourceRecord",
+    "CatalogueSubmission",
     "FederatedRegistry",
 ]

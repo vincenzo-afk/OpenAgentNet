@@ -33,6 +33,26 @@ from app.services.messaging import MessagingService
 router = APIRouter(prefix="/messages", tags=["messages"])
 messaging_service = MessagingService()
 
+TERMINAL_STATUSES = {"success", "partial", "failed", "declined", "cancelled", "timeout"}
+MAX_INBOX_WAIT_SECONDS = 25
+
+
+def _task_response(m: dict) -> TaskResponse:
+    return TaskResponse(
+        task_id=m["message_id"],
+        initiator_id=m["from_agent_id"],
+        executor_id=m["to_agent_id"],
+        capability_slug=m.get("capability", ""),
+        status=m["status"],
+        payload=m["payload"],
+        result=m.get("result"),
+        error_code=m.get("error_code"),
+        error_message=m.get("error_message"),
+        duration_ms=m.get("execution_ms"),
+        started_at=m.get("created_at"),
+        completed_at=m.get("delivered_at"),
+    )
+
 
 @router.post("", response_model=SendMessageResponse, status_code=status.HTTP_202_ACCEPTED)
 async def send_message(
@@ -93,10 +113,17 @@ async def report_task_result(
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
 
-    if resolved not in (task.from_agent_id, task.to_agent_id):
+    # Only the executor reports the outcome; letting the initiator do it would
+    # let any agent mark work as "success" and inflate the executor's trust.
+    if resolved != task.to_agent_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only participants may report a task result",
+            detail="Only the executor may report a task result",
+        )
+    if task.status in TERMINAL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Task already finished with status {task.status}",
         )
 
     outcome_status = str(body.get("status", "success"))
@@ -105,10 +132,13 @@ async def report_task_result(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="status must be success/partial/failed/declined",
         )
+    result_value = body.get("result")
+    if result_value is not None and not isinstance(result_value, dict):
+        result_value = {"value": result_value}
 
     task.status = outcome_status
-    task.result = body.get("result") or task.result
-    if outcome_status == "failed":
+    task.result = result_value if result_value is not None else task.result
+    if outcome_status in ("failed", "declined"):
         task.error_code = body.get("error_code", task.error_code)
         task.error_message = body.get("error_message", task.error_message)
     if body.get("execution_ms"):
@@ -184,6 +214,9 @@ async def create_task(
 
     agent_id = payload.get("agent_id", "")
     envelope = {
+        # A fresh id per call: sending the same input twice is two tasks,
+        # not a "duplicate message" error.
+        "message_id": str(uuid.uuid4()),
         "to": f"did:oan:{body.executor_id}",
         "task": body.capability_slug,
         "payload": body.payload,
@@ -201,6 +234,62 @@ async def create_task(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@task_router.get("/inbox", response_model=TaskListResponse)
+async def claim_inbox(
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    payload: Annotated[dict, Depends(require_scope("tasks:read"))],
+    wait: int = 0,
+    limit: int = 5,
+):
+    """Pull work addressed to the calling agent.
+
+    Agents on laptops and home machines have no public endpoint, so they poll
+    here instead. Returned tasks are claimed (status ``running``) and will not
+    be handed out again; the executor finishes each one with
+    ``POST /messages/{task_id}/result``. ``wait`` long-polls for up to 25 s
+    when the inbox is empty.
+    """
+    agent_id = payload.get("agent_id", "")
+    limit = max(1, min(limit, 20))
+    deadline = asyncio.get_running_loop().time() + max(0, min(wait, MAX_INBOX_WAIT_SECONDS))
+    try:
+        while True:
+            claimed = await messaging_service.claim_inbox(db, agent_id, limit)
+            if claimed or asyncio.get_running_loop().time() >= deadline:
+                break
+            await asyncio.sleep(1.0)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    items = [_task_response(m) for m in claimed]
+    return TaskListResponse(total=len(items), limit=limit, offset=0, items=items)
+
+
+@task_router.post("/{task_id}/cancel", response_model=TaskResponse)
+async def cancel_task(
+    task_id: str,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    payload: Annotated[dict, Depends(require_scope("tasks:initiate"))],
+):
+    """The initiator withdraws a task that has not finished yet."""
+    resolved = parse_agent_id(payload.get("agent_id", ""))
+    try:
+        task_uuid = uuid.UUID(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid task_id") from exc
+    task = (await db.execute(select(Task).where(Task.id == task_uuid))).scalar_one_or_none()
+    if not task or resolved not in (task.from_agent_id, task.to_agent_id):
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.from_agent_id != resolved:
+        raise HTTPException(status_code=403, detail="Only the initiator may cancel a task")
+    if task.status in TERMINAL_STATUSES:
+        raise HTTPException(status_code=409, detail=f"Task already finished with status {task.status}")
+    task.status = "cancelled"
+    task.completed_at = datetime.now(UTC)
+    await db.flush()
+    await db.commit()
+    return _task_response(messaging_service._task_to_dict(task))
 
 
 @task_router.post(
@@ -325,7 +414,7 @@ async def stream_task_chunks(
                     "is_final": chunk.is_final,
                     "created_at": chunk.created_at.isoformat(),
                 }
-                yield f"id: {chunk.sequence}\\ndata: {json.dumps(payload_data, default=str)}\\n\\n"
+                yield f"id: {chunk.sequence}\ndata: {json.dumps(payload_data, default=str)}\n\n"
                 next_sequence += 1
                 if chunk.is_final:
                     return
@@ -352,16 +441,7 @@ async def get_task(
     message = await messaging_service.get_message(db, task_id, agent_id)
     if not message:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
-    return TaskResponse(
-        task_id=message["message_id"],
-        initiator_id=message["from_agent_id"],
-        executor_id=message["to_agent_id"],
-        capability_slug=message.get("capability", ""),
-        status=message["status"],
-        payload=message["payload"],
-        started_at=message.get("created_at"),
-        completed_at=message.get("delivered_at"),
-    )
+    return _task_response(message)
 
 
 @task_router.get("", response_model=TaskListResponse)
@@ -377,32 +457,22 @@ async def list_tasks(
 ):
     agent_id = payload.get("agent_id", "")
     direction = "sent" if role == "initiator" else "received" if role == "executor" else None
-    result = await messaging_service.list_messages(
-        db,
-        agent_id=agent_id,
-        direction=direction,
-        since=since,
-        limit=limit,
-        offset=offset,
-    )
-    items = [
-        TaskResponse(
-            task_id=m["message_id"],
-            initiator_id=m["from_agent_id"],
-            executor_id=m["to_agent_id"],
-            capability_slug=m.get("capability", ""),
-            status=m["status"],
-            payload=m["payload"],
-            started_at=m.get("created_at"),
-            completed_at=m.get("delivered_at"),
+    try:
+        result = await messaging_service.list_messages(
+            db,
+            agent_id=agent_id,
+            direction=direction,
+            since=since,
+            status=status_filter,
+            capability=capability,
+            limit=max(1, min(limit, 100)),
+            offset=max(0, offset),
         )
-        for m in result["items"]
-        if (not capability or m.get("capability", "") == capability)
-        and (not status_filter or m["status"] == status_filter)
-    ]
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     return TaskListResponse(
-        total=len(items),
-        limit=limit,
-        offset=offset,
-        items=items,
+        total=result["total"],
+        limit=result["limit"],
+        offset=result["offset"],
+        items=[_task_response(m) for m in result["items"]],
     )

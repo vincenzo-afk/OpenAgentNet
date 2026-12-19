@@ -407,6 +407,19 @@ Audit events are append-only. No UPDATE or DELETE is permitted on this table.
 
 ---
 
+### Catalogue and ecosystem tables
+
+Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (migrations up to 030):
+
+- Catalogue: `catalogue_resources`, `catalogue_relations`, `catalogue_source_records`, `catalogue_submissions`,
+  `catalogue_versions`, `catalogue_search_events`, `catalogue_collections`, `catalogue_releases`,
+  `catalogue_metric_snapshots`.
+- Research and prompts: `research_papers` (with Semantic Scholar data in `scholar`), `prompts` (with
+  `edit_token_hash`, which holds only a sha256 hash of the author's token), and `prompt_versions`.
+- Events: `hackathons` (with `changes`, the last 50 changes to dates, prize, location and cancellation).
+- People and alerts: `intel_subscribers` (email accounts, follows, `notify` choices) and `push_subscriptions`.
+- Market data: `model_prices` (OpenRouter snapshots) and `announcements` (publisher feeds).
+
 ## Pydantic Schemas (Key Types)
 
 ```python

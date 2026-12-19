@@ -68,7 +68,24 @@ class Settings(BaseSettings):
     heartbeat_interval_seconds: int = 60
     heartbeat_miss_threshold: int = 3
 
+    # Catalogue freshness: 0 disables the scheduled refresh (run `python -m app.catalogue refresh` instead)
+    catalogue_refresh_interval_hours: float = 0
+    catalogue_refresh_batch: int = 50
+    # Meaning-based catalogue search: any OpenAI-compatible /embeddings endpoint returning 768 dimensions,
+    # e.g. Ollama at http://localhost:11434/v1 with nomic-embed-text. Empty = keyword search only.
+    catalogue_embedding_url: str = ""
+    catalogue_embedding_model: str = "nomic-embed-text"
+    catalogue_embedding_api_key: str = ""
+
     # Payload limits
+    # Email for account sign-in links and digests. Without smtp_host, sign-up answers 503.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    site_url: str = "http://localhost:3000"
     max_payload_bytes: int = 1_048_576  # 1MB
     validate_task_payloads: bool = False
     require_message_signatures: bool = False

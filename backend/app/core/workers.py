@@ -359,6 +359,25 @@ async def _dispatch_engine(in_flight: set, workflow_id: uuid.UUID) -> None:
     finally:
         in_flight.discard(workflow_id)
 
+async def catalogue_refresh_worker(session_factory) -> None:
+    """Re-check the stalest catalogue listings on a schedule (off unless configured)."""
+    from app.catalogue.enrich import Enricher, refresh
+
+    settings = get_settings()
+    interval = settings.catalogue_refresh_interval_hours * 3600
+    while True:
+        await asyncio.sleep(interval)
+        enricher = Enricher()
+        try:
+            async with session_factory() as db:
+                stats = await refresh(db, limit=settings.catalogue_refresh_batch, enricher=enricher)
+                logger.info("Catalogue refresh: %s", stats.to_dict())
+        except Exception:
+            logger.exception("Catalogue refresh iteration failed")
+        finally:
+            await enricher.client.aclose()
+
+
 async def start_background_workers(session_factory=None) -> None:
     """Kick off all maintenance loops."""
     from app.core.database import get_session_factory
@@ -369,6 +388,8 @@ async def start_background_workers(session_factory=None) -> None:
     asyncio.create_task(heartbeat_worker(factory))
     asyncio.create_task(nats_inbox_listener(factory))
     asyncio.create_task(workflow_dispatch_worker(factory))
+    if get_settings().catalogue_refresh_interval_hours > 0:
+        asyncio.create_task(catalogue_refresh_worker(factory))
     try:
         await connect_nats()
     except Exception:
