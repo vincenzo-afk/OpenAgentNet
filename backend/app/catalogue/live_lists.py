@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from app.catalogue import live_more
+from app.catalogue import live_more, live_wide
 from app.catalogue.connectors import SourceUnavailable, rate_limit_wait
 from app.catalogue.live import Feed, RateLimited, _by_size, _json, _rows
 from app.catalogue.live_registries import (
@@ -416,7 +416,7 @@ MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "openml": _openml, "aws": _aws,
     "lfai": _landscape("lfai", "LF AI & Data Landscape", "landscape.lfaidata.foundation"),
     "cncf": _landscape("cncf", "CNCF Landscape", "landscape.cncf.io"),
-    **live_more.MAKERS,
+    **live_more.MAKERS, **live_wide.MAKERS,
 }
 
 LOOKUPS: dict[str, dict[str, list[str]]] = {
@@ -433,8 +433,11 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
 for _which, _places in PLACES.items():
     for _category in dict.fromkeys(_places.values()):
         LOOKUPS.setdefault(_category, {})[_which] = [""]
-for _category, _more in live_more.LOOKUPS.items():
-    LOOKUPS.setdefault(_category, {}).update(_more)
+for _lists in (live_more, live_wide):
+    for _category, _more in _lists.LOOKUPS.items():
+        LOOKUPS.setdefault(_category, {}).update(_more)
+BACKGROUND = live_more.BACKGROUND | live_wide.BACKGROUND
+MIXED = {**live_more.MIXED, **live_wide.MIXED}
 
 
 def feeds(category: str) -> dict[str, Feed]:
@@ -442,14 +445,15 @@ def feeds(category: str) -> dict[str, Feed]:
 
     big = {key: live_agents.MAKERS[key](words, category) for key, words in live_agents.LOOKUPS.items()} if category == "agents" else {}
     return big | {key: MAKERS[key](words, category) for key, words in LOOKUPS.get(category, {}).items()
-                  if key not in live_more.BACKGROUND}
+                  if key not in BACKGROUND}
 
 
 def everything() -> dict[str, Feed]:
     """Without a category: the lists that are not mainly copies of what other sources already give."""
     picks = (("agents", "a2a"), ("agents", "lobe"), ("skills", "askills"), ("plugins", "aplugins"), ("plugins", "gemini"),
              ("mcp-servers", "ghmcp"), ("integrations", "apis"), ("integrations", "dify"), ("datasets", "openml"),
-             ("skills", "prompts"), ("workflows", "comfytpl"), ("tools", "brew"), ("tools", "flathub"), ("integrations", "composio"))
+             ("skills", "prompts"), ("workflows", "comfytpl"), ("tools", "brew"), ("tools", "flathub"), ("integrations", "composio"),
+             ("tools", "showhn"), ("datasets", "pwc"), ("agents", "msagents"), ("voice", "hfvoice"))
     return {key: MAKERS[key](LOOKUPS[category][key], category) for category, key in picks}
 
 
@@ -459,10 +463,10 @@ WHOLE: tuple[tuple[str, str], ...] = (
     ("workflows", "comfy"), ("providers", "modelsdev"), ("mcp-servers", "cline"), ("integrations", "hacs"),
     ("plugins", "obsidian"), ("mcp-servers", "docker_ns"), ("agents", "apify"), ("mcp-servers", "apify"),
     *((category, key) for category, keys in LOOKUPS.items() for key in keys
-      if key not in PLACES and key not in live_more.MIXED),
-    ("", "lfai"), ("", "cncf"), *(("", key) for key in live_more.MIXED),
+      if key not in PLACES and key not in MIXED),
+    ("", "lfai"), ("", "cncf"), *(("", key) for key in MIXED),
 )
-PAGES = {"models:big": 40}  # of a hundred models each; everything else is read to the end
+PAGES = {"models:big": 40, "voice:hfvoice": 100}  # of a hundred models each; everything else is read to the end
 
 
 def whole() -> dict[str, Feed]:
