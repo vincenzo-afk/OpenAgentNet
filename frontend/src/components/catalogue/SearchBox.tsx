@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { announceMove } from "@/components/site/Loader";
 import { API_BASE_URL } from "@/lib/hub";
+import { oneOf, topicName } from "@/lib/plain";
 
 interface Suggestion {
   type: "category" | "resource";
@@ -12,11 +14,11 @@ interface Suggestion {
 }
 
 const EXAMPLES = [
-  "3B open-weight coding models that run on CPU",
-  "MCP servers for PostgreSQL",
-  "agents that can control a browser",
-  "coding agents that support MCP and custom skills",
-  "self-hosted workflow builders",
+  "remove the background from a photo",
+  "transcribe a meeting",
+  "sort my email",
+  "translate a document",
+  "learn a language",
 ];
 
 /** Universal search: autocomplete while typing, natural-language requests on submit. */
@@ -26,6 +28,7 @@ export function SearchBox({
   large = false,
   examples = false,
   keep = "",
+  placeholder = "What do you want to do?",
 }: {
   initial?: string;
   action?: string;
@@ -33,6 +36,7 @@ export function SearchBox({
   examples?: boolean;
   /** Filters already chosen, as a query string: a new search stays inside them. */
   keep?: string;
+  placeholder?: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initial);
@@ -68,6 +72,7 @@ export function SearchBox({
 
   const go = (s?: Suggestion) => {
     setOpen(false);
+    announceMove();
     if (s) router.push(s.type === "category" ? `/explore/${s.slug}` : `/r/${s.slug}`);
     else {
       const qs = new URLSearchParams(keep);
@@ -106,9 +111,9 @@ export function SearchBox({
         <input
           name="q"
           value={q}
-          placeholder="Search models, agents, MCP servers, tools… or describe what you need"
+          placeholder={placeholder}
           role="combobox"
-          aria-label="Search the AI catalogue"
+          aria-label="Describe what you need"
           aria-autocomplete="list"
           aria-expanded={open && items.length > 0}
           aria-controls="s-usearch-list"
@@ -132,8 +137,8 @@ export function SearchBox({
           {items.map((s, i) => (
             <li key={`${s.type}-${s.slug}`} role="option" aria-selected={i === active} id={`s-opt-${i}`}>
               <button type="button" className={i === active ? "is-on" : ""} onMouseDown={() => go(s)}>
-                <span>{s.name}</span>
-                <small>{s.type === "category" ? "category" : (s.resource_type || "").replace(/-/g, " ")}</small>
+                <span>{s.type === "category" ? topicName(s.slug) : s.name}</span>
+                <small>{s.type === "category" ? "Browse all" : oneOf(s.resource_type || "")}</small>
               </button>
             </li>
           ))}
@@ -141,9 +146,12 @@ export function SearchBox({
       )}
       {examples && (
         <div className="s-usearch-eg">
-          <span>Try:</span>
+          <span>For example:</span>
           {EXAMPLES.map((e) => (
-            <button key={e} type="button" onClick={() => router.push(`${action}?q=${encodeURIComponent(e)}`)}>
+            <button key={e} type="button" onClick={() => {
+                announceMove();
+                router.push(`${action}?q=${encodeURIComponent(e)}`);
+              }}>
               {e}
             </button>
           ))}

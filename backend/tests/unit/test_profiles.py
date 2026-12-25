@@ -3,15 +3,19 @@ same rules is in tests/integration/test_profiles_db.py."""
 
 from __future__ import annotations
 
+import base64
 import json
 
 import httpx
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import FastAPI
 
-from app.api.v1.profiles import get_store, router
+from app.api.v1.profiles import get_relay, get_store, router
 from app.core.rate_limit import RateLimitMiddleware
 from app.profiles import rules
+from app.profiles.relay import MAX_LISTENERS, MemoryRelay, stream
 from app.profiles.stores import FileStore
 
 ENTRY = {"name": "Mail sorter", "summary": "Sorts your inbox into three piles.", "url": "https://example.com/mail"}
@@ -127,3 +131,78 @@ def test_new_profiles_and_edits_are_limited_apart_from_reading():
     assert limit("/v1/profiles", "POST") == (5, 3600)
     assert limit("/v1/profiles/me/entries", "POST") == limit("/v1/profiles/ada/report", "POST") == (60, 3600)
     assert limit("/v1/profiles", "GET") == limit("/v1/profiles/ada") == (240, 60)
+
+
+# ---------------------------------------------------------------- messages --
+def _public_key() -> str:
+    point = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    return base64.urlsafe_b64encode(point).decode()
+
+
+SEALED = {"id": "m" * 22, "salt": "A" * 24, "iv": "B" * 16, "box": "C" * 64}
+
+
+async def _pair(site):
+    relay = MemoryRelay()
+    site._transport.app.dependency_overrides[get_relay] = lambda: relay
+    ada, bob = await _join(site), await _join(site, "bob")
+    for who in (ada, bob):
+        assert (await site.put("/me/chat-key", json={"key": _public_key()}, headers=who)).status_code == 200
+    return relay, ada, bob
+
+
+async def test_a_message_reaches_only_who_it_is_for_and_is_kept_nowhere(site):
+    relay, ada, bob = await _pair(site)
+    assert (await site.post("/messages/bob", json=SEALED, headers=ada)).json() == {"reached": 0}
+    heard, other = stream(relay, "bob"), stream(relay, "ada")
+    assert "ready" in await anext(heard) and "ready" in await anext(other)
+    assert (await site.post("/messages/BOB", json={**SEALED, "from": "eve"}, headers=ada)).json() == {"reached": 1}
+    got = json.loads((await anext(heard)).removeprefix("data: "))
+    assert got["from"] == "ada" and got["box"] == SEALED["box"]  # the sender is who the key says, and the first try is gone
+    await heard.aclose()
+    await other.aclose()
+    assert (await site.post("/messages/bob", json=SEALED, headers=ada)).json() == {"reached": 0}
+    assert SEALED["box"] not in site.store.path.read_text(encoding="utf-8") and not relay._open
+
+
+async def test_who_may_send_and_receive(site):
+    _, ada, bob = await _pair(site)
+    eve = await _join(site, "eve")
+    assert (await site.post("/messages/bob", json=SEALED)).status_code == 401
+    assert (await site.get("/messages/stream")).status_code == 401
+    assert (await site.post("/messages/bob", json=SEALED, headers=eve)).status_code == 409  # has not turned messages on
+    assert (await site.post("/messages/eve", json=SEALED, headers=ada)).status_code == 409
+    assert (await site.post("/messages/ada", json=SEALED, headers=ada)).status_code == 409
+    await site.put("/me/chat-key", json={"key": None}, headers=bob)
+    assert (await site.post("/messages/bob", json=SEALED, headers=ada)).status_code == 409
+    await site.store.update("ada", {"hidden": True})
+    assert (await site.post("/messages/bob", json=SEALED, headers=ada)).status_code == 403
+
+
+@pytest.mark.parametrize("bad", [{"id": "short"}, {"iv": "x"}, {"box": "<script>" * 9}, {"box": "C" * 24_001}, {"v": 2}])
+async def test_a_message_must_look_sealed(site, bad):
+    _, ada, _ = await _pair(site)
+    assert (await site.post("/messages/bob", json={**SEALED, **bad}, headers=ada)).status_code == 422
+
+
+async def test_only_a_real_public_key_is_accepted(site):
+    ada = await _join(site)
+    off_the_curve = base64.urlsafe_b64encode(b"\x04" + b"\x01" * 64).decode()
+    for key in ("A" * 88, off_the_curve, "x"):
+        assert (await site.put("/me/chat-key", json={"key": key}, headers=ada)).status_code == 422
+    assert (await site.get("/ada")).json()["chat_key"] is None
+
+
+async def test_one_profile_cannot_hold_endless_connections():
+    relay = MemoryRelay()
+    streams = [stream(relay, "ada") for _ in range(MAX_LISTENERS + 1)]
+    first = [await anext(s) for s in streams]
+    assert ["ready" in f for f in first] == [True] * MAX_LISTENERS + [False]
+    for s in streams:
+        await s.aclose()
+    assert not relay._open
+
+
+def test_messages_have_their_own_write_limit():
+    limit = RateLimitMiddleware(FastAPI())._get_rate_limit
+    assert limit("/v1/profiles/messages/bob", "POST") == (120, 60) and limit("/v1/profiles/bob/report", "POST") == (60, 3600)

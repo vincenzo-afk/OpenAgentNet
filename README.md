@@ -127,12 +127,15 @@ For a deployed site, keep the catalogue current with `python -m app.catalogue up
 
 Open `http://localhost:3000` for the public site:
 
+- **`/start`**: pick a goal in plain words and see which AI can help. The whole site is written for people without a technical background, with the details one click away; see [docs/UX_REDESIGN.md](docs/UX_REDESIGN.md).
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **AI ecosystem pages**: `/news` (labs' own posts and independent press), `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/security` lists failed security checks. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **`/free-apis` and `/free-compute`**: free AI APIs, notebooks, GPUs and CPUs, with limits taken from each provider's own pages.
 - **`/profile`, `/people` and `/u/<name>`**: a public page for what you publish. No email or password: a key file opens it.
 - **`/following` and `/saved`**: what is new from the topics, people and publishers you follow, and what you bookmarked. Both stay in your browser.
+- **`/updates`**: notifications for anything you follow: topics, people, makers, apps, searches with their filters, free offers, prices and events. The browser does the checking while a page is open.
+- **`/chat`**: end-to-end encrypted messages between two profiles. The server passes them on and stores nothing; each side keeps its own copy in the browser.
 - **`/moderate`**: the moderation console for submissions, prompts, events and reported profiles.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).

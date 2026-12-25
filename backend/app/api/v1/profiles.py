@@ -10,12 +10,14 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
 from app.core.identifiers import parse_agent_id
 from app.profiles import rules
+from app.profiles.relay import MemoryRelay, RedisRelay, stream
 from app.profiles.stores import Doc, FileStore, Refused, SqlStore
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -46,6 +48,16 @@ Me = Annotated[Doc, Depends(_me, scope="function")]
 
 def _refuse(exc: Refused) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, str(exc))
+
+
+_relay = RedisRelay()
+
+
+def get_relay() -> RedisRelay:
+    return _relay
+
+
+Relay = Annotated[RedisRelay | MemoryRelay, Depends(get_relay)]
 
 
 async def _mine(store: SqlStore | FileStore, me: Doc) -> dict[str, Any]:
@@ -128,6 +140,34 @@ async def unpublish(entry_id: uuid.UUID, me: Me, store: Store) -> Response:
     except Refused as exc:
         raise _refuse(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/me/chat-key")
+async def chat_key(body: rules.ChatKey, me: Me, store: Store) -> dict[str, str | None]:
+    """Turn messages on with the public key of this browser, or off with none. The private half never comes here."""
+    await store.update(me["handle"], {"chat_key": body.key})
+    return {"key": body.key}
+
+
+@router.get("/messages/stream", response_class=StreamingResponse)
+async def listen(me: Me, relay: Relay) -> StreamingResponse:
+    """Messages for this profile as they pass by (server-sent events). Ends after ten minutes; connect again."""
+    return StreamingResponse(stream(relay, me["handle"]), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.post("/messages/{handle}", status_code=status.HTTP_202_ACCEPTED)
+async def pass_on(handle: str, body: rules.Sealed, me: Me, store: Store, relay: Relay) -> dict[str, int]:
+    """Hand a sealed message to the other person if they are connected now. It is never stored: with
+    ``reached`` 0 nobody got it, and the sender's browser keeps it and tries again."""
+    if me["hidden"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A moderator hid this profile, so it cannot send messages")
+    if not me["chat_key"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn on messages first")
+    to = await _shown(store, handle)
+    if not to["chat_key"] or to["handle"] == me["handle"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This person does not receive messages")
+    return {"reached": await relay.send(to["handle"], {"from": me["handle"], **body.model_dump()})}
 
 
 async def _shown(store: SqlStore | FileStore, handle: str) -> Doc:

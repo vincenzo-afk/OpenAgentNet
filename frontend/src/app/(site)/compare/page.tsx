@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function ComparePage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const raw = typeof params.slugs === "string" ? params.slugs : "";
-  const slugs = raw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4);
+  const slugs = raw.split(",").map((s) => (/[A-Z\s]/.test(s.trim()) ? s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") : s.trim())).filter(Boolean).slice(0, 4);
   const data = slugs.length >= 2 ? await compareResources(slugs) : null;
   if (data === undefined) return <Unavailable />;
 
@@ -20,14 +20,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Side by side</span>
-        <h1>Compare.</h1>
+        <h1>Which one suits you?</h1>
         <p className="s-lead">
-          Up to four resources at once. Rows that differ are marked. Open any listing and choose{" "}
-          <em>Compare with alternatives</em>, or enter slugs below.
+          Put up to four side by side. Differences are marked. The easy way: open anything you like and choose{" "}
+          <em>Compare them side by side</em>. Or type their names here, separated by commas.
         </p>
         <form action="/compare" className="s-inline-form">
           <label htmlFor="slugs" className="sr-only">
-            Slugs, separated by commas
+            Names, separated by commas
           </label>
           <input id="slugs" name="slugs" defaultValue={raw} placeholder="ollama, llama-cpp, vllm" />
           <button type="submit" className="s-btn">

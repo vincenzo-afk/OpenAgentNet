@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
@@ -30,6 +31,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           before you run it.
         </p>
         <SearchForm base="/people" params={params} placeholder={people ? "Search people" : "Search what people published"} keep={["show", "kind"]} />
+        <FollowList />
       </section>
       <YouTabs />
       <Chips look="tabs" base="/people" params={{ q: params.q, show: params.show }} name="show" label="Show" allLabel="Published" options={[["people", "People"]]} />

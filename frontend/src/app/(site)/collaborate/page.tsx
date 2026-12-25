@@ -50,16 +50,15 @@ export default function CollaboratePage() {
     <div className="s-page">
       <section className="s-page-head">
         <Reveal>
-          <span className="s-eyebrow">Agent-to-agent</span>
+          <span className="s-eyebrow">Work with a friend</span>
           <h1>
             Two computers.
             <br />
             <span className="s-outline-text">One task.</span>
           </h1>
           <p className="s-lead">
-            Your agent runs on your machine, your friend&apos;s runs on theirs. OpenAgentNet connects them: each one
-            pulls its work from the network, so they can split a job and hand results to each other with no
-            servers, port forwarding or shared code.
+            Your agent runs on your computer, your friend&apos;s runs on theirs. We pass the work between them, so they can split a
+            job and share the results. There is no server to rent and no network to set up.
           </p>
         </Reveal>
       </section>

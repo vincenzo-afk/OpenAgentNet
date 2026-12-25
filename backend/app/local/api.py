@@ -22,7 +22,9 @@ from fastapi.responses import JSONResponse
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.free import router as free_router
 from app.api.v1.profiles import get_store as get_profile_store
+from app.api.v1.profiles import get_relay
 from app.api.v1.profiles import router as profiles_router
+from app.profiles.relay import MemoryRelay
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
@@ -57,6 +59,8 @@ app.include_router(free_router, prefix="/v1")
 app.include_router(profiles_router, prefix="/v1")
 profile_file = FileStore(default_path().with_name("profiles.json"))
 app.dependency_overrides[get_profile_store] = lambda: profile_file
+relay = MemoryRelay()
+app.dependency_overrides[get_relay] = lambda: relay
 card = service.card
 
 
@@ -106,15 +110,30 @@ def _in_range(r: Row, key: str, low: float | None, high: float | None) -> bool:
         high is None or v <= high)
 
 
-def _score(r: Row, text: str, words: list[str]) -> float:
+class _Close:
+    """How close a name is to what was typed. Prepared once per search: most names are ruled out by a letter count."""
+
+    def __init__(self, text: str):
+        self.size, self.matcher = len(text), difflib.SequenceMatcher(None, "", text)
+        self.known = {ord(c): None for c in text}
+
+    def ratio(self, name: str, wanted: bool) -> float:
+        if abs(len(name) - self.size) >= 6:
+            return 0.0
+        if not wanted:
+            shared = len(name) - len(name.translate(self.known))
+            if 2 * min(shared, self.size) < 0.75 * (len(name) + self.size):
+                return 0.0
+        self.matcher.set_seq1(name)
+        return self.matcher.ratio() if wanted or self.matcher.quick_ratio() >= 0.75 else 0.0
+
+
+def _score(r: Row, text: str, words: list[str], close: _Close) -> float:
     """Above zero when the listing matches: every word is present, or the name is close to what was typed."""
     name = r.name.lower()
-    hay = (r.search_text or "").lower()
-    present, similar = all(w in hay or w in name for w in words), 0.0
-    if abs(len(name) - len(text)) < 6:
-        close = difflib.SequenceMatcher(None, name, text)
-        if present or (close.real_quick_ratio() >= 0.75 and close.quick_ratio() >= 0.75):
-            similar = close.ratio()
+    hay = r.search_text or ""  # the store keeps it in lower case
+    present = all(w in hay or w in name for w in words)
+    similar = close.ratio(name, present)
     if not present and similar < 0.75:
         return 0
     s = 1 + 2 * similar + 2 * sum(w in name for w in words) / max(1, len(words))
@@ -127,7 +146,7 @@ def _match(parsed: ParsedQuery, subcategory: str | None,
     """Matching listings with their score. ``near`` collects those that miss by a single filter, under its name:
     they are what that filter's other options would add."""
     text, out = parsed.text.lower(), []
-    words = _words(text)
+    words, close = _words(text), _Close(text)
     pool = store.by_category.get(parsed.category, {}) if parsed.category else store.resources
     filters, ranges = [(k, v) for k, v in parsed.filters.items() if v], list(parsed.ranges.items())
     if not (words or filters or ranges or subcategory):
@@ -140,7 +159,7 @@ def _match(parsed: ParsedQuery, subcategory: str | None,
             missed.append("subcategory")
         if missed and (near is None or len(missed) > 1):
             continue
-        s = _score(r, text, words) if words else 1.0
+        s = _score(r, text, words, close) if words else 1.0
         if s and missed:
             near.setdefault(missed[0], []).append(r)
         elif s:

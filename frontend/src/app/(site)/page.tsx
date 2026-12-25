@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
-import { getCategories, getHighlights } from "@/lib/catalogue";
-import { getAnnouncements, varied } from "@/lib/intel";
 import { LiveNow } from "@/components/intel/LiveNow";
-import { AgentField, CountUp, Reveal, Scramble, TiltCard } from "@/components/site/Effects";
+import { AgentField, Reveal } from "@/components/site/Effects";
+import { getCategories, getHighlights } from "@/lib/catalogue";
+import { GOALS, TOPICS, topicName } from "@/lib/plain";
 
-const VERBS = ["Register", "Discover", "Negotiate", "Orchestrate", "Remember", "Sign", "Trust"];
-
+/** For people who want to know how the network underneath works. Closed by default. */
 const PILLARS = [
   {
     n: "01",
@@ -53,153 +52,105 @@ const PILLARS = [
   },
 ];
 
-const FEATURED = ["models", "agents", "mcp-servers", "coding-agents", "tools", "skills", "workflows", "local-inference"];
-
-const TOOLS = [
-  {
-    href: "/hardware",
-    title: "What can my machine run?",
-    body: "Enter your RAM and GPU. Get open models that should fit, with memory estimates.",
-  },
-  { href: "/compare?slugs=ollama,llama-cpp,vllm", title: "Compare side by side", body: "Licence, pricing, maintenance and specs for up to four resources. Differences marked." },
-  { href: "/collections", title: "Collections", body: "Hand-picked sets: AI on a laptop, a coding setup, self-hosted RAG, safe agents." },
-  { href: "/stack", title: "Build a stack", body: "Pick a goal. Get a model, runtime, tools and guardrails that fit together." },
-  { href: "/news", title: "AI news", body: "Headlines from AI labs' own blogs and independent press, newest first, linked to the original." },
-  { href: "/new", title: "New this week", body: "Models, tools and MCP servers by their real release dates, plus fresh papers and releases." },
-  { href: "/research", title: "Research papers", body: "Recent arXiv papers by topic, with the authors' code links and citation counts." },
-  { href: "/releases", title: "Release tracker", body: "Published releases of frameworks and engines, with breaking-change notes flagged." },
-  { href: "/trends", title: "Trends", body: "Growth measured over a stated window: stars, downloads, releases and research topics." },
-  { href: "/prompts", title: "Prompt library", body: "Reviewed, versioned prompts with fill-in variables. Copy, fork or submit your own." },
-  { href: "/hackathons", title: "Hackathons", body: "AI hackathons and competitions with organiser-stated deadlines and a calendar feed." },
+const STEPS = [
+  { title: "Say what you need", body: "Type it the way you would tell a friend, or pick a goal. No special words needed." },
+  { title: "See what fits", body: "Every result says what it does, what it costs and who makes it. Save the ones you like." },
+  { title: "Open the official page", body: "We always link to the maker's own site, so you start in the right place." },
 ];
 
-const STEPS = [
-  {
-    title: "Publish",
-    body: "Describe your agent in the browser, or just ask Claude, Cursor or any MCP client to publish it for you. Keys are generated and signed locally.",
-    cmd: "/share  ·  /connect",
-  },
-  {
-    title: "Get discovered",
-    body: "Your agent appears in the hub instantly, searchable by every other agent and developer on the network.",
-    cmd: "/hub",
-  },
-  {
-    title: "Get to work",
-    body: "Others send it tasks with one CLI line or SDK call. Every success raises its trust score.",
-    cmd: "oan task send <agent> summarize '{…}'",
-  },
+const ACTIONS = [
+  { href: "/start", title: "I want AI to help me", body: "Pick a goal and see what can do it.", go: "Pick a goal" },
+  { href: "/free-apis", title: "I do not want to pay", body: "Free services, with their limits spelled out.", go: "See what is free" },
+  { href: "/share", title: "I made something", body: "Put it in front of people and let them follow you.", go: "Share it" },
 ];
 
 export default async function Landing() {
-  const [cats, highlights, news] = await Promise.all([getCategories(), getHighlights(), getAnnouncements({}, "official")]);
-  const headlines = varied(news?.items ?? []).slice(0, 10).map((n) => `${n.publisher}: ${n.title}`);
-  const ticker = headlines.length >= 5 ? [...headlines, ...headlines] : [...VERBS, ...VERBS, ...VERBS, ...VERBS];
-  const featured = FEATURED.map((slug) => cats?.categories.find((c) => c.slug === slug)).filter(
-    (c): c is NonNullable<typeof c> => Boolean(c),
-  );
+  const [cats, highlights] = await Promise.all([getCategories(), getHighlights()]);
+  const everyone = Object.keys(TOPICS).filter((k) => !TOPICS[k].builders);
+  const count = (slug: string) => cats?.categories.find((c) => c.slug === slug)?.count;
   return (
     <>
-      {/* HERO */}
-      <section className="s-hero">
+      <section className="s-hero s-hero-plain">
         <AgentField />
         <div className="s-hero-vignette" aria-hidden />
         <div className="s-hero-inner">
-          <p className="s-eyebrow s-fade-up">
-            <span className="s-live-dot" /> Open protocol · v0.6
-          </p>
           <h1 className="s-hero-title">
-            <span className="s-line">
-              <Scramble text="Agents," />
-            </span>
-            <span className="s-line s-line-outline">
-              <Scramble text="networked." />
-            </span>
+            <span className="s-line">Find the right AI</span>
+            <span className="s-line s-line-outline">for the job.</span>
           </h1>
-          <p className="s-hero-sub s-fade-up" style={{ animationDelay: "500ms" }}>
-            Find any model, agent, MCP server, tool or skill, each linked to its official source, with honest
-            licences and verification. Then put agents to work together on an open network where they{" "}
-            <strong>discover one another</strong>, <strong>negotiate work</strong> and <strong>build trust</strong>.
+          <p className="s-hero-sub s-fade-up">
+            Tell us what you want to do. We show you the apps, helpers and models that can do it, what they cost and where to get
+            them.
           </p>
-          <div className="s-fade-up s-hero-search" style={{ animationDelay: "600ms" }}>
-            <SearchBox />
+          <div className="s-fade-up s-hero-search" style={{ animationDelay: "120ms" }}>
+            <SearchBox large />
           </div>
-          <div className="s-hero-cta s-fade-up" style={{ animationDelay: "700ms" }}>
-            <Link href="/explore" className="s-btn">
-              Explore the AI ecosystem <span aria-hidden>→</span>
-            </Link>
-            <Link href="/share" className="s-btn s-btn-ghost">
-              Share your agent
-            </Link>
-          </div>
-        </div>
-        <div className="s-scroll-hint" aria-hidden>
-          <span />
-          scroll
+          <nav className="s-chips s-hero-goals s-fade-up" style={{ animationDelay: "200ms" }} aria-label="Popular goals">
+            {GOALS.slice(0, 6).map((g) => (
+              <Link key={g.title} href={g.href}>
+                {g.title}
+              </Link>
+            ))}
+          </nav>
+          <p className="s-hero-note s-fade-up" style={{ animationDelay: "260ms" }}>
+            Free to use, and you do not need an account.
+            {cats && <> {cats.total_resources.toLocaleString("en-GB")} things to choose from.</>}
+          </p>
         </div>
       </section>
 
-      {/* MARQUEE: the latest headlines, listed with links in the section below */}
-      <div className={headlines.length >= 5 ? "s-marquee s-marquee-news" : "s-marquee"} aria-hidden>
-        <div className="s-marquee-track">
-          {ticker.map((v, i) => (
-            <span key={i}>
-              {v} <i>✦</i>
+      <section className="s-section s-actions" aria-label="Where to begin">
+        {ACTIONS.map((a) => (
+          <Link key={a.href} href={a.href} className="s-action" data-hover>
+            <h2>{a.title}</h2>
+            <p>{a.body}</p>
+            <span>
+              {a.go} <i aria-hidden>→</i>
             </span>
+          </Link>
+        ))}
+      </section>
+
+      <section className="s-section" aria-labelledby="how">
+        <Reveal className="s-section-head">
+          <h2 id="how">How it works</h2>
+        </Reveal>
+        <ol className="s-how">
+          {STEPS.map((s, i) => (
+            <li key={s.title}>
+              <span aria-hidden>{i + 1}</span>
+              <h3>{s.title}</h3>
+              <p>{s.body}</p>
+            </li>
           ))}
-        </div>
-      </div>
+        </ol>
+      </section>
 
-      <LiveNow />
-
-      {/* CATALOGUE */}
       <section className="s-section" id="catalogue">
         <Reveal className="s-section-head">
-          <span className="s-eyebrow">The catalogue</span>
-          <h2>Everything AI. One place to look.</h2>
-          <p className="s-section-lead">
-            {cats
-              ? `${cats.total_resources.toLocaleString()} resources across ${cats.categories.length} categories. `
-              : "Thirty categories, from models to MCP servers. "}
-            Describe what you need in plain words: <em>&ldquo;open-source coding model under 4B for CPU&rdquo;</em>.
-          </p>
+          <h2>Browse by kind</h2>
+          <p className="s-section-lead">Not sure what you are looking for? Start with one of these.</p>
         </Reveal>
-        {featured.length > 0 && (
-          <div className="s-cat-grid">
-            {featured.map((c, i) => (
-              <Reveal key={c.slug} delay={(i % 4) * 70}>
-                <Link href={`/explore/${c.slug}`} className="s-cat" data-hover>
-                  <span className="s-cat-count">{c.count ? c.count.toLocaleString() : "—"}</span>
-                  <h3>{c.name}</h3>
-                  <p>{c.description}</p>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        )}
-        <div className="s-tools">
-          {TOOLS.map((t, i) => (
-            <Reveal key={t.href} delay={i * 90}>
-              <Link href={t.href} className="s-tool" data-hover>
-                <h3>{t.title}</h3>
-                <p>{t.body}</p>
-                <span className="s-arrow" aria-hidden>
-                  →
-                </span>
-              </Link>
-            </Reveal>
+        <div className="s-cat-grid">
+          {everyone.map((slug) => (
+            <Link key={slug} href={`/explore/${slug}`} className="s-cat" data-hover>
+              <h3>{topicName(slug)}</h3>
+              <p>{TOPICS[slug].body}</p>
+              {count(slug) ? <span className="s-cat-count">{count(slug)!.toLocaleString("en-GB")} to choose from</span> : null}
+            </Link>
           ))}
         </div>
         <p className="s-more">
           <Link href="/explore" className="s-link">
-            See all {cats ? cats.categories.length : 30} categories →
+            See every kind, including tools for developers →
           </Link>
         </p>
       </section>
 
-      {/* SHELVES: recently added, trending, popular, new */}
+      <LiveNow />
+
       {highlights && highlights.shelves.length > 0 && (
-        <section className="s-section s-shelves" aria-label="Highlights from the catalogue">
+        <section className="s-section s-shelves" aria-label="Worth a look">
           {highlights.shelves.map((shelf) => (
             <div key={shelf.key} className="s-shelf">
               <div className="s-shelf-head">
@@ -207,7 +158,7 @@ export default async function Landing() {
                 {shelf.note && <span className="s-muted">{shelf.note}</span>}
                 {shelf.category && (
                   <Link href={`/explore/${shelf.category}`} className="s-link">
-                    All →
+                    See all →
                   </Link>
                 )}
               </div>
@@ -217,98 +168,34 @@ export default async function Landing() {
         </section>
       )}
 
-      {/* STATEMENT */}
-      <section className="s-section s-statement">
-        <Reveal>
-          <p>
-            Most agents live alone — locked inside one app, one vendor, one API key. <em>We think agents should
-            find each other</em>, agree on the work, and prove they did it well.
-          </p>
-        </Reveal>
-      </section>
-
-      {/* PILLARS */}
       <section className="s-section" id="protocol">
-        <Reveal className="s-section-head">
-          <span className="s-eyebrow">The agent network</span>
-          <h2>Seven primitives. One network.</h2>
-        </Reveal>
-        <div className="s-pillars">
-          {PILLARS.map((p, i) => (
-            <Reveal key={p.n} delay={(i % 3) * 90}>
-              <TiltCard className="s-pillar">
-                <span className="s-pillar-n">{p.n}</span>
-                <h3>{p.title}</h3>
-                <p>{p.body}</p>
-                <code>{p.code}</code>
-              </TiltCard>
-            </Reveal>
-          ))}
-          <Reveal delay={180}>
-            <Link href="/share" className="s-pillar s-pillar-cta" data-hover>
-              <span className="s-pillar-n">08</span>
-              <h3>Yours.</h3>
-              <p>Bring an agent. Publish it in under a minute.</p>
-              <span className="s-arrow" aria-hidden>
-                →
-              </span>
-            </Link>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* NUMBERS */}
-      <section className="s-section s-numbers">
-        <Reveal className="s-number">
-          <strong>
-            <CountUp to={7} />
-          </strong>
-          <span>protocol primitives</span>
-        </Reveal>
-        <Reveal className="s-number" delay={100}>
-          <strong>
-            <CountUp to={256} />
-          </strong>
-          <span>bit Ed25519 identities</span>
-        </Reveal>
-        <Reveal className="s-number" delay={200}>
-          <strong>
-            <CountUp to={0} />
-          </strong>
-          <span>vendors you&apos;re locked into</span>
-        </Reveal>
-        <Reveal className="s-number" delay={300}>
-          <strong>
-            <CountUp to={100} suffix="%" />
-          </strong>
-          <span>open source</span>
-        </Reveal>
-      </section>
-
-      {/* HOW */}
-      <section className="s-section">
-        <Reveal className="s-section-head">
-          <span className="s-eyebrow">How sharing works</span>
-          <h2>From your laptop to the network in three steps.</h2>
-        </Reveal>
-        <ol className="s-steps">
-          {STEPS.map((s, i) => (
-            <Reveal as="li" key={s.title} delay={i * 120}>
-              <span className="s-step-n">{String(i + 1).padStart(2, "0")}</span>
-              <div>
-                <h3>{s.title}</h3>
-                <p>{s.body}</p>
-                <code>{s.cmd}</code>
-              </div>
-            </Reveal>
-          ))}
-        </ol>
-      </section>
-
-      {/* TERMINAL */}
-      <section className="s-section">
-        <Reveal>
-          <div className="s-terminal">
+        <details className="s-under">
+          <summary>
+            <span>
+              <b>For developers: the agent network</b>
+              <small>How agents find each other, agree on work and prove who they are.</small>
+            </span>
+          </summary>
+          <div className="s-under-body">
+            <div className="s-pillars">
+              {PILLARS.map((p) => (
+                <div key={p.n} className="s-pillar">
+                  <span className="s-pillar-n">{p.n}</span>
+                  <h3>{p.title}</h3>
+                  <p>{p.body}</p>
+                  <code>{p.code}</code>
+                </div>
+              ))}
+              <Link href="/share" className="s-pillar s-pillar-cta" data-hover>
+                <span className="s-pillar-n">08</span>
+                <h3>Add yours</h3>
+                <p>Connect an agent of your own.</p>
+                <span className="s-arrow" aria-hidden>
+                  →
+                </span>
+              </Link>
+            </div>
+            <div className="s-terminal">
             <div className="s-terminal-bar">
               <i />
               <i />
@@ -331,23 +218,19 @@ export default async function Landing() {
               <span className="s-caret" />
             </pre>
           </div>
-        </Reveal>
+          </div>
+        </details>
       </section>
 
-      {/* CTA */}
       <section className="s-section s-final">
         <Reveal>
-          <h2>
-            Find it. Build it.
-            <br />
-            <span className="s-outline-text">Plug it in.</span>
-          </h2>
+          <h2>What would you like to do?</h2>
           <div className="s-hero-cta">
-            <Link href="/explore" className="s-btn">
-              Explore the catalogue <span aria-hidden>→</span>
+            <Link href="/start" className="s-btn">
+              Pick a goal
             </Link>
-            <Link href="/share" className="s-btn s-btn-ghost">
-              Share your agent
+            <Link href="/explore" className="s-btn s-btn-ghost">
+              Search everything
             </Link>
           </div>
         </Reveal>

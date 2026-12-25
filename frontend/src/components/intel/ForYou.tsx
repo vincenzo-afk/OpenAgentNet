@@ -4,15 +4,18 @@ import Link from "next/link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { toggleFollow, useTracking, type FollowKind, type Tracked } from "@/components/intel/Tracking";
+import { Loader } from "@/components/site/Loader";
 import { EntryRow } from "@/components/profiles/Rows";
-import { heading, publisherSlug, type ResourceCard } from "@/lib/catalogue";
+import { publisherSlug, type ResourceCard } from "@/lib/catalogue";
+import { topicName } from "@/lib/plain";
 import { readJson } from "@/lib/clean";
 import { API_BASE_URL } from "@/lib/hub";
+import { searchName } from "@/lib/watch";
 import { ago, type AnnouncementRow, type PaperCard, type ReleaseRow } from "@/lib/intel";
 import type { Entry } from "@/lib/profiles";
 
 const enc = encodeURIComponent;
-const PICKS = ["agents", "models", "mcp-servers", "tools", "skills", "workflows", "coding-agents", "frameworks", "rag", "local-inference", "voice", "datasets", "evaluation", "security"];
+const PICKS = ["agents", "tools", "models", "workflows", "voice", "plugins", "mcp-servers", "skills", "coding-agents", "low-code", "local-inference", "browsers", "frameworks", "rag", "datasets", "security"];
 
 async function items<T>(path: string): Promise<T[]> {
   const r = await fetch(`${API_BASE_URL}${path}`);
@@ -77,13 +80,16 @@ async function gather(t: Tracked): Promise<Feed> {
 const NAMES: Record<FollowKind, string> = {
   person: "People",
   category: "Topics",
-  publisher: "Publishers",
-  resource: "Listings",
+  publisher: "Makers",
+  resource: "Apps, models and helpers",
   topic: "Research topics",
   author: "Authors",
   family: "Model families",
   hackathon: "Hackathons",
   organizer: "Organisers",
+  search: "Searches",
+  free: "Free offers",
+  price: "Prices",
 };
 const LINK: Partial<Record<FollowKind, (v: string) => string>> = {
   person: (v) => `/u/${v}`,
@@ -91,6 +97,9 @@ const LINK: Partial<Record<FollowKind, (v: string) => string>> = {
   publisher: (v) => `/publishers/${publisherSlug(v)}`,
   resource: (v) => `/r/${v}`,
   hackathon: (v) => `/hackathons/${v}`,
+  search: (v) => v,
+  free: (v) => `/free-${v.replace("api/", "apis/")}`,
+  price: (v) => `/pricing/${v}`,
 };
 
 export function TopicPicker() {
@@ -101,7 +110,7 @@ export function TopicPicker() {
         const on = t.follows.category.includes(c);
         return (
           <button key={c} type="button" className={on ? "is-on" : ""} aria-pressed={on} onClick={() => toggleFollow("category", c)}>
-            {heading(c)}
+            {topicName(c)}
           </button>
         );
       })}
@@ -160,13 +169,13 @@ export function ForYouView() {
 
   const followed = (Object.keys(NAMES) as FollowKind[]).filter((k) => t.follows[k].length);
   const empty = feed && !feed.failed && !feed.people.length && !feed.topics.length && !feed.releases.length && !feed.news.length && !feed.papers.length;
-  if (!mounted) return <p className="s-muted">Loading…</p>;
+  if (!mounted) return <Loader text="Opening your page" />;
   return (
     <>
       <Part title={t.follows.category.length ? "Your topics" : "What are you interested in?"}>
         <TopicPicker />
       </Part>
-      {!feed && <p className="s-muted" role="status">Loading…</p>}
+      {!feed && <Loader big text="Collecting what is new for you" />}
       {feed?.failed && <p className="s-error">Some updates could not be loaded. Reload the page to try again.</p>}
       {feed && feed.people.length > 0 && (
         <Part title="From people you follow">
@@ -182,7 +191,7 @@ export function ForYouView() {
           key={x.category}
           title={
             <Link href={`/explore/${x.category}?sort=newest`} className="s-link">
-              New in {heading(x.category)}
+              New in {topicName(x.category)}
             </Link>
           }
           more={x.because && `Shown because you saved ${x.because}. Follow the topic to keep it here.`}
@@ -191,14 +200,14 @@ export function ForYouView() {
         </Part>
       ))}
       {feed && feed.releases.length > 0 && (
-        <Part title="Releases from what you follow">
+        <Part title="Updates to things you follow">
           <Links
             rows={feed.releases.map((x) => ({ key: x.id, href: `/releases/${x.id}`, title: `${x.resource?.name ?? ""} ${x.tag}`, meta: ago(x.published_at) }))}
           />
         </Part>
       )}
       {feed && feed.news.length > 0 && (
-        <Part title="News from publishers you follow">
+        <Part title="News from makers you follow">
           <Links rows={feed.news.map((x) => ({ key: x.url, href: x.url, title: x.title, meta: `${x.publisher} · ${ago(x.published_at)}`, out: true }))} />
         </Part>
       )}
@@ -209,7 +218,7 @@ export function ForYouView() {
       )}
       {empty && (
         <p className="s-empty">
-          {followed.length ? "Nothing new from what you follow right now." : "Pick a topic above, or follow people and publishers, and this page fills with what is new from them."}
+          {followed.length ? "Nothing new from what you follow right now." : "Pick a topic above, or follow people and makers, and this page fills with what is new from them."}
         </p>
       )}
       {followed.length > 0 && (
@@ -222,7 +231,7 @@ export function ForYouView() {
                   <li key={v}>
                     {LINK[k] ? (
                       <Link href={LINK[k]!(v)} prefetch={false}>
-                        {k === "category" ? heading(v) : k === "person" ? `@${v}` : v}
+                        {k === "category" ? topicName(v) : k === "person" ? `@${v}` : k === "search" ? searchName(v) : k === "free" ? v.split("/")[1].replace(/-/g, " ") : v}
                       </Link>
                     ) : (
                       <span>{v}</span>
@@ -265,7 +274,7 @@ export function ForYouStrip() {
     <section className="s-res-section" aria-labelledby="for-you">
       <h2 id="for-you">New for you</h2>
       <p className="s-note">
-        From {picks.map((p) => heading(p)).join(", ")}.{" "}
+        From {picks.map((p) => topicName(p)).join(", ")}.{" "}
         <Link href="/following" className="s-link">
           See everything for you
         </Link>

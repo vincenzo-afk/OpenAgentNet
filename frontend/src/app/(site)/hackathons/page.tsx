@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
@@ -37,6 +38,7 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
           .
         </p>
         <SearchForm base="/hackathons" params={p} placeholder="Technology, theme, place or organiser" keep={["view"]} />
+        <FollowList />
       </section>
       <Browse
         base="/hackathons"

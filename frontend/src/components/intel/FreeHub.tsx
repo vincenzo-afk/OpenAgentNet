@@ -1,8 +1,9 @@
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
-import { SaveButton } from "@/components/intel/Tracking";
+import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { day, first, FREE_BASE, getFreeEntry, getFreeHub, pages, qs, searchFree, type FreeEntry, type Search } from "@/lib/intel";
 
 const FILTERS: [string, string, "api" | "compute" | "both"][] = [
@@ -66,7 +67,7 @@ export async function FreeMatches({ q }: { q: string }) {
   if (!found?.items.length) return null;
   return (
     <section className="s-res-section" aria-labelledby="free-matches">
-      <h2 id="free-matches">From the free hubs</h2>
+      <h2 id="free-matches">Free ways to use AI</h2>
       <ul className="s-feed s-free-list">
         {found.items.map((e) => (
           <FreeRow key={e.slug} e={e} />
@@ -85,18 +86,20 @@ export async function FreeMatches({ q }: { q: string }) {
 
 const TEXT = {
   api: {
-    eyebrow: "Free API hub",
-    title: "Call a model without paying.",
-    noun: "APIs",
-    placeholder: "Provider, model or task, such as Llama or speech",
-    other: ["Free compute hub", "Looking for a GPU or a notebook instead?"],
+    eyebrow: "Free AI services",
+    title: "Use AI without paying.",
+    noun: "services",
+    needs: "Many need a free account and a key you paste into an app or your own code.",
+    placeholder: "A company, a model or a task, such as speech",
+    other: ["Free computing power", "Need a powerful computer instead?"],
   },
   compute: {
-    eyebrow: "Free compute hub",
-    title: "Find a machine that costs nothing.",
+    eyebrow: "Free computing power",
+    title: "Use a powerful computer for free.",
     noun: "services",
-    placeholder: "Service, GPU or framework, such as T4 or JAX",
-    other: ["Free API hub", "Only want to call a model?"],
+    needs: "They suit people who write code or train models.",
+    placeholder: "A service or a graphics card, such as T4",
+    other: ["Free AI services", "Only want to use a model?"],
   },
 } as const;
 
@@ -112,11 +115,10 @@ export async function FreeHubPage({ hub, params }: { hub: "api" | "compute"; par
         <span className="s-eyebrow">{t.eyebrow}</span>
         <h1>{t.title}</h1>
         <p className="s-lead">
-          {s.all} {t.noun}, {s.lasting} of them free without an end date. Limits come from each provider&apos;s own pages and can
-          change, so follow the official link before you depend on one. Trials are marked as trials, and what a provider does not
-          say is shown as unknown. {t.other[1]} See the{" "}
+          {s.all} {t.noun}, and {s.lasting} stay free with no end date. {t.needs} Limits can change, so check the official page
+          before you rely on one. {t.other[1]} See{" "}
           <Link href={FREE_BASE[hub === "api" ? "compute" : "api"]} className="s-link">
-            {t.other[0].toLowerCase().replace("api", "API")}
+            {t.other[0].toLowerCase().replace("ai", "AI")}
           </Link>
           .
         </p>
@@ -147,6 +149,7 @@ export async function FreeHubPage({ hub, params }: { hub: "api" | "compute"; par
           />
         ))}
       >
+        <FollowList />
         <ResultsBar total={data.total} noun={t.noun}>
           <Chips
             look="sort"
@@ -237,6 +240,7 @@ export async function FreeEntryPage({ hub, slug }: { hub: "api" | "compute"; slu
               {label}
             </a>
           ))}
+          <FollowButton kind="free" value={`${e.hub}/${e.slug}`} label="Tell me if this offer changes" />
           <SaveButton kind="free" slug={e.slug} title={e.name} />
         </div>
       </section>

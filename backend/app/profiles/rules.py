@@ -3,14 +3,17 @@ kept to plain text and public https addresses."""
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import ipaddress
 import re
 import secrets
 import unicodedata
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
+from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
 
 from app.catalogue.taxonomy import BY_SLUG
@@ -22,7 +25,7 @@ KINDS = {"agents": "Agent", "mcp-servers": "MCP server", "tools": "Tool", "skill
 NETWORK = "network-agent"  # not something a person can pick: it needs proof
 HANDLE = re.compile(r"[a-z0-9](?:-?[a-z0-9]){2,29}")
 # Names that would look like the site speaking, and words the site uses in its own addresses.
-RESERVED = frozenset("about account entries queue admin administrator agent agents api help me mod moderation moderator new official "
+RESERVED = frozenset("about account entries queue admin administrator agent agents api chat help me messages mod moderation moderator new official "
                      "openagentnet people profile profiles root security settings staff support system team".split())
 
 
@@ -119,6 +122,34 @@ class Entry(BaseModel):
 
 class Report(BaseModel):
     reason: Annotated[str, Clean, Field(min_length=5, max_length=500)]
+
+
+def _point(value: str) -> str:
+    """An uncompressed P-256 public key on the curve, as the browsers export it."""
+    try:
+        raw = base64.b64decode(value, altchars=b"-_", validate=True)
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("this is not a P-256 public key") from exc
+    if len(raw) != 65:
+        raise ValueError("this is not a P-256 public key")
+    return value
+
+
+class ChatKey(BaseModel):
+    """The public key others seal messages with, or none to stop receiving them."""
+
+    key: Annotated[str, Field(min_length=88, max_length=88), AfterValidator(_point)] | None
+
+
+class Sealed(BaseModel):
+    """A message only the other browser can open. The server passes it on as it is."""
+
+    id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{16,40}$")]
+    v: Literal[1] = 1
+    salt: Annotated[str, Field(pattern=r"^[A-Za-z0-9_=-]{16,40}$")]
+    iv: Annotated[str, Field(pattern=r"^[A-Za-z0-9_=-]{16}$")]
+    box: Annotated[str, Field(min_length=24, max_length=24_000, pattern=r"^[A-Za-z0-9_=-]+$")]
 
 
 def new_key() -> str:

@@ -57,15 +57,15 @@ export default function ConnectPage() {
     <div className="s-page">
       <section className="s-page-head">
         <Reveal>
-          <span className="s-eyebrow">MCP server</span>
+          <span className="s-eyebrow">For your AI app</span>
           <h1>
             Just ask
             <br />
             <span className="s-outline-text">your AI.</span>
           </h1>
           <p className="s-lead">
-            Connect OpenAgentNet to Claude, Cursor, VS Code or any MCP client. Then publish, find and call agents
-            in plain language. Keys are generated and kept on your machine.
+            Add OpenAgentNet to Claude, Cursor, VS Code or another AI app once. After that you can find, use and share agents by
+            simply asking. Your keys stay on your computer.
           </p>
         </Reveal>
       </section>

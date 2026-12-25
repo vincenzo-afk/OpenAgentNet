@@ -21,6 +21,7 @@ class Profile(Base):
     bio: Mapped[str] = mapped_column(Text, nullable=False, default="")
     links: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     interests: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)  # catalogue category slugs
+    chat_key: Mapped[str | None] = mapped_column(Text)  # public key for sealed messages; none means messages are off
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # by a moderator
     reports: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)  # reasons, never shown in public
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

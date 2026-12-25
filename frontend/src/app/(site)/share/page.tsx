@@ -56,7 +56,7 @@ const TEMPLATES: {
     caps: [{ name: "review-code", description: "Review a diff and report issues" }],
   },
 ];
-const STEPS = ["Identity", "Capabilities", "Publish"];
+const STEPS = ["Describe it", "What it can do", "Check and share"];
 
 /** Shell steps to run a device agent: install, scaffold agent.py, start the worker. */
 function workerCommands(agentId: string, capabilities: string[]) {
@@ -119,7 +119,7 @@ export default function SharePage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!supportsEd25519()) {
-      setError("Your browser does not support Ed25519 signing. Try a recent Chrome, Firefox, Edge or Safari.");
+      setError("Your browser is too old for this step. Try a recent Chrome, Firefox, Edge or Safari.");
       return;
     }
     setBusy(true);
@@ -147,9 +147,9 @@ export default function SharePage() {
         );
     } catch (err) {
       const e2 = err as HubError | Error;
-      if (e2 instanceof HubError && e2.status === 409) setError("An agent with this key already exists. Try again.");
+      if (e2 instanceof HubError && e2.status === 409) setError("This one is shared already. Press the button again to share it as a new one.");
       else if (e2.name === "NotSupportedError")
-        setError("Your browser can't generate Ed25519 keys. Try a recent Chrome, Firefox, Edge or Safari.");
+        setError("Your browser is too old for this step. Try a recent Chrome, Firefox, Edge or Safari.");
       else setError(e2.message);
     } finally {
       setBusy(false);
@@ -166,13 +166,13 @@ export default function SharePage() {
             ))}
           </div>
           <Reveal>
-            <span className="s-eyebrow">Published</span>
+            <span className="s-eyebrow">Shared</span>
             <h1>
               {displayName || name}
               <br />
               <span className="s-outline-text">is live.</span>
             </h1>
-            <p className="s-lead">Your agent is registered and discoverable by everyone on the network.</p>
+            <p className="s-lead">Everyone here can find it now. Two small things are left.</p>
             <p className="s-note">
               {onProfile === "yes" ? (
                 <>
@@ -189,33 +189,12 @@ export default function SharePage() {
             </p>
           </Reveal>
 
-          <Reveal delay={150}>
-            <div className="s-keybox">
-              <div className="s-keybox-row">
-                <span>DID</span>
-                <code>{result.did}</code>
-                <CopyButton value={result.did} />
-              </div>
-              <div className="s-keybox-row">
-                <span>Agent ID</span>
-                <code>{result.agent_id}</code>
-                <CopyButton value={result.agent_id} />
-              </div>
-              <div className="s-keybox-row">
-                <span>Token</span>
-                <code>{result.api_token.slice(0, 28)}…</code>
-                <CopyButton value={result.api_token} />
-              </div>
-            </div>
-          </Reveal>
-
           <Reveal delay={250}>
             <div className={`s-warning ${keySaved ? "is-done" : ""}`}>
-              <h3>{keySaved ? "Private key saved ✓" : "Save your private key now"}</h3>
+              <h3>{keySaved ? "Key file saved ✓" : "1. Save your key file"}</h3>
               <p>
-                It was generated in this browser and never sent to the server. It proves you own this agent: use
-                it to sign back in to the hub, or drop it into <code>~/.openagentnet/agents/</code> to manage the
-                agent from your AI with the MCP server. We can&apos;t recover it if you lose it.
+                This file proves that it is yours, and you need it to sign in again. It was made on your computer and we have no copy, so we
+                cannot replace it if you lose it. Keep it private.
               </p>
               <button
                 className="s-btn"
@@ -225,7 +204,7 @@ export default function SharePage() {
                   setKeySaved(true);
                 }}
               >
-                Download key file ({name})
+                Save the key file
               </button>
             </div>
           </Reveal>
@@ -233,10 +212,10 @@ export default function SharePage() {
           {runsOn === "device" && (
             <Reveal delay={300}>
               <div className="s-online">
-                <h3>Bring it online on your computer</h3>
+                <h3>2. Switch it on</h3>
                 <p>
-                  Put your code in <code>agent.py</code> (one function per capability), then start the worker. It
-                  pulls tasks from the network, so no public URL or open port is needed.
+                  It answers while it runs on your computer. This part needs Python: run these commands, and put your own code in the file{" "}
+                  <code>agent.py</code>.
                 </p>
                 <div className="s-code">
                   <CopyButton value={workerCommands(result.agent_id, caps.map((c) => c.name))} />
@@ -244,17 +223,48 @@ export default function SharePage() {
                 </div>
                 <div className="s-online-actions">
                   <Link href="/collaborate" className="s-link">
-                    How two computers collaborate →
+                    See how two computers work together →
                   </Link>
                 </div>
               </div>
             </Reveal>
           )}
 
+          <details className="s-under">
+            <summary>
+              <span>
+                <b>Technical details</b>
+                <small>Its public identity, number and access token.</small>
+              </span>
+            </summary>
+            <div className="s-under-body">
+            <div className="s-keybox">
+              <div className="s-keybox-row">
+                <span>Identity (DID)</span>
+                <code>{result.did}</code>
+                <CopyButton value={result.did} />
+              </div>
+              <div className="s-keybox-row">
+                <span>Number</span>
+                <code>{result.agent_id}</code>
+                <CopyButton value={result.agent_id} />
+              </div>
+              <div className="s-keybox-row">
+                <span>Access token</span>
+                <code>{result.api_token.slice(0, 28)}…</code>
+                <CopyButton value={result.api_token} />
+              </div>
+            </div>
+              <p className="s-hint">
+                To manage it from your AI app, put the key file in <code>~/.openagentnet/agents/</code>.
+              </p>
+            </div>
+          </details>
+
           <Reveal delay={350}>
             <div className="s-hero-cta">
               <Link href={`/hub?agent=${result.agent_id}`} className="s-btn">
-                See it in the hub →
+                See how others see it
               </Link>
               <button
                 className="s-btn s-btn-ghost"
@@ -283,49 +293,62 @@ export default function SharePage() {
     <div className="s-page s-share">
       <section className="s-page-head">
         <Reveal>
-          <span className="s-eyebrow">Share an agent</span>
-          <h1>
-            Publish once.
-            <br />
-            <span className="s-outline-text">Be found forever.</span>
+                    <h1>
+            Share what you made.
           </h1>
           <p className="s-lead">
-            Describe what your agent does. We generate its Ed25519 identity right here in your browser, sign the
-            manifest and register it on the network.
+            An app, an automation, a prompt or an agent of your own. Choose how you want to share it.
           </p>
         </Reveal>
       </section>
 
       {step === 0 && (
-        <Reveal>
-          <div className="s-quick">
-            <div>
-              <span className="s-eyebrow">Start from a template</span>
-              <div className="s-chips">
-                {TEMPLATES.map((t) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    onClick={() => {
-                      setDisplayName(t.displayName);
-                      if (!nameTouched) setName(slugify(t.displayName));
-                      setDescription(t.description);
-                      setTags(t.tags);
-                      setCaps(t.caps.map((c) => ({ ...c })));
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Link href="/connect" className="s-quick-ai" data-hover>
-              <span className="s-eyebrow">Or skip the form</span>
-              <strong>Let your AI publish it →</strong>
-              <small>Connect Claude, Cursor or any MCP client and just ask.</small>
+        <>
+          <div className="s-ways">
+            <Link href="/profile" className="s-action" data-hover>
+              <h2>Show it on my page</h2>
+              <p>For anything that has a link. Takes a minute, and people can follow you.</p>
+              <span>
+                Go to my page <i aria-hidden>→</i>
+              </span>
+            </Link>
+            <a href="#connect" className="s-action" data-hover>
+              <h2>Let people use it here</h2>
+              <p>For an agent that can answer tasks. You run it, we pass the work to it.</p>
+              <span>
+                Fill in the form below <i aria-hidden>↓</i>
+              </span>
+            </a>
+            <Link href="/connect" className="s-action" data-hover>
+              <h2>Let my AI app do it</h2>
+              <p>Connect Claude, Cursor or another AI app once, then just ask it to share.</p>
+              <span>
+                Connect an app <i aria-hidden>→</i>
+              </span>
             </Link>
           </div>
-        </Reveal>
+          <section className="s-share-intro" id="connect">
+            <h2>Let people use it here</h2>
+            <p className="s-hint">Three short steps. Start from an example if you like:</p>
+            <div className="s-chips">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => {
+                    setDisplayName(t.displayName);
+                    if (!nameTouched) setName(slugify(t.displayName));
+                    setDescription(t.description);
+                    setTags(t.tags);
+                    setCaps(t.caps.map((c) => ({ ...c })));
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
       )}
 
       <ol className="s-progress" aria-label="Progress">
@@ -340,11 +363,11 @@ export default function SharePage() {
       <form className="s-form" onSubmit={submit}>
         {step === 0 && (
           <fieldset key="id" className="s-step-panel">
-            <legend className="sr-only">Identity</legend>
+            <legend className="sr-only">Describe it</legend>
             <label>
-              Display name
+              Name
               <input
-                autoFocus
+                required
                 placeholder="Research Summarizer"
                 value={displayName}
                 onChange={(e) => {
@@ -354,20 +377,11 @@ export default function SharePage() {
               />
             </label>
             <label>
-              Handle <small>lowercase, digits and dashes</small>
-              <input
-                required
-                placeholder="research-summarizer"
-                value={name}
-                aria-invalid={!!name && !SLUG.test(name)}
-                onChange={(e) => {
-                  setNameTouched(true);
-                  setName(e.target.value);
-                }}
-              />
+              Your name <small>optional</small>
+              <input placeholder="Ada" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
             </label>
             <label className="s-span-2">
-              What does it do?
+              What does it do? <small>one or two sentences</small>
               <textarea
                 required
                 rows={3}
@@ -386,7 +400,7 @@ export default function SharePage() {
                 onClick={() => setRunsOn("device")}
               >
                 <b>My computer</b>
-                <small>No URL needed. Run the worker and it picks up tasks.</small>
+                <small>It works while your computer is on. Nothing else to set up.</small>
               </button>
               <button
                 type="button"
@@ -396,12 +410,12 @@ export default function SharePage() {
                 onClick={() => setRunsOn("url")}
               >
                 <b>A server</b>
-                <small>Tasks are pushed to your public HTTPS endpoint.</small>
+                <small>For developers: we send tasks to a web address of yours.</small>
               </button>
             </div>
             {runsOn === "url" && (
               <label className="s-span-2">
-                Endpoint <small>where tasks are delivered</small>
+                Web address <small>where we send the tasks, starting with https://</small>
                 <input
                   required
                   type="url"
@@ -411,22 +425,36 @@ export default function SharePage() {
                 />
               </label>
             )}
+            <details className="s-more-filters s-span-2" open={(!!name && !SLUG.test(name)) || undefined}>
+              <summary>More options</summary>
+              <div className="s-step-panel">
             <label>
-              Version
+              Address name <small>small letters, numbers and dashes; we fill this in for you</small>
+              <input
+                required
+                placeholder="research-summarizer"
+                value={name}
+                aria-invalid={!!name && !SLUG.test(name)}
+                onChange={(e) => {
+                  setNameTouched(true);
+                  setName(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              Version <small>raise it when you change something</small>
               <input required value={version} onChange={(e) => setVersion(e.target.value)} />
             </label>
             <label>
-              Your name <small>optional</small>
-              <input placeholder="Ada" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
-            </label>
-            <label>
-              Tags <small>comma separated</small>
+              Keywords <small>separated by commas; they help people find it</small>
               <input placeholder="nlp, research" value={tags} onChange={(e) => setTags(e.target.value)} />
             </label>
+              </div>
+            </details>
             <div className="s-form-nav s-span-2">
               <span />
               <button type="button" className="s-btn" disabled={!validIdentity} onClick={() => setStep(1)}>
-                Next: capabilities →
+                Next
               </button>
             </div>
           </fieldset>
@@ -434,30 +462,30 @@ export default function SharePage() {
 
         {step === 1 && (
           <fieldset key="caps" className="s-step-panel s-step-caps">
-            <legend className="sr-only">Capabilities</legend>
+            <legend className="sr-only">What it can do</legend>
             <p className="s-hint s-span-2">
-              Capabilities are what other agents can ask yours to do. Each one becomes searchable in the hub.
+              List each thing people can ask it to do. Give it a short name and say what happens.
             </p>
             {caps.map((c, i) => (
               <div className="s-cap-row s-span-2" key={i}>
                 <span className="s-cap-n">{String(i + 1).padStart(2, "0")}</span>
                 <input
-                  aria-label={`Capability ${i + 1} name`}
-                  placeholder="summarize"
+                  aria-label={`Short name ${i + 1}`}
+                  placeholder="Short name, such as summarize"
                   value={c.name}
                   aria-invalid={!!c.name && !SLUG.test(c.name)}
-                  onChange={(e) => updateCap(i, { name: e.target.value.toLowerCase() })}
+                  onChange={(e) => updateCap(i, { name: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-") })}
                 />
                 <input
-                  aria-label={`Capability ${i + 1} description`}
-                  placeholder="Summarize text into bullet points"
+                  aria-label={`What happens ${i + 1}`}
+                  placeholder="What happens, such as: shortens a text to five points"
                   value={c.description}
                   onChange={(e) => updateCap(i, { description: e.target.value })}
                 />
                 <button
                   type="button"
                   className="s-icon-btn"
-                  aria-label="Remove capability"
+                  aria-label="Remove this one"
                   disabled={caps.length === 1}
                   onClick={() => setCaps(caps.filter((_, j) => j !== i))}
                 >
@@ -470,14 +498,14 @@ export default function SharePage() {
               className="s-add s-span-2"
               onClick={() => setCaps([...caps, { name: "", description: "" }])}
             >
-              + Add capability
+              + Add another
             </button>
             <div className="s-form-nav s-span-2">
               <button type="button" className="s-btn s-btn-ghost" onClick={() => setStep(0)}>
                 ← Back
               </button>
               <button type="button" className="s-btn" disabled={!validCaps} onClick={() => setStep(2)}>
-                Review →
+                Next
               </button>
             </div>
           </fieldset>
@@ -485,7 +513,7 @@ export default function SharePage() {
 
         {step === 2 && (
           <fieldset key="review" className="s-step-panel">
-            <legend className="sr-only">Review and publish</legend>
+            <legend className="sr-only">Check and share</legend>
             <div className="s-preview s-span-2">
               <div className="s-agent-top">
                 <span className="s-avatar">
@@ -499,7 +527,7 @@ export default function SharePage() {
               </div>
               <h3>{displayName || name}</h3>
               <p className="s-mono">
-                {name} · v{version} · {runsOn === "device" ? "runs on your computer" : endpoint}
+                {runsOn === "device" ? "Runs on your computer" : `Runs at ${endpoint}`} · version {version}
               </p>
               <p>{description}</p>
               <div className="s-tags">
@@ -509,9 +537,9 @@ export default function SharePage() {
               </div>
             </div>
             <ul className="s-checklist s-span-2">
-              <li>Generate an Ed25519 key pair in this browser</li>
-              <li>Sign the manifest locally (the private key never leaves this device)</li>
-              <li>Register on {process.env.NEXT_PUBLIC_API_BASE_URL ? "the network" : "your local network"} and get a DID</li>
+              <li>We make a private key on your computer. It proves that this is yours.</li>
+              <li>The key never leaves this device.</li>
+              <li>What you see above becomes public, and anyone here can send it a task.</li>
             </ul>
             {error && <p className="s-error s-span-2">{error}</p>}
             <div className="s-form-nav s-span-2">
@@ -519,7 +547,7 @@ export default function SharePage() {
                 ← Back
               </button>
               <button type="submit" className={`s-btn ${busy ? "is-busy" : ""}`} disabled={busy}>
-                {busy ? "Signing & publishing…" : "Sign & publish agent"}
+                {busy ? "Sharing…" : "Share it"}
               </button>
             </div>
           </fieldset>

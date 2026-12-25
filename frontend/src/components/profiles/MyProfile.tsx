@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { saveFile } from "@/components/intel/SavedView";
 import { EntryRow } from "@/components/profiles/Rows";
 import { heading } from "@/lib/catalogue";
+import { topicName } from "@/lib/plain";
 import { readJson } from "@/lib/clean";
 import { API_BASE_URL } from "@/lib/hub";
 import { KINDS, type Entry, type Profile } from "@/lib/profiles";
@@ -64,7 +65,7 @@ function Fields({ p }: { p?: Profile }) {
           {TOPICS.map((c) => (
             <label key={c}>
               <input type="checkbox" name="interests" value={c} defaultChecked={p?.interests.includes(c)} />
-              {heading(c)}
+              {topicName(c)}
             </label>
           ))}
         </div>

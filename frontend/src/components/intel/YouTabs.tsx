@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   ["/following", "For you"],
+  ["/updates", "Updates"],
+  ["/chat", "Messages"],
   ["/saved", "Saved"],
   ["/profile", "Your profile"],
   ["/people", "People"],

@@ -50,9 +50,8 @@ export default async function NewPage({ searchParams }: Props) {
         <span className="s-eyebrow">New this {window === "today" ? "day" : window}</span>
         <h1>What just appeared.</h1>
         <p className="s-lead">
-          {data.counts.released.toLocaleString()} listings released and {data.counts.listed.toLocaleString()} older ones newly listed
-          since {day(data.since)}. &quot;Newly released&quot; uses each source&apos;s own release date; something we only just found is
-          shown under &quot;Newly listed&quot; with both dates.
+          {data.counts.released.toLocaleString("en-GB")} new things came out since {day(data.since)}, and we found{" "}
+          {data.counts.listed.toLocaleString("en-GB")} older ones we did not have yet. The two are listed separately.
         </p>
         {view !== "releases" && <SearchForm base="/new" params={p} placeholder="Search recent items" keep={["view", "window", "category"]} />}
       </section>

@@ -3,6 +3,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ResourceCard } from "@/components/catalogue/ResourceCard";
 import { EventItem, NewsRow, PaperRow, RecentItem, ReleaseItem } from "@/components/intel/Rows";
+import { Loader } from "@/components/site/Loader";
 import type { ResourceCard as Card } from "@/lib/catalogue";
 import { API_BASE_URL } from "@/lib/hub";
 import type { AnnouncementRow, EventCard, FeedItem, PaperCard, ReleaseRow } from "@/lib/intel";
@@ -134,7 +135,7 @@ export function Endless({
   const cards = kind === "cards";
   const divider = (
     <p className="s-endless-note">
-      Just gathered from public sources{sources.length > 0 && <>: {sources.join(", ")}</>}
+      Just found for you{sources.length > 0 && <> on {sources.join(", ")}</>}
     </p>
   );
   const draw = (from: number, to?: number) => items.slice(from, to).map((x) => <Entry key={id(x)} x={x} row={row} />);
@@ -153,14 +154,12 @@ export function Endless({
       {phase === "done" && items.length === 0 && empty}
       <div ref={sentinel} className="s-endless-foot" role="status">
         {(phase === "ready" || phase === "loading") && (
-          <span className="s-endless-busy">
-            <i aria-hidden /> {at.current.page < at.current.pages ? "Loading more" : "Gathering more from public sources"}
-          </span>
+          <Loader text={at.current.page < at.current.pages ? "Loading more" : "Looking for more across the web"} />
         )}
-        {phase === "waiting" && <span>The sources asked for a short pause. Continuing in {wait} s.</span>}
+        {phase === "waiting" && <span>Taking a short pause. More in {wait} seconds.</span>}
         {phase === "paused" && (
           <>
-            <span>Nothing new in the last few pages of the sources.</span>
+            <span>We have not found anything new for a while.</span>
             <button type="button" className="s-btn s-btn-ghost s-btn-sm" onClick={() => { at.current.empty = 0; void load(); }}>
               Keep looking
             </button>
@@ -168,13 +167,13 @@ export function Endless({
         )}
         {phase === "failed" && (
           <>
-            <span>That batch could not be loaded.</span>
+            <span>We could not load more.</span>
             <button type="button" className="s-btn s-btn-ghost s-btn-sm" onClick={() => void load()}>
               Try again
             </button>
           </>
         )}
-        {phase === "done" && items.length > 0 && <span>That is everything the sources have for this list.</span>}
+        {phase === "done" && items.length > 0 && <span>That is everything we could find.</span>}
       </div>
       <BackToTop />
     </div>

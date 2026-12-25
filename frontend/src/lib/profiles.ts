@@ -22,6 +22,8 @@ export interface Person {
   interests: string[];
   created_at: string;
   entries?: number;
+  /** Public key for messages; without one they cannot receive any. */
+  chat_key?: string | null;
 }
 export interface Profile extends Person {
   items: Entry[];

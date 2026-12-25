@@ -23,7 +23,7 @@ export function EntryRow({ e, by = true }: { e: Entry; by?: boolean }) {
       </h3>
       {e.summary && <p className="s-item-text">{e.summary}</p>}
       <div className="s-res-meta s-item-facts">
-        {e.url && <span>{hostOf(e.url).split("/")[0]}</span>}
+        {e.url && <span className="s-host">{hostOf(e.url).split("/")[0]}</span>}
         {e.agent_id && <span>Live on the agent network</span>}
         {e.tags.map((t) => (
           <span key={t}>{t}</span>

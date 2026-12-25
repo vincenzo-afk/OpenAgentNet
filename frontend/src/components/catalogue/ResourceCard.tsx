@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { SaveButton } from "@/components/intel/Tracking";
+import { CARD_FACTS, oneOf, plainValue } from "@/lib/plain";
 import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
 
-const HIGHLIGHT_KEYS = ["parameters_b", "context_window", "transports", "surfaces", "platform", "hardware", "tasks"];
+const HIGHLIGHT_KEYS = ["functions", "tasks", "platform", "surfaces", "host", "hardware", "parameters_b"];
 
 function highlight(attrs: Record<string, unknown>): string[] {
   const out: string[] = [];
   for (const key of HIGHLIGHT_KEYS) {
     const v = attrs[key];
     if (v === undefined || v === null) continue;
-    if (key === "parameters_b") out.push(`${v}B params`);
-    else if (key === "context_window") out.push(`${formatCount(Number(v))} ctx`);
-    else if (Array.isArray(v)) out.push(...v.slice(0, 2).map((x) => heading(String(x))));
+    if (key === "parameters_b") out.push(`Size: ${v} billion`);
+    else if (key === "context_window") out.push(`Reads ${formatCount(Number(v))} tokens`);
+    else if (Array.isArray(v)) out.push(...v.filter((x) => String(x) !== "other").slice(0, 2).map((x) => plainValue(key, String(x)) ?? heading(String(x))));
     if (out.length >= 3) break;
   }
   return out.slice(0, 3);
@@ -132,8 +133,8 @@ const SOURCES: Record<string, string> = {
 export function ResourceCard({ r }: { r: Card }) {
   const pop = popularityText(r);
   const facts = [
-    ...(r.license_class && r.license_class !== "unknown" ? [heading(r.license_class)] : []),
-    ...(r.pricing !== "unknown" ? [heading(r.pricing)] : []),
+    ...(r.pricing !== "unknown" ? [CARD_FACTS[r.pricing] ?? heading(r.pricing)] : []),
+    ...(r.license_class && r.license_class !== "unknown" ? [CARD_FACTS[r.license_class] ?? heading(r.license_class)] : []),
     ...highlight(r.attributes),
   ].slice(0, 4);
   return (
@@ -151,7 +152,7 @@ export function ResourceCard({ r }: { r: Card }) {
         <div>
           <h3>{r.name}</h3>
           <p className="s-res-pub">
-            {heading(r.resource_type)}
+            {oneOf(r.resource_type)}
             {r.publisher && ` · ${r.publisher}`}
           </p>
         </div>
@@ -159,15 +160,15 @@ export function ResourceCard({ r }: { r: Card }) {
       <p className="s-res-sum">{r.summary}</p>
       {(facts.length > 0 || r.maintenance_status === "archived" || r.network_agent_id) && (
         <div className="s-res-meta">
-          {r.maintenance_status === "archived" && <span className="is-flag">Archived</span>}
-          {r.network_agent_id && <span className="is-flag">Network agent</span>}
+          {r.maintenance_status === "archived" && <span className="is-flag">No longer updated</span>}
+          {r.network_agent_id && <span className="is-flag">Try it here</span>}
           {facts.map((c) => (
             <span key={c}>{c}</span>
           ))}
         </div>
       )}
       <div className="s-res-foot">
-        <span title={label(r.information_status)}>{SOURCES[r.source] ?? label(r.source)}</span>
+        <span>From {SOURCES[r.source] ?? label(r.source)}</span>
         {pop && <span>{pop}</span>}
       </div>
     </Link>

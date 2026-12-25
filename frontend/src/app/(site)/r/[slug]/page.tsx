@@ -8,6 +8,7 @@ import { Spark } from "@/components/intel/Spark";
 import { day, getPricesForHf, getResourceTrend, usd } from "@/lib/intel";
 import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
+import { plainValue, topicName } from "@/lib/plain";
 import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -54,22 +55,29 @@ function formatValue(v: unknown): string {
   return label(String(v));
 }
 
+/** The one obvious thing to do first, then the other official pages. */
 function OfficialLinks({ r }: { r: ResourceDetail }) {
   const links: [string, string | null][] = [
-    ["Website", safe(r.website_url)],
-    ["Source code", safe(r.repo_url)],
-    ["Documentation", safe(r.docs_url)],
-    ["API", safe(r.api_url)],
+    ["Open the official website", safe(r.website_url)],
     ["Download", safe(r.download_url)],
+    ["Code on GitHub", safe(r.repo_url)?.includes("github.com") ? safe(r.repo_url) : null],
+    ["Source code", safe(r.repo_url)?.includes("github.com") ? null : safe(r.repo_url)],
+    ["Instructions", safe(r.docs_url)],
+    ["For developers (API)", safe(r.api_url)],
     ...Object.entries(r.package || {}).map(
       ([reg, name]) => [`${reg} package`, REGISTRY_URL[reg]?.(name) ?? null] as [string, string | null],
     ),
+    ["Where we found it", r.sources.map((x) => safe(x.source_url)).find(Boolean) ?? null],
   ];
-  const shown = links.filter(([, url]) => url);
+  const shown = links.filter(([, url], i) => url && links.findIndex(([, u]) => u === url) === i);
   if (!shown.length) return null;
+  const [[first, main], ...others] = shown;
   return (
     <div className="s-res-links">
-      {shown.map(([text, url]) => (
+      <a href={main!} target="_blank" rel="noopener noreferrer" className="s-btn">
+        {first} ↗
+      </a>
+      {others.map(([text, url]) => (
         <a key={text} href={url!} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-ghost">
           {text} ↗
         </a>
@@ -77,6 +85,25 @@ function OfficialLinks({ r }: { r: ResourceDetail }) {
     </div>
   );
 }
+
+const PRICE: Record<string, string> = {
+  free: "Free to use.",
+  freemium: "Free to start. Some features cost money.",
+  paid: "You have to pay to use it.",
+  "usage-based": "You pay for what you use.",
+};
+const REUSE: Record<string, string> = {
+  "open-source": "Yes. It is open source: you may use, change and share it under its licence.",
+  "open-weight": "Partly. You can download it, but its licence sets limits. Read it first.",
+  "source-available": "With limits. The code is public, but the licence restricts its use.",
+  proprietary: "No. It belongs to a company, and their terms apply.",
+};
+const UPKEEP: Record<string, string> = {
+  active: "Yes, it is updated regularly.",
+  maintained: "Yes, it is still looked after.",
+  unmaintained: "It does not look like it.",
+  archived: "No. Its maker has closed the project.",
+};
 
 export default async function ResourcePage({ params }: Props) {
   const { slug } = await params;
@@ -92,6 +119,12 @@ export default async function ResourcePage({ params }: Props) {
   const board = r.attributes?.leaderboard as Board | undefined;
   const derived = Array.isArray(r.attributes?.derived) ? (r.attributes.derived as string[]) : [];
   const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks", "leaderboard", "derived"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+
+  // Everything a visitor can do without is drawn, but folded away.
+  const benchmarks = Array.isArray(r.attributes?.benchmarks) && r.attributes.benchmarks.length > 0;
+  const lineage = Array.isArray(r.attributes?.arxiv_ids) || typeof r.attributes?.base_model === "string";
+  const measured = Boolean(trend && Object.values(trend.series).some((x) => x.length > 1));
+  const deep = Boolean(r.install || board || hosted?.models.length || benchmarks || measured || lineage || specs.length || r.relations.length);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -110,18 +143,18 @@ export default async function ResourcePage({ params }: Props) {
     <div className="s-page s-resource">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <nav className="s-crumbs" aria-label="Breadcrumb">
-        <Link href="/explore">Explore</Link> <span>/</span>{" "}
-        <Link href={`/explore/${r.resource_type}`}>{cat?.name || r.resource_type}</Link>
+        <Link href="/explore">Find AI</Link> <span>/</span>{" "}
+        <Link href={`/explore/${r.resource_type}`}>{topicName(r.resource_type)}</Link>
       </nav>
 
       <header className="s-res-head">
         <div className="s-res-badges">
           {r.categories.map((c) => (
             <Link key={c} href={`/explore/${c}`}>
-              {c.replace(/-/g, " ")}
+              {topicName(c)}
             </Link>
           ))}
-          {r.maintenance_status === "archived" && <span className="s-res-flag">archived</span>}
+          {r.maintenance_status === "archived" && <span className="s-res-flag">No longer updated</span>}
         </div>
         <h1>{r.name}</h1>
         {r.publisher && (
@@ -139,14 +172,14 @@ export default async function ResourcePage({ params }: Props) {
         <p className="s-lead">{r.summary}</p>
         <OfficialLinks r={r} />
         <p className="s-toolbar">
-          <FollowButton kind="resource" value={r.slug} label="Follow releases" />
+          <FollowButton kind="resource" value={r.slug} label="Tell me about updates" />
           {r.publisher && <FollowButton kind="publisher" value={r.publisher} label={`Follow ${r.publisher}`} />}
           <SaveButton kind="resource" slug={r.slug} title={r.name} category={r.resource_type} />
         </p>
         {r.network_agent_id && (
           <p className="s-note">
-            This is also a live agent on the OpenAgentNet network:{" "}
-            <Link href={`/hub?agent=${r.network_agent_id}`}>try it in the hub →</Link>
+            You can try this one here:{" "}
+            <Link href={`/hub?agent=${r.network_agent_id}`}>send it a task →</Link>
           </p>
         )}
       </header>
@@ -155,11 +188,46 @@ export default async function ResourcePage({ params }: Props) {
         <div>
           {r.description && (
             <section className="s-res-section">
-              <h2>About</h2>
+              <h2>What it is</h2>
               <p className="s-prose">{r.description}</p>
             </section>
           )}
 
+          {(r.releases?.length ?? 0) > 0 && (
+            <section className="s-res-section">
+              <h2>Latest versions</h2>
+              <p className="s-muted">Open one to read what changed.</p>
+              <ul className="s-feed s-rows">
+                {r.releases.map((rel, i) => (
+                  <li key={rel.id}>
+                    <Link href={`/releases/${rel.id}`} className="s-mono s-item-tag">
+                      {rel.tag}
+                    </Link>
+                    <span className="s-muted">
+                      {rel.published_at ? day(rel.published_at) : "Undated"}
+                      {rel.kind === "prerelease" && " · pre-release"}
+                    </span>
+                    <Flags flags={rel.flags} />
+                    {i > 0 && (
+                      <Link className="s-link s-muted" href={`/releases/compare?a=${r.releases[i].id}&b=${r.releases[0].id}`}>
+                        Changes since →
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {deep && (
+            <details className="s-under">
+              <summary>
+                <span>
+                  <b>Technical details</b>
+                  <small>How to install it, what it needs, test results and what it connects to.</small>
+                </span>
+              </summary>
+              <div className="s-under-body">
           {r.install && (
             <section className="s-res-section">
               <h2>Install</h2>
@@ -173,7 +241,7 @@ export default async function ResourcePage({ params }: Props) {
 
           {board && (
             <section className="s-res-section">
-              <h2>Independent benchmark scores</h2>
+              <h2>Independent test scores</h2>
               <p className="s-muted">
                 Measured by Hugging Face for the{" "}
                 <a className="s-link" href={board.url} rel="noopener noreferrer" target="_blank">Open LLM Leaderboard v2</a>, which
@@ -206,7 +274,7 @@ export default async function ResourcePage({ params }: Props) {
 
           {hosted && hosted.models.length > 0 && (
             <section className="s-res-section">
-              <h2>Hosted prices</h2>
+              <h2>Price when used online</h2>
               <p className="s-muted">OpenRouter list prices per million tokens for endpoints serving these weights.</p>
               <ul className="s-acct-list">
                 {hosted.models.map((m) => {
@@ -227,7 +295,7 @@ export default async function ResourcePage({ params }: Props) {
 
           {Array.isArray(r.attributes?.benchmarks) && r.attributes.benchmarks.length > 0 && (
             <section className="s-res-section">
-              <h2>Reported benchmark results</h2>
+              <h2>Test results from the maker</h2>
               <p className="s-muted">
                 As the publisher states them in the model card. OpenAgentNet does not run evaluations; &ldquo;verified&rdquo; is
                 Hugging Face&apos;s own flag.
@@ -270,37 +338,11 @@ export default async function ResourcePage({ params }: Props) {
 
           {trend && Object.values(trend.series).some((s) => s.length > 1) && (
             <section className="s-res-section">
-              <h2>Measured over time</h2>
-              <p className="s-muted">Daily snapshots taken when OpenAgentNet refreshes this listing.</p>
+              <h2>Popularity over time</h2>
+              <p className="s-muted">Counted each time we refresh this page.</p>
               {Object.entries(trend.series).map(([metric, points]) => (
                 <Spark key={metric} points={points} label={trend.metrics[metric] || metric} />
               ))}
-            </section>
-          )}
-
-          {(r.releases?.length ?? 0) > 0 && (
-            <section className="s-res-section">
-              <h2>Releases</h2>
-              <p className="s-muted">Published releases from the source repository. Flags come from the notes&apos; wording.</p>
-              <ul className="s-feed s-rows">
-                {r.releases.map((rel, i) => (
-                  <li key={rel.id}>
-                    <Link href={`/releases/${rel.id}`} className="s-mono s-item-tag">
-                      {rel.tag}
-                    </Link>
-                    <span className="s-muted">
-                      {rel.published_at ? day(rel.published_at) : "Undated"}
-                      {rel.kind === "prerelease" && " · pre-release"}
-                    </span>
-                    <Flags flags={rel.flags} />
-                    {i > 0 && (
-                      <Link className="s-link s-muted" href={`/releases/compare?a=${r.releases[i].id}&b=${r.releases[0].id}`}>
-                        Changes since →
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 
@@ -336,7 +378,7 @@ export default async function ResourcePage({ params }: Props) {
 
           {specs.length > 0 && (
             <section className="s-res-section">
-              <h2>Technical details</h2>
+              <h2>Specifications</h2>
               <dl className="s-specs">
                 {specs.map(([k, v]) => (
                   <div key={k}>
@@ -381,58 +423,53 @@ export default async function ResourcePage({ params }: Props) {
               </ul>
             </section>
           )}
+              </div>
+            </details>
+          )}
         </div>
 
         <aside className="s-res-side">
           <section className="s-res-card">
-            <h2>License & pricing</h2>
-            <dl className="s-specs is-compact">
+            <h2>Good to know</h2>
+            <dl className="s-know">
               <div>
-                <dt>License</dt>
-                <dd>{r.license ? r.license : "Not identified"}</dd>
+                <dt>What does it cost?</dt>
+                <dd>{PRICE[r.pricing] ?? "The maker does not say. Check the official page."}</dd>
               </div>
               <div>
-                <dt>Type</dt>
-                <dd>{label(r.license_class)}</dd>
+                <dt>May I reuse it?</dt>
+                <dd>
+                  {REUSE[r.license_class] ?? "We could not tell. Check the licence on the official page."}
+                  {r.license && <small>Licence: {r.license}</small>}
+                </dd>
               </div>
               <div>
-                <dt>Pricing</dt>
-                <dd>{label(r.pricing)}</dd>
-              </div>
-              {r.version && (
-                <div>
-                  <dt>Version</dt>
-                  <dd>{r.version}</dd>
-                </div>
-              )}
-              {(r.versions?.length ?? 0) > 1 && (
-                <div>
-                  <dt>Earlier versions seen</dt>
-                  <dd>
-                    {r.versions
-                      .filter((v) => v.version !== r.version)
-                      .slice(0, 6)
-                      .map((v) => `${v.version}${v.seen_at ? ` (${v.seen_at.slice(0, 10)})` : ""}`)
-                      .join(", ")}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Maintenance</dt>
-                <dd>{label(r.maintenance_status)}</dd>
+                <dt>Is it kept up to date?</dt>
+                <dd>
+                  {UPKEEP[r.maintenance_status] ?? "We do not know."}
+                  {r.version && <small>Latest version we saw: {r.version}</small>}
+                </dd>
               </div>
             </dl>
-            {r.license_class === "open-weight" && (
-              <p className="s-hint">Weights are public, but the license limits how they may be used. Read it before shipping.</p>
+            {(r.versions?.length ?? 0) > 1 && (
+              <details className="s-more-filters">
+                <summary>Earlier versions</summary>
+                <p className="s-hint">
+                  {r.versions
+                    .filter((v) => v.version !== r.version)
+                    .slice(0, 6)
+                    .map((v) => `${v.version}${v.seen_at ? ` (${v.seen_at.slice(0, 10)})` : ""}`)
+                    .join(", ")}
+                </p>
+              </details>
             )}
           </section>
 
           <section className="s-res-card">
-            <h2>Verification</h2>
+            <h2>What we checked</h2>
             <p className="s-hint">
-              {r.verification.passed} of {r.verification.total} checks done. Being listed does not mean a resource is safe,
-              endorsed or production-ready.{" "}
-              <Link href={`/security/${r.slug}`}>Security report</Link>
+              {r.verification.passed} of {r.verification.total} checks done. Being listed here does not mean it is safe or that we recommend
+              it. <Link href={`/security/${r.slug}`}>See the safety checks</Link>
             </p>
             <ul className="s-checks">
               {r.verification.checks.map((c) => (
@@ -447,7 +484,7 @@ export default async function ResourcePage({ params }: Props) {
 
           <section className="s-res-card">
             <h2>Where this comes from</h2>
-            <p className="s-hint">{label(r.information_status)}</p>
+            <p className="s-hint">Details from: {(plainValue("information_status", r.information_status) ?? label(r.information_status)).toLowerCase()}</p>
             <ul className="s-sources">
               {r.sources.length ? (
                 r.sources.map((s) => (
@@ -472,7 +509,7 @@ export default async function ResourcePage({ params }: Props) {
               </Link>{" "}
               ·{" "}
               <Link href={`/explore/claim?slug=${r.slug}`} className="s-link">
-                I publish this — claim it
+                I made this
               </Link>
             </p>
           </section>
@@ -482,20 +519,20 @@ export default async function ResourcePage({ params }: Props) {
       {(r.works_with?.length ?? 0) > 0 && (
         <section className="s-res-section">
           <h2>Often used with</h2>
-          <p className="s-muted">From curated collections that include {r.name}.</p>
+          <p className="s-muted">People often pick these together with {r.name}.</p>
           <ResourceGrid items={r.works_with} />
         </section>
       )}
 
       {r.alternatives.length > 0 && (
         <section className="s-res-section">
-          <h2>Alternatives</h2>
+          <h2>Similar things</h2>
           <p>
             <Link
               className="s-link"
               href={`/compare?slugs=${[r.slug, ...r.alternatives.slice(0, 3).map((a) => a.slug)].join(",")}`}
             >
-              Compare with alternatives →
+              Compare them side by side →
             </Link>
           </p>
           <ResourceGrid items={r.alternatives} />

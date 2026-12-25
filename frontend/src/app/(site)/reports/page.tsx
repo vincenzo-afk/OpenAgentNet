@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips } from "@/components/intel/Pager";
 import { PaperRow, ReleaseItem } from "@/components/intel/Rows";
-import { heading } from "@/lib/catalogue";
+import { topicName } from "@/lib/plain";
 import { day, first, getReport, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
@@ -24,8 +24,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <span className="s-eyebrow">{period === "month" ? "Monthly" : "Weekly"} report</span>
         <h1>The {period} in AI.</h1>
         <p className="s-lead">
-          {day(r.since)} – {day(r.until)}. Every figure is counted from the catalogue, papers and releases OpenAgentNet
-          tracks; nothing here is estimated or written by a model.
+          {day(r.since)} – {day(r.until)}. Every number is counted from what we track. Nothing is estimated or written by an AI.
         </p>
       </section>
       <Chips look="tabs" base="/reports" params={p} name="period" label="Period" allLabel={null} options={[["week", "This week"], ["month", "This month"]]} />
@@ -51,7 +50,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <div className="s-count-grid">
             {r.released_by_type.map((t) => (
               <Link key={t.resource_type} href={`/new?window=${period}&category=${t.resource_type}`}>
-                <span>{heading(t.resource_type)}</span>
+                <span>{topicName(t.resource_type)}</span>
                 <strong>{t.count.toLocaleString("en-GB")}</strong>
               </Link>
             ))}
