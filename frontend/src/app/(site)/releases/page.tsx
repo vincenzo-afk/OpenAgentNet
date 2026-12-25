@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, Pager } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar } from "@/components/intel/Pager";
 import { Endless } from "@/components/site/Endless";
 import { first, getReleases, pages, qs, type Search } from "@/lib/intel";
 
@@ -32,32 +32,45 @@ export default async function ReleasesPage({ searchParams }: Props) {
           &quot;breaking changes&quot; come from the wording of the release notes, not from our own analysis.
         </p>
       </section>
-      <Chips base="/releases" params={p} name="days" allLabel={null} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
-      <Chips
+      <Browse
         base="/releases"
         params={p}
-        name="category"
-        allLabel="Every category"
-        options={[
-          ["frameworks", "Frameworks"],
-          ["local-inference", "Inference engines"],
-          ["coding-agents", "Coding agents"],
-          ["agents", "Agents"],
-          ["mcp-servers", "MCP servers"],
-          ["sdks", "SDKs"],
-          ["tools", "Tools"],
-          ["browsers", "Browsers"],
-        ]}
-      />
-      <Chips
-        base="/releases"
-        params={p}
-        name="flag"
-        allLabel="Any notes"
-        options={[["breaking", "Breaking changes"], ["security", "Security"], ["deprecation", "Deprecations"], ["migration", "Migration"]]}
-      />
-      <Chips base="/releases" params={p} name="every" allLabel="Latest per project" options={[["true", "Every release"]]} />
-      <Chips base="/releases" params={p} name="prereleases" allLabel="Stable only" options={[["true", "Include pre-releases"]]} />
+        names={["category", "flag", "every", "prereleases"]}
+        keep={["days", "publisher"]}
+        filters={
+          <>
+            <Chips base="/releases" params={p} name="days" label="Period" allLabel={null} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
+            <Chips
+              base="/releases"
+              params={p}
+              name="category"
+              label="Category"
+              allLabel="Every category"
+              options={[
+                ["frameworks", "Frameworks"],
+                ["local-inference", "Inference engines"],
+                ["coding-agents", "Coding agents"],
+                ["agents", "Agents"],
+                ["mcp-servers", "MCP servers"],
+                ["sdks", "SDKs"],
+                ["tools", "Tools"],
+                ["browsers", "Browsers"],
+              ]}
+            />
+            <Chips
+              base="/releases"
+              params={p}
+              name="flag"
+              label="Notes mention"
+              allLabel="Anything"
+              options={[["breaking", "Breaking changes"], ["security", "Security"], ["deprecation", "Deprecations"], ["migration", "Migration"]]}
+            />
+            <Chips base="/releases" params={p} name="every" label="Per project" allLabel="Latest release only" options={[["true", "Every release"]]} />
+            <Chips base="/releases" params={p} name="prereleases" label="Stability" allLabel="Stable only" options={[["true", "Include pre-releases"]]} />
+          </>
+        }
+      >
+      <ResultsBar total={data.total} noun={first(params.every) === "true" ? "releases, newest first" : "projects, newest release first"} />
       <Endless
         key={path}
         kind="releases"
@@ -70,6 +83,7 @@ export default async function ReleasesPage({ searchParams }: Props) {
       <noscript>
         <Pager base="/releases" params={p} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
       <p className="s-muted">
         Follow resources from their pages to see their releases on <a href="/following" className="s-link">Following</a>, or
         subscribe to the <a href="/feeds/releases.xml" className="s-link">releases Atom feed</a>.

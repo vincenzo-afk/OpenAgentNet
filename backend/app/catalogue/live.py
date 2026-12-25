@@ -596,13 +596,17 @@ async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places
     return saved
 
 
+# GitHub allows ten searches a minute without a key; this leaves some of them to people who are searching.
+SLOWER = {"api.github.com": 9.0}
+
+
 async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], pages: int = 500,
                 pause: float = 1.0, client: httpx.AsyncClient | None = None, again_days: int = 7,
-                full: Callable[[], bool] = lambda: False) -> int:
+                full: Callable[[str], bool] = lambda _: False) -> int:
     """Read whole registries to their last page, one request at a time per host.
 
     ``places`` remembers the next page, so a stopped sweep goes on where it was. A registry that has been
-    read to the end is left alone for ``again_days``. ``full`` says when there is no room for more.
+    read to the end is left alone for ``again_days``. ``full`` says when a category has no room for more.
     """
     from app.catalogue.live_lists import PAGES, whole
 
@@ -614,21 +618,29 @@ async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: 
 
     async def one(place: str, feed: Feed) -> int:
         at = json.loads(places.get(place) or "null")
-        if isinstance(at, dict):  # finished before
+        if isinstance(at, dict) and "done" in at:  # finished before; other dictionaries are a source's own place
             if time.time() - at["done"] < again_days * 86400:
                 return 0
             at = None
-        saved = 0
-        read = 0
+        saved = read = waits = 0
+        step = max(pause, SLOWER.get(feed.host, 0)) if pause else 0
         for _ in range(pages):
-            if full() or _blocked.get(feed.host, 0) > time.monotonic():
+            if full(place.split(":")[1] if ":" in place else "") or _blocked.get(feed.host, 0) > time.monotonic():
                 break
             try:
                 records, at = await feed.read(client, "", at)
             except RateLimited as exc:
                 _blocked[feed.host] = time.monotonic() + exc.wait
-                break
+                if not pause or exc.wait > 120 or waits >= 30:
+                    break
+                waits += 1  # a short wait is part of reading a long list
+                await asyncio.sleep(exc.wait + 1)
+                continue
             except (SourceUnavailable, KeyError, TypeError, ValueError, AttributeError) as exc:
+                if pause and isinstance(exc, SourceUnavailable) and waits < 30:
+                    waits += 10
+                    await asyncio.sleep(10)
+                    continue
                 log.info("sweep: %s stopped: %s", place, exc)
                 break
             saved += await save(records)
@@ -638,7 +650,7 @@ async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: 
             places[place] = json.dumps(at if at is not None else {"done": time.time()})
             if at is None:
                 break
-            await asyncio.sleep(pause)
+            await asyncio.sleep(step)
         return saved
 
     async def host(jobs: list[tuple[str, Feed]]) -> int:

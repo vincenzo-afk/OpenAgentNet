@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips } from "@/components/intel/Pager";
 import { PaperRow, ReleaseItem } from "@/components/intel/Rows";
+import { heading } from "@/lib/catalogue";
 import { day, first, getReport, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           tracks; nothing here is estimated or written by a model.
         </p>
       </section>
-      <Chips base="/reports" params={p} name="period" allLabel={null} options={[["week", "This week"], ["month", "This month"]]} />
+      <Chips look="tabs" base="/reports" params={p} name="period" label="Period" allLabel={null} options={[["week", "This week"], ["month", "This month"]]} />
 
       <div className="s-quality-tiles">
         <div className="s-quality-tile">
@@ -47,10 +48,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       {r.released_by_type.length > 0 && (
         <section className="s-res-section">
           <h2>Released, by type</h2>
-          <div className="s-tags">
+          <div className="s-count-grid">
             {r.released_by_type.map((t) => (
               <Link key={t.resource_type} href={`/new?window=${period}&category=${t.resource_type}`}>
-                {t.resource_type.replace(/-/g, " ")} · {t.count}
+                <span>{heading(t.resource_type)}</span>
+                <strong>{t.count.toLocaleString("en-GB")}</strong>
               </Link>
             ))}
           </div>
@@ -60,7 +62,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       {r.most_popular_new.length > 0 && (
         <section className="s-res-section">
           <h2>Most popular new releases</h2>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {r.most_popular_new.map((x) => (
               <li key={x.slug}>
                 <Link href={`/r/${x.slug}`}>{x.name}</Link>{" "}
@@ -97,7 +99,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       {r.rising_stars.length > 0 && (
         <section className="s-res-section">
           <h2>Fastest GitHub star growth</h2>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {r.rising_stars.map((m) => (
               <li key={m.slug}>
                 <Link href={`/r/${m.slug}`}>{m.name}</Link>{" "}
@@ -113,7 +115,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       {r.research_topics.length > 0 && (
         <section className="s-res-section">
           <h2>Research topics</h2>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {r.research_topics.map((t) => (
               <li key={t.topic}>
                 <Link href={`/research?topic=${t.topic}`}>{t.name}</Link>{" "}

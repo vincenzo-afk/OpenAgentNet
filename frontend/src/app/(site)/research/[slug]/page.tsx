@@ -119,7 +119,7 @@ export default async function PaperPage({ params }: Props) {
       {(p.code_urls.length > 0 || p.resources.length > 0) && (
         <section className="s-res-section">
           <h2>Code, models and datasets</h2>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {p.code_urls.map((u) => (
               <li key={u}>
                 <a href={u} target="_blank" rel="noreferrer" className="s-link">

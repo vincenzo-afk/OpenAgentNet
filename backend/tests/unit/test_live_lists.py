@@ -80,7 +80,7 @@ async def test_landscape_entries_go_to_their_category_and_members_are_left_out()
 
 
 def test_whole_lists_exist():
-    assert len(live_lists.whole()) == len(set(live_lists.WHOLE)) > 25
+    assert len(live_lists.whole()) == len(set(live_lists.WHOLE)) + 5 > 30
 
 
 def feed(host, pages, asked, fail_at=None):
@@ -110,7 +110,7 @@ async def test_sweep_reads_to_the_end_resumes_and_then_rests(monkeypatch):
     assert not any(h == "one" for h, _ in asked[before:])  # finished: left alone
     places["all:a"] = json.dumps({"done": time.time() - 8 * 86400})
     assert await live.sweep(save, places, pages=1, pause=0) == 1 and asked[-1] == ("one", 0)
-    assert await live.sweep(save, places, pages=9, pause=0, full=lambda: True) == 0
+    assert await live.sweep(save, places, pages=9, pause=0, full=lambda _: True) == 0
 
 
 def test_answers_over_the_whole_catalogue_are_kept_for_a_minute(tmp_path, monkeypatch):

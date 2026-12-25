@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, MoreFilters, Pager, SearchForm } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
 import { Endless } from "@/components/site/Endless";
 import { FollowButton } from "@/components/intel/Tracking";
 import { first, getPapers, pages, qs, type Search } from "@/lib/intel";
@@ -31,21 +31,26 @@ export default async function ResearchPage({ searchParams }: Props) {
           each paper&apos;s arXiv categories and wording, so a paper can sit under several. Citation counts come from OpenAlex
           where it has them.
         </p>
+        <SearchForm base="/research" params={params} placeholder="Title, author or topic words" keep={["topic"]} />
       </section>
-      <SearchForm base="/research" params={params} placeholder="Title, author or topic words" keep={["topic"]} />
-      <Chips base="/research" params={params} name="topic" options={data.topics.map((t) => [t.slug, t.name])} allLabel="All topics" />
-      <MoreFilters active={["since_days", "has_code", "new_code", "paper_type"].filter((k) => first(params[k])).length}>
-      <Chips
+      <Browse
         base="/research"
         params={params}
-        name="since_days"
-        allLabel="Any date"
-        options={[["7", "Past week"], ["30", "Past month"], ["365", "Past year"]]}
-      />
-      <Chips base="/research" params={params} name="has_code" allLabel="Code or not" options={[["true", "Has code"], ["false", "No code linked"]]} />
-      <Chips base="/research" params={params} name="new_code" allLabel="All papers" options={[["true", "Code released later"]]} />
-      <Chips base="/research" params={params} name="paper_type" allLabel="Any type" options={[["preprint", "Preprints"], ["journal", "Journal / conference"]]} />
-      </MoreFilters>
+        names={["topic", "since_days", "has_code", "new_code", "paper_type"]}
+        keep={["q", "sort", "author", "institution", "venue"]}
+        filters={
+          <>
+            <Chips base="/research" params={params} name="topic" label="Topic" options={data.topics.map((t) => [t.slug, t.name])} allLabel="All topics" />
+            <Chips base="/research" params={params} name="since_days" label="Submitted" allLabel="Any date" options={[["7", "Past week"], ["30", "Past month"], ["365", "Past year"]]} />
+            <Chips base="/research" params={params} name="has_code" label="Code" allLabel="With or without" options={[["true", "Has code"], ["false", "No code linked"]]} />
+            <Chips base="/research" params={params} name="new_code" label="Code released later" allLabel="All papers" options={[["true", "Only these"]]} />
+            <Chips base="/research" params={params} name="paper_type" label="Type" allLabel="Any type" options={[["preprint", "Preprints"], ["journal", "Journal / conference"]]} />
+          </>
+        }
+      >
+      <ResultsBar total={data.total} noun="papers">
+        <Chips look="sort" base="/research" params={{ ...params, sort: first(params.sort) || "newest" }} name="sort" label="Order" allLabel={null} options={[["newest", "Newest"], ["citations", "Most cited"], ["relevance", "Best match"]]} />
+      </ResultsBar>
       {(first(params.institution) || first(params.author) || first(params.venue)) && (
         <p className="s-muted">
           Showing {first(params.author) && `author “${first(params.author)}” `}
@@ -55,7 +60,6 @@ export default async function ResearchPage({ searchParams }: Props) {
           <Link href="/research" className="s-link">clear</Link>
         </p>
       )}
-      <Chips base="/research" params={params} name="sort" allLabel={null} options={[["newest", "Newest"], ["citations", "Most cited"], ["relevance", "Best match"]]} />
       {topic && (
         <p>
           <FollowButton kind="topic" value={topic} label="Follow this topic" />
@@ -75,6 +79,7 @@ export default async function ResearchPage({ searchParams }: Props) {
       <noscript>
         <Pager base="/research" params={params} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
       <p className="s-muted">
         <a href="/feeds/papers.xml" className="s-link">Atom feed</a> of new papers{topic ? " on this topic" : ""}:{" "}
         <code>/feeds/papers.xml{topic ? `?topic=${topic}` : ""}</code>

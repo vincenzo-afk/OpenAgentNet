@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Flags } from "@/components/intel/Rows";
 import { Spark } from "@/components/intel/Spark";
-import { getPricesForHf, getResourceTrend, usd } from "@/lib/intel";
+import { day, getPricesForHf, getResourceTrend, usd } from "@/lib/intel";
 import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getCategory, getResource, label, publisherSlug, SITE_URL, type ResourceDetail } from "@/lib/catalogue";
@@ -282,21 +282,20 @@ export default async function ResourcePage({ params }: Props) {
             <section className="s-res-section">
               <h2>Releases</h2>
               <p className="s-muted">Published releases from the source repository. Flags come from the notes&apos; wording.</p>
-              <ul className="s-feed">
+              <ul className="s-feed s-rows">
                 {r.releases.map((rel, i) => (
                   <li key={rel.id}>
-                    <Link href={`/releases/${rel.id}`} className="s-mono">
+                    <Link href={`/releases/${rel.id}`} className="s-mono s-item-tag">
                       {rel.tag}
-                    </Link>{" "}
+                    </Link>
                     <span className="s-muted">
-                      {rel.published_at ? new Date(rel.published_at).toLocaleDateString("en-GB") : ""}
+                      {rel.published_at ? day(rel.published_at) : "Undated"}
                       {rel.kind === "prerelease" && " · pre-release"}
-                    </span>{" "}
+                    </span>
                     <Flags flags={rel.flags} />
                     {i > 0 && (
                       <Link className="s-link s-muted" href={`/releases/compare?a=${r.releases[i].id}&b=${r.releases[0].id}`}>
-                        {" "}
-                        changes since →
+                        Changes since →
                       </Link>
                     )}
                   </li>
@@ -308,21 +307,27 @@ export default async function ResourcePage({ params }: Props) {
           {(Array.isArray(r.attributes?.arxiv_ids) || typeof r.attributes?.base_model === "string") && (
             <section className="s-res-section">
               <h2>Papers and lineage</h2>
-              <ul className="s-feed">
+              <ul className="s-feed s-rows">
                 {(Array.isArray(r.attributes.arxiv_ids) ? (r.attributes.arxiv_ids as string[]) : []).map((id) => (
                   <li key={id}>
-                    Cites arXiv{" "}
-                    <a className="s-link" href={`https://arxiv.org/abs/${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">
-                      {id}
-                    </a>{" "}
-                    · <Link href={`/research/arxiv-${id}`}>details here if tracked</Link>
+                    <span>
+                      Cites arXiv{" "}
+                      <a className="s-link" href={`https://arxiv.org/abs/${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">
+                        {id}
+                      </a>
+                    </span>
+                    <Link className="s-link s-muted" href={`/research/arxiv-${id}`}>
+                      Details here if tracked →
+                    </Link>
                   </li>
                 ))}
                 {typeof r.attributes.base_model === "string" && (
                   <li>
-                    {String(r.attributes.base_relation || "derived").replace(/^./, (c) => c.toUpperCase())} from{" "}
-                    <Link href={`/model-history?base=${encodeURIComponent(r.attributes.base_model)}`}>{r.attributes.base_model}</Link>{" "}
-                    <span className="s-muted">(stated on the source card)</span>
+                    <span>
+                      {String(r.attributes.base_relation || "derived").replace(/^./, (c) => c.toUpperCase())} from{" "}
+                      <Link className="s-link" href={`/model-history?base=${encodeURIComponent(r.attributes.base_model)}`}>{r.attributes.base_model}</Link>
+                    </span>
+                    <span className="s-muted">Stated on the source card</span>
                   </li>
                 )}
               </ul>

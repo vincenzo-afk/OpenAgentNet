@@ -57,6 +57,9 @@ export function popularityText(r: Card): string | null {
     "github-mcp": "GitHub stars",
     "dify-plugins": "installs",
     zed: "downloads",
+    virtuals: "jobs done",
+    agentverse: "interactions",
+    "8004scan": "reviews",
   };
   if (unit[r.source] && r.popularity > 0) return `${formatCount(r.popularity)} ${unit[r.source]}`;
   if (stars > 0) return `${formatCount(stars)} GitHub stars`;
@@ -101,6 +104,9 @@ const SOURCES: Record<string, string> = {
   terraform: "Terraform Registry",
   comfyui: "ComfyUI Registry",
   "a2a-registry": "A2A Registry",
+  virtuals: "Virtuals",
+  agentverse: "Agentverse",
+  "8004scan": "8004scan",
   lobehub: "LobeHub",
   "acp-registry": "ACP Registry",
   "agent-skills": "claude-plugins.dev",

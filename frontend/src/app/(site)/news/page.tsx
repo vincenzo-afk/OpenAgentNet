@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, MoreFilters, Pager, SearchForm } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
 import { Endless } from "@/components/site/Endless";
 import { first, getAnnouncements, pages, qs, type Search } from "@/lib/intel";
 
@@ -29,12 +29,17 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           labs and projects are marked official, reporting by independent outlets press, and links shared on
           Hacker News and DEV community.
         </p>
+        <SearchForm base="/news" params={params} placeholder="Search headlines" keep={["kind", "publisher"]} />
       </section>
-      <SearchForm base="/news" params={params} placeholder="Search headlines" />
-      <Chips base="/news" params={{ ...params, publisher: undefined }} name="kind" allLabel="All news" options={[["official", "Official"], ["press", "Press"], ["community", "Community"]]} />
-      <MoreFilters label="Sources" active={first(params.publisher) ? 1 : 0}>
-        <Chips base="/news" params={params} name="publisher" allLabel="Every source" options={data.publishers.map((p) => [p, p])} />
-      </MoreFilters>
+      <Browse
+        base="/news"
+        params={params}
+        names={["publisher"]}
+        keep={["q", "kind"]}
+        filters={<Chips base="/news" params={params} name="publisher" label="Source" allLabel="Every source" options={data.publishers.map((p) => [p, p])} />}
+      >
+      <Chips look="tabs" base="/news" params={{ ...params, publisher: undefined }} name="kind" label="Kind of news" allLabel="All news" options={[["official", "Official"], ["press", "Press"], ["community", "Community"]]} />
+      {kind !== "community" && <ResultsBar total={data.total} noun="saved headlines, newest first" />}
       <Endless
         key={path}
         kind="news"
@@ -48,6 +53,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <noscript>
         <Pager base="/news" params={params} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
     </div>
   );
 }
