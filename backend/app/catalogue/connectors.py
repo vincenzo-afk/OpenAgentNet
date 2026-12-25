@@ -20,7 +20,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import service
-from app.catalogue.identity import normalize_url, slugify
+from app.catalogue.identity import github_repo, normalize_url, slugify
 from app.catalogue.taxonomy import BY_SLUG
 
 ACTIVE_DAYS, STALE_DAYS = 180, 730  # since the last push; the same limits as in enrich.py
@@ -727,7 +727,7 @@ class Smithery(Connector):
         if not qname or entry.get("unlisted") or entry.get("inactive"):
             return None
         homepage = entry.get("homepage")
-        repo = normalize_url(homepage) if homepage and "github.com/" in homepage else None
+        repo = normalize_url(homepage) if github_repo(homepage) else None
         attrs: dict[str, Any] = {"remote": bool(entry.get("remote"))}
         if entry.get("remote"):
             attrs["install"] = ["remote"]

@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import random
 import sys
 import uuid
@@ -24,6 +25,14 @@ from datetime import datetime, timezone
 
 import httpx
 from canonicaljson import encode_canonical_json
+
+
+def write_private(path: str, text: str) -> None:
+    """Write a token so that only the current user can read it."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w") as f:
+        os.chmod(path, 0o600)  # the file may be left from an earlier run
+        f.write(text)
 
 
 def derive_agent_id(public_key_raw_bytes: bytes) -> str:
@@ -210,12 +219,9 @@ def main() -> int:
         # Write per-agent tokens so verification scripts can act as the echo
         # agent (e.g. for cross-agent endorsements and dispute filing) as well
         # as the summarizer.
-        with open("/tmp/demo_token.txt", "w") as f:
-            f.write(summ["api_token"])
-        with open("/tmp/demo_echo_token.txt", "w") as f:
-            f.write(echo["api_token"])
-        with open("/tmp/demo_summ_token.txt", "w") as f:
-            f.write(summ["api_token"])
+        write_private("/tmp/demo_token.txt", summ["api_token"])
+        write_private("/tmp/demo_echo_token.txt", echo["api_token"])
+        write_private("/tmp/demo_summ_token.txt", summ["api_token"])
         print("Seed complete. Agent IDs:")
         print("  echo:      ", echo["agent_id"], echo["did"])
         print("  summarizer:", summ["agent_id"], summ["did"])

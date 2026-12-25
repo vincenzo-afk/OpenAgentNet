@@ -23,6 +23,14 @@ BASE = "http://localhost:8000/v1"
 FAILED: list[str] = []
 
 
+def write_private(path: str, text: str) -> None:
+    """Write a token so that only the current user can read it."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w") as f:
+        os.chmod(path, 0o600)  # the file may be left from an earlier run
+        f.write(text)
+
+
 def check(name: str, ok: bool, detail: str = "") -> None:
     status = "PASS" if ok else "FAIL"
     print(f"[{status}] {name}{(' — ' + detail) if detail else ''}")
@@ -145,8 +153,7 @@ def main() -> None:
 
     # Expose the API token so an external long-lived fake server (OAN_SKIP_SERVER=1)
     # can auto-report task results back to the platform.
-    with open("/tmp/oan_fake_token", "w") as fh:
-        fh.write(FAKE_AGENT_TOKEN)
+    write_private("/tmp/oan_fake_token", FAKE_AGENT_TOKEN)
 
     # Heartbeat the fake agent so it is considered active for host resolution
     hb = client.post(
