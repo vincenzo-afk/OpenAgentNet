@@ -64,6 +64,7 @@ const SOURCES: Record<string, string> = {
   "mcp-registry-recent": "MCP Registry",
   "n8n-templates": "n8n",
   "n8n-nodes": "n8n",
+  apify: "Apify",
   clawhub: "ClawHub",
   activepieces: "Activepieces",
   nuget: "NuGet",
