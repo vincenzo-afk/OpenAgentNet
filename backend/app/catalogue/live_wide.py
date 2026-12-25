@@ -355,7 +355,7 @@ _SPEECH_TAGS = {"tts": "tts", "text-to-speech": "tts", "asr": "stt", "stt": "stt
 def slim_localai(text: str) -> list[Row]:
     """One row per model page: the gallery has an entry for every size and quantization. Piper's voices are read from Piper."""
     out: dict[str, Row] = {}
-    for m in yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or []:  # noqa: S506 - both loaders are safe
+    for m in yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or []:  # noqa: S506  # nosec B506 - both loaders are safe
         if not isinstance(m, dict) or not m.get("name") or not m.get("description") or "piper" in (m.get("tags") or []):
             continue
         link = next((u for u in m.get("urls") or [] if _link(u)), None)

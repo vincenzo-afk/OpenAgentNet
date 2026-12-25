@@ -5168,4 +5168,10 @@ body:has(.s-root) {
 }
 .s-way .s-code pre {
   padding-top: 3.2rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Outlined letters show every overlap, so they stand a little further apart. */
+.s-hero-title .s-line-outline {
+  letter-spacing: -0.02em;
 }
