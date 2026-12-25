@@ -135,7 +135,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Find matching rate limit
-        rate_limit = self._get_rate_limit(request.url.path, request.method)
+        rate_limit = self._get_rate_limit(request.url.path, getattr(request, "method", "GET"))
         if rate_limit is None:
             return await call_next(request)
         limit, window = rate_limit

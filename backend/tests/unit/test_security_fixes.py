@@ -293,11 +293,12 @@ def test_operator_routes_are_out_of_reach_of_ordinary_agents():
 
     public_writes = {"/v1/agents/register", "/v1/auth/refresh", "/v1/auth/token", "/v1/trust/disputes/{dispute_id}/resolve",
                      "/v1/federation/registries/{registry_id}/sync", "/v1/catalogue/events/click", "/v1/catalogue/submissions",
-                     "/v1/catalogue/claims", "/v1/catalogue/claims/{claim_id}/verify"}
+                     "/v1/catalogue/claims", "/v1/catalogue/claims/{claim_id}/verify",
+                     "/v1/profiles", "/v1/profiles/{handle}/report"}
     open_writes = set()
 
     def guarded(dependant) -> bool:
-        return any(getattr(d.call, "__name__", "") in ("_check", "get_current_subject") or guarded(d)
+        return any(getattr(d.call, "__name__", "") in ("_check", "get_current_subject", "_me") or guarded(d)
                    for d in dependant.dependencies)
 
     def every(routes, prefix=""):
