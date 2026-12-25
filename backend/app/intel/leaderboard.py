@@ -16,7 +16,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogue.connectors import USER_AGENT, SourceUnavailable
+from app.catalogue.connectors import MAX_RATE_WAIT, USER_AGENT, SourceUnavailable, rate_limit_wait
 from app.models.catalogue import CatalogueResource as R
 
 ROWS = "https://datasets-server.huggingface.co/rows"
@@ -44,16 +44,21 @@ def map_row(row: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
                   "source": "Open LLM Leaderboard v2 (Hugging Face; archived March 2025)", "url": SOURCE_URL}
 
 
-async def fetch(client: httpx.AsyncClient | None = None, page: int = 100, delay: float = 0.3) -> dict[str, dict]:
+async def fetch(client: httpx.AsyncClient | None = None, page: int = 100, delay: float = 1.0) -> dict[str, dict]:
     client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
     out: dict[str, dict] = {}
-    offset, total = 0, None
+    offset, total, waits = 0, None, 0
     while total is None or offset < total:
         try:
             resp = await client.get(ROWS, params={"dataset": DATASET, "config": "default", "split": "train",
                                                   "offset": offset, "length": page})
         except httpx.HTTPError as exc:
             raise SourceUnavailable(f"leaderboard: {exc.__class__.__name__}") from exc
+        wait = rate_limit_wait(resp)
+        if wait is not None and wait <= MAX_RATE_WAIT and waits < 6:
+            waits += 1
+            await asyncio.sleep(wait)
+            continue
         if resp.status_code >= 400:
             raise SourceUnavailable(f"leaderboard: HTTP {resp.status_code}")
         data = resp.json()

@@ -81,6 +81,23 @@ services:
       - ../backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
+  # Pulls news, models, papers, releases and events on a schedule. Run `alembic upgrade head` first.
+  # Set GITHUB_TOKEN to raise GitHub's limits.
+  catalogue-updater:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@postgres:5432/openagentnet
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ../backend:/app
+    command: python -m app.catalogue update --every 60
+    restart: unless-stopped
+
 volumes:
   pgdata:
   redisdata:

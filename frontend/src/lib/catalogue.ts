@@ -100,6 +100,7 @@ export interface SearchResult {
     ranges: Record<string, [number | null, number | null]>;
   };
   relaxed: boolean;
+  exact_total?: number;
   total: number;
   page: number;
   per_page: number;
@@ -147,6 +148,16 @@ export function searchQuery(params: Params, extra: Record<string, string> = {}):
 export const searchResources = (params: Params, extra: Record<string, string> = {}) =>
   get<SearchResult>(`/catalogue/resources?${searchQuery(params, extra)}`, 60);
 
+/** API paths for an endless list: the saved results, and the batches gathered after them. */
+export function endlessPaths(params: Params, extra: Record<string, string> = {}): { more: string; live: string; key: string } {
+  const saved = new URLSearchParams(searchQuery(params, extra));
+  saved.delete("page");
+  const live = new URLSearchParams(saved);
+  for (const k of ["sort", "understand", "facets"]) live.delete(k);
+  saved.delete("facets");
+  return { more: `/catalogue/resources?${saved}`, live: `/catalogue/live?${live}`, key: saved.toString() };
+}
+
 /** URL with one facet value toggled; filters stay shareable plain links. */
 export function toggleHref(base: string, params: Params, key: string, value: string): string {
   const qs = new URLSearchParams(searchQuery(params));
@@ -178,9 +189,28 @@ export const LABELS: Record<string, string> = {
   community: "Community submitted",
   verified: "Verified by OpenAgentNet",
   unverified: "Unverified",
+  typescript: "TypeScript",
+  javascript: "JavaScript",
+  nodejs: "Node.js",
+  csharp: "C#",
+  cpp: "C++",
+  php: "PHP",
+  macos: "macOS",
+  ios: "iOS",
+  n8n: "n8n",
+  npm: "npm",
+  pypi: "PyPI",
+  crewai: "CrewAI",
+  langchain: "LangChain",
 };
 
-export const label = (v: string) => LABELS[v] || v.replace(/[-_]/g, " ");
+const ACRONYMS = /\b(ai|api|cli|cpu|gpu|http|ide|json|llm|mcp|npu|ocr|rag|sdk|sql|sse|ui|url)(s?)\b/gi;
+
+export const label = (v: string) =>
+  LABELS[v] || v.replace(/[-_]/g, " ").replace(ACRONYMS, (_, word: string, s: string) => word.toUpperCase() + s.toLowerCase());
+
+/** A label that stands on its own, such as a filter option: starts with a capital. */
+export const heading = (v: string) => LABELS[v] || label(v).replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 export function formatCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;

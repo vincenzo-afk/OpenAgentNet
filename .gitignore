@@ -46,3 +46,6 @@ out/
 keys/
 *.pem
 *.key
+
+# Live data saved by python -m app.local
+backend/.local-data/

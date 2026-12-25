@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, Pager, SearchForm } from "@/components/intel/Pager";
-import { PaperRow } from "@/components/intel/Rows";
+import { Chips, MoreFilters, Pager, SearchForm } from "@/components/intel/Pager";
+import { Endless } from "@/components/site/Endless";
 import { FollowButton } from "@/components/intel/Tracking";
 import { first, getPapers, pages, qs, type Search } from "@/lib/intel";
 
@@ -16,7 +16,9 @@ type Props = { searchParams: Promise<Search> };
 
 export default async function ResearchPage({ searchParams }: Props) {
   const params = await searchParams;
-  const data = await getPapers(qs(params, ["q", "topic", "author", "institution", "venue", "new_code", "has_code", "since_days", "sort", "page", "paper_type"]));
+  const keep = ["q", "topic", "author", "institution", "venue", "new_code", "has_code", "since_days", "sort", "paper_type"];
+  const data = await getPapers(qs(params, [...keep, "page"]));
+  const path = `/intel/papers${qs(params, keep)}`;
   if (!data) return <Unavailable />;
   const topic = first(params.topic);
   return (
@@ -32,6 +34,7 @@ export default async function ResearchPage({ searchParams }: Props) {
       </section>
       <SearchForm base="/research" params={params} placeholder="Title, author or topic words" keep={["topic"]} />
       <Chips base="/research" params={params} name="topic" options={data.topics.map((t) => [t.slug, t.name])} allLabel="All topics" />
+      <MoreFilters active={["since_days", "has_code", "new_code", "paper_type"].filter((k) => first(params[k])).length}>
       <Chips
         base="/research"
         params={params}
@@ -42,6 +45,7 @@ export default async function ResearchPage({ searchParams }: Props) {
       <Chips base="/research" params={params} name="has_code" allLabel="Code or not" options={[["true", "Has code"], ["false", "No code linked"]]} />
       <Chips base="/research" params={params} name="new_code" allLabel="All papers" options={[["true", "Code released later"]]} />
       <Chips base="/research" params={params} name="paper_type" allLabel="Any type" options={[["preprint", "Preprints"], ["journal", "Journal / conference"]]} />
+      </MoreFilters>
       {(first(params.institution) || first(params.author) || first(params.venue)) && (
         <p className="s-muted">
           Showing {first(params.author) && `author “${first(params.author)}” `}
@@ -57,16 +61,20 @@ export default async function ResearchPage({ searchParams }: Props) {
           <FollowButton kind="topic" value={topic} label="Follow this topic" />
         </p>
       )}
-      {data.items.length ? (
-        <ul className="s-feed">
-          {data.items.map((p) => (
-            <PaperRow key={p.slug} p={p} />
-          ))}
-        </ul>
-      ) : (
-        <p className="s-empty">No papers match. Papers are loaded with <code>python -m app.catalogue papers</code>.</p>
-      )}
-      <Pager base="/research" params={params} page={data.page} pages={pages(data)} />
+      <Endless
+        key={path}
+        kind="papers"
+        initial={data.items}
+        page={data.page}
+        pages={pages(data)}
+        more={path}
+        live={keep.some((k) => !["q", "topic", "sort"].includes(k) && first(params[k])) ? undefined : `/intel/papers/live${qs(params, ["q", "topic"])}`}
+        startLiveAt={!first(params.sort) || first(params.sort) === "newest" ? "last-date" : ""}
+        empty={<p className="s-empty">No papers match.</p>}
+      />
+      <noscript>
+        <Pager base="/research" params={params} page={data.page} pages={pages(data)} />
+      </noscript>
       <p className="s-muted">
         <a href="/feeds/papers.xml" className="s-link">Atom feed</a> of new papers{topic ? " on this topic" : ""}:{" "}
         <code>/feeds/papers.xml{topic ? `?topic=${topic}` : ""}</code>

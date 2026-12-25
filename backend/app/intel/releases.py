@@ -8,10 +8,13 @@ not as OpenAgentNet's judgement.
 
 from __future__ import annotations
 
+import html
 import os
 import re
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import unquote
 
 import httpx
 from sqlalchemy import and_, func, select
@@ -67,6 +70,60 @@ def map_release(item: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+_PRE = re.compile(r"(?:^|[-._\d])(?:alpha|beta|rc|dev|nightly|canary|preview|pre)(?:$|[-._\d])", re.I)
+_ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def _html_text(value: str) -> str:
+    """Release notes as plain text, keeping headings and list items readable."""
+    value = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", value, flags=re.S | re.I)
+    value = re.sub(r"<h[1-6][^>]*>", "\n## ", value, flags=re.I)
+    value = re.sub(r"<li[^>]*>", "\n- ", value, flags=re.I)
+    value = re.sub(r"<(br|/p|/h[1-6]|/ul|/ol|/pre)[^>]*>", "\n", value, flags=re.I)
+    value = html.unescape(re.sub(r"<[^>]+>", "", value))
+    return re.sub(r"\n[ \t]*\n[\s]*", "\n\n", value).strip()
+
+
+def parse_atom(xml_text: str) -> list[dict[str, Any]]:
+    """A repository's public ``releases.atom``. Entries without notes may be bare tags, so they are left out."""
+    if "<!DOCTYPE" in xml_text[:2000].upper() or "<!ENTITY" in xml_text.upper():
+        raise SourceUnavailable("github releases: feed contained a DTD")
+    try:
+        root = ET.fromstring(xml_text)  # nosec B314
+    except ET.ParseError as exc:
+        raise SourceUnavailable("github releases: feed was not XML") from exc
+    out = []
+    for e in root.iter(f"{_ATOM}entry"):
+        link = e.find(f"{_ATOM}link")
+        url = link.get("href") if link is not None else None
+        notes = _html_text(e.findtext(f"{_ATOM}content") or "")[:NOTES_LIMIT]
+        if not url or "/releases/tag/" not in url or not notes or notes == "No content.":
+            continue
+        tag = unquote(url.split("/releases/tag/", 1)[1])[:200]
+        out.append({"tag": tag, "title": (e.findtext(f"{_ATOM}title") or "").strip() or None, "notes": notes,
+                    "url": url, "kind": "prerelease" if _PRE.search(tag) else "release", "source": "github",
+                    "flags": flags(notes), "published_at": _dt(e.findtext(f"{_ATOM}updated"))})
+    return out
+
+
+class AtomReleases:
+    """The ten latest releases of a repository from its public feed. No key, and not counted by the API limit."""
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self, repo: str, per_page: int = 10) -> list[dict[str, Any]]:
+        try:
+            resp = await self.client.get(f"https://github.com/{repo}/releases.atom")
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"github releases: {exc.__class__.__name__}") from exc
+        if resp.status_code == 404:
+            return []
+        if resp.status_code >= 400:
+            raise SourceUnavailable(f"github releases: HTTP {resp.status_code}")
+        return parse_atom(resp.text)[:per_page]
+
+
 class GitHubReleases:
     def __init__(self, client: httpx.AsyncClient | None = None):
         headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
@@ -102,9 +159,10 @@ async def store(db: AsyncSession, resource_id: Any, releases: list[dict[str, Any
     return new
 
 
-async def refresh_releases(db: AsyncSession, *, limit: int = 100, fetcher: GitHubReleases | None = None) -> dict:
+async def refresh_releases(db: AsyncSession, *, limit: int = 100, fetcher: GitHubReleases | AtomReleases | None = None) -> dict:
     """Check the most popular listings with a GitHub repository for new releases."""
-    fetcher = fetcher or GitHubReleases()
+    # Without a token the API allows 60 requests an hour; the public feeds have no such limit.
+    fetcher = fetcher or (GitHubReleases() if os.environ.get("GITHUB_TOKEN") else AtomReleases())
     rows = (await db.execute(
         select(R.id, R.repo_url).where(R.hidden.is_(False), R.repo_url.ilike("https://github.com/%"))
         .order_by(R.popularity.desc()).limit(limit)
@@ -154,7 +212,8 @@ def _row(rel: ResourceRelease, r: R | None = None, previous: str | None = None, 
 
 async def recent(db: AsyncSession, *, days: int = 30, category: str | None = None, flag: str | None = None,
                  include_prereleases: bool = False, publisher: str | None = None, slugs: list[str] | None = None,
-                 page: int = 1, per_page: int = 30) -> dict[str, Any]:
+                 latest: bool = False, page: int = 1, per_page: int = 30) -> dict[str, Any]:
+    """Releases, newest first. ``latest`` keeps one per project, so frequent automated releases cannot fill the list."""
     # Registry versions without a stated date are placed by when we first saw them (and shown as undated).
     when = func.coalesce(ResourceRelease.published_at, ResourceRelease.discovered_at)
     conds = [when >= datetime.now(UTC) - timedelta(days=days), R.hidden.is_(False)]
@@ -168,6 +227,10 @@ async def recent(db: AsyncSession, *, days: int = 30, category: str | None = Non
         conds.append(func.lower(R.publisher) == publisher.lower())
     if slugs:
         conds.append(R.slug.in_(slugs[:100]))
+    if latest:
+        newest = (select(ResourceRelease.id).join(R, R.id == ResourceRelease.resource_id).where(and_(*conds))
+                  .distinct(ResourceRelease.resource_id).order_by(ResourceRelease.resource_id, when.desc()))
+        conds = [ResourceRelease.id.in_(newest)]
     base = select(ResourceRelease, R).join(R, R.id == ResourceRelease.resource_id).where(and_(*conds))
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows = (await db.execute(

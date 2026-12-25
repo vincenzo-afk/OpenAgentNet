@@ -406,3 +406,48 @@ spec:
                 secretKeyRef:
                   name: openagentnet-secrets
                   key: POSTGRES_PASSWORD
+---
+# Keeps news, models, papers, releases and events current. One replica only: it is a scheduler.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openagentnet-catalogue-updater
+  namespace: openagentnet
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: openagentnet-catalogue-updater
+  template:
+    metadata:
+      labels:
+        app: openagentnet-catalogue-updater
+    spec:
+      containers:
+        - name: updater
+          image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          command: ["python", "-m", "app.catalogue", "update", "--every", "60"]
+          envFrom:
+            - configMapRef:
+                name: openagentnet-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: DATABASE_URL
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: GITHUB_TOKEN
+                  optional: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi

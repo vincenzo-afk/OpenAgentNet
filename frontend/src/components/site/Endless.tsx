@@ -1,0 +1,201 @@
+"use client";
+
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ResourceCard } from "@/components/catalogue/ResourceCard";
+import { EventItem, NewsRow, PaperRow, RecentItem, ReleaseItem } from "@/components/intel/Rows";
+import type { ResourceCard as Card } from "@/lib/catalogue";
+import { API_BASE_URL } from "@/lib/hub";
+import type { AnnouncementRow, EventCard, FeedItem, PaperCard, ReleaseRow } from "@/lib/intel";
+
+/** How each kind of list identifies and draws one entry. */
+const KINDS = {
+  cards: { id: (x: Card) => x.slug, row: (x: Card) => <ResourceCard r={x} /> },
+  news: { id: (x: AnnouncementRow) => x.url, row: (x: AnnouncementRow) => <NewsRow a={x} /> },
+  papers: { id: (x: PaperCard) => x.slug, row: (x: PaperCard) => <PaperRow p={x} /> },
+  releases: { id: (x: ReleaseRow) => x.id, row: (x: ReleaseRow) => <ReleaseItem r={x} /> },
+  events: { id: (x: EventCard) => x.slug, row: (x: EventCard) => <EventItem e={x} /> },
+  recent: { id: (x: FeedItem) => x.slug, row: (x: FeedItem) => <RecentItem r={x} /> },
+};
+type Kind = keyof typeof KINDS;
+type Batch = { items: unknown[]; pages?: number; total?: number; per_page?: number; cursor?: string | null; sources?: string[]; retry_after?: number };
+type Phase = "ready" | "loading" | "waiting" | "failed" | "paused" | "done";
+
+const EMPTY_ROUNDS = 6; // stop asking by itself after this many batches with nothing new
+
+/**
+ * A list without an end: it shows the server-rendered first page, loads the rest
+ * of the saved entries while you scroll, then keeps going with batches read from
+ * the public sources (`live`). Mount it with a `key` that changes with the filters.
+ */
+export function Endless({
+  kind,
+  initial,
+  page = 1,
+  pages = 1,
+  more,
+  live,
+  startLiveAt = "",
+  empty,
+}: {
+  kind: Kind;
+  initial: unknown[];
+  page?: number;
+  pages?: number;
+  /** API path of the saved list, with its filters and without `page`. */
+  more: string;
+  /** API path that gathers further entries, without `cursor`. */
+  live?: string;
+  /** Where gathering starts: "last-date" continues below the oldest entry shown. */
+  startLiveAt?: "" | "last-date";
+  empty?: ReactNode;
+}) {
+  const { id, row } = KINDS[kind] as { id: (x: unknown) => string; row: (x: never) => ReactNode };
+  const [items, setItems] = useState<unknown[]>(initial);
+  const [liveFrom, setLiveFrom] = useState<number | null>(null);
+  const [sources, setSources] = useState<string[]>([]);
+  const [phase, setPhase] = useState<Phase>(page < pages || live ? "ready" : "done");
+  const [wait, setWait] = useState(0);
+  const seen = useRef(new Set(initial.map(id)));
+  const at = useRef({ page, pages, cursor: "" as string | null, begun: false, empty: 0, busy: false });
+  const list = useRef(initial);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const s = at.current;
+    if (s.busy) return;
+    s.busy = true;
+    setPhase("loading");
+    const join = (path: string, extra: string) => `${API_BASE_URL}${path}${path.includes("?") ? "&" : "?"}${extra}`;
+    const saved = s.page < s.pages;
+    try {
+      if (!saved && live && !s.begun) {
+        s.begun = true;
+        const last = list.current[list.current.length - 1] as { published_at?: string | null } | undefined;
+        if (startLiveAt === "last-date" && last?.published_at) s.cursor = last.published_at;
+      }
+      const resp = await fetch(
+        saved ? join(more, `page=${s.page + 1}`) : join(live!, `cursor=${encodeURIComponent(s.cursor || "")}`),
+      );
+      if (saved && resp.status === 422) {
+        s.pages = s.page; // the saved list does not page any deeper: go on with the sources
+        setPhase("ready");
+        return;
+      }
+      if (resp.status === 429 || resp.status === 503) {
+        setWait(Math.min(120, Number(resp.headers.get("retry-after")) || 20));
+        setPhase("waiting");
+        return;
+      }
+      if (!resp.ok) throw new Error(String(resp.status));
+      const data = (await resp.json()) as Batch;
+      const fresh = data.items.filter((x) => !seen.current.has(id(x)) && seen.current.add(id(x)));
+      if (saved) s.page += 1;
+      else {
+        s.cursor = data.cursor ?? null;
+        setLiveFrom((n) => n ?? list.current.length);
+        if (data.sources?.length) setSources((old) => Array.from(new Set([...old, ...data.sources!])));
+      }
+      if (fresh.length) {
+        list.current = [...list.current, ...fresh];
+        setItems(list.current);
+      }
+      s.empty = fresh.length ? 0 : s.empty + 1;
+      if (s.page >= s.pages && (!live || (s.begun && s.cursor === null))) setPhase("done");
+      else if (!fresh.length && data.retry_after) {
+        setWait(Math.min(120, data.retry_after));
+        setPhase("waiting");
+      } else setPhase(s.empty >= EMPTY_ROUNDS ? "paused" : "ready");
+    } catch {
+      setPhase("failed");
+    } finally {
+      s.busy = false;
+    }
+  }, [id, live, more, startLiveAt]);
+
+  // Observing again after every batch keeps loading until the page is filled.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (phase !== "ready" || !el) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && void load(), { rootMargin: "1400px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [phase, items.length, load]);
+
+  useEffect(() => {
+    if (phase !== "waiting") return;
+    if (wait <= 0) {
+      setPhase("ready");
+      return;
+    }
+    const t = setTimeout(() => setWait((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [phase, wait]);
+
+  const cards = kind === "cards";
+  const divider = (
+    <p className="s-endless-note">
+      Just gathered from public sources{sources.length > 0 && <>: {sources.join(", ")}</>}
+    </p>
+  );
+  const draw = (from: number, to?: number) => items.slice(from, to).map((x) => <Entry key={id(x)} x={x} row={row} />);
+  const group = (children: ReactNode) =>
+    cards ? <div className="s-res-grid">{children}</div> : <ul className="s-feed">{children}</ul>;
+  const split = liveFrom !== null && items.length > liveFrom ? liveFrom : null;
+  return (
+    <div className="s-endless">
+      {(split === null ? items.length > 0 : split > 0) && group(draw(0, split ?? undefined))}
+      {split !== null && (
+        <>
+          {divider}
+          {group(draw(split))}
+        </>
+      )}
+      {phase === "done" && items.length === 0 && empty}
+      <div ref={sentinel} className="s-endless-foot" role="status">
+        {(phase === "ready" || phase === "loading") && (
+          <span className="s-endless-busy">
+            <i aria-hidden /> {at.current.page < at.current.pages ? "Loading more" : "Gathering more from public sources"}
+          </span>
+        )}
+        {phase === "waiting" && <span>The sources asked for a short pause. Continuing in {wait} s.</span>}
+        {phase === "paused" && (
+          <>
+            <span>Nothing new in the last few pages of the sources.</span>
+            <button type="button" className="s-btn s-btn-ghost s-btn-sm" onClick={() => { at.current.empty = 0; void load(); }}>
+              Keep looking
+            </button>
+          </>
+        )}
+        {phase === "failed" && (
+          <>
+            <span>That batch could not be loaded.</span>
+            <button type="button" className="s-btn s-btn-ghost s-btn-sm" onClick={() => void load()}>
+              Try again
+            </button>
+          </>
+        )}
+        {phase === "done" && items.length > 0 && <span>That is everything the sources have for this list.</span>}
+      </div>
+      <BackToTop />
+    </div>
+  );
+}
+
+function Entry({ x, row }: { x: unknown; row: (x: never) => ReactNode }) {
+  return <>{row(x as never)}</>;
+}
+
+function BackToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > 2500);
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  if (!show) return null;
+  return (
+    <button type="button" className="s-to-top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+      <span aria-hidden>↑</span> Top
+    </button>
+  );
+}

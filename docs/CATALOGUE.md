@@ -91,7 +91,8 @@ All read endpoints are public and rate-limited (240/min per IP; submissions
 |---|---|
 | `GET /v1/catalogue/categories` | All categories with counts |
 | `GET /v1/catalogue/categories/{slug}` | One category with its filters |
-| `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false` |
+| `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false`. When fewer than 24 listings match every detail (`exact_total`), listings containing the typed words follow them |
+| `GET /v1/catalogue/live` | The next batch gathered from public sources right now: `q`, `category`, `subcategory`, the same filters, and `cursor` from the previous answer (see [Endless lists](#endless-lists)) |
 | `GET /v1/catalogue/resources/{slug}` | Full resource page data |
 | `GET /v1/catalogue/suggest?q=` | Autocomplete (categories and resources) |
 | `GET /v1/catalogue/interpret?q=` | How a request is turned into filters |
@@ -109,6 +110,27 @@ AND-ed:
 
 Unknown filters, unknown values and wrong types return `400` rather than being
 silently ignored.
+
+### Endless lists
+
+Listing pages keep loading as the visitor scrolls. Saved listings come first. After
+them the site calls `GET /v1/catalogue/live`, which reads the next pages of these
+public APIs and saves what is new:
+
+GitHub, GitLab, Hugging Face (models, datasets, Spaces), MCP Registry, n8n, npm,
+crates.io, Open VSX and Apify.
+
+- Which sources are read depends on the category and the search words (`LOOKUPS` in
+  `app/catalogue/live.py`). At most three are read per batch.
+- The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
+  to continue; it is `null` when every source has run out.
+- When a source asks for a pause, it is left alone until the time it gave. If all of
+  them are pausing, `retry_after` says how many seconds to wait.
+- Source pages are cached for 15 minutes, and the route is rate-limited per IP.
+
+Papers continue the same way from arXiv (`/v1/intel/papers/live`), and community news
+from Hacker News and DEV (`/v1/intel/news/live`, not stored). Releases and hackathons
+end when the saved ones have been shown.
 
 ## Phases 3–5 (freshness, coverage, discovery)
 
@@ -355,6 +377,33 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 - Connector `datagov-datasets` reads US government datasets from the new `catalog.data.gov/search` API (the old CKAN
   `/api/3/action` paths no longer exist). Only an explicit public-domain or CC0 licence URL becomes a licence; any other
   stated licence URL is kept in the attributes and the licence stays unknown.
+
+## Live data, news and keeping it current
+
+**Scheduled updates.** `python -m app.catalogue update --every 60` keeps running. News, prices, trending models and
+datasets, recent MCP servers, new papers, releases and hackathons are read on every pass; the large lists twice a day.
+Without `--every` each step runs once. A source that fails is reported and does not stop the others. The development
+compose file and the Kubernetes manifest both run it as `catalogue-updater`.
+
+**Run the website without a database.** `python -m app.local` serves the read API on port 8000 from an in-memory store
+filled by the same connectors, saved to `backend/.local-data/`. It contains no sample data. The first load takes several
+minutes and pages fill as it goes; `GET /v1/status` shows each source, its count and any error. It is read-only:
+submissions, accounts and network agents need the full backend.
+
+**Sources added.** `huggingface-trending` and `huggingface-datasets-trending` (the Hub's own trending order),
+`mcp-registry-recent` (published or updated in the last 7 days), `github-new` (repositories created in the last 30 days
+with at least 10 stars), and GitHub topics for more of the categories. Parameter counts come from the safetensors
+header the Hub reports, and only for unquantized weights.
+
+**News.** `/news` lists headlines and links from official blogs (`FEEDS`) and independent press (`PRESS`), always
+labelled as one or the other. `GET /v1/intel/announcements?kind=official|press`. `/announcements` shows official posts.
+
+**Releases.** Without `GITHUB_TOKEN`, releases come from each repository's public `releases.atom`. Its date is the entry's
+last update, prereleases are recognised by their tag (`-rc`, `-beta`...), and entries without notes are left out because
+they may be plain tags.
+
+**Trends.** Two lists need no history: the Hub's trending score (dated, used for two days at most) and new repositories by
+average stars per day since creation. Growth over a window still needs two measurements that far apart.
 
 ## Not built yet
 

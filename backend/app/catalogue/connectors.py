@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, AsyncIterator
 
 import httpx
@@ -44,6 +45,27 @@ class IngestStats:
         return {k: v for k, v in self.__dict__.items()}
 
 
+MAX_RATE_WAIT = 120.0
+
+
+def rate_limit_wait(resp: httpx.Response) -> float | None:
+    """Seconds a rate-limited response asks us to wait, or None if it is not a rate limit.
+
+    GitHub answers 403 as well as 429, with ``retry-after`` or ``x-ratelimit-reset``;
+    its documentation says to wait at least a minute when neither is given.
+    """
+    left, after = resp.headers.get("x-ratelimit-remaining"), resp.headers.get("retry-after")
+    if resp.status_code != 429 and not (
+            resp.status_code == 403 and (after or left == "0" or "rate limit" in resp.text[:500].lower())):
+        return None
+    if after and after.isdigit():
+        return float(after) + 1
+    reset = resp.headers.get("x-ratelimit-reset")
+    if left == "0" and reset and reset.isdigit():
+        return max(1.0, float(reset) - datetime.now(UTC).timestamp() + 1)
+    return 60.0
+
+
 class Connector:
     name = "base"
 
@@ -52,10 +74,19 @@ class Connector:
         self.delay = delay
 
     async def _get(self, url: str, params: dict[str, Any] | None = None) -> Any:
-        try:
-            resp = await self.client.get(url, params=params)
-        except httpx.HTTPError as exc:
-            raise SourceUnavailable(f"{self.name}: {exc.__class__.__name__}") from exc
+        for attempt in (1, 2, 3):
+            try:
+                resp = await self.client.get(url, params=params)
+            except httpx.HTTPError as exc:  # a dropped connection should not end a long run
+                if attempt == 3:
+                    raise SourceUnavailable(f"{self.name}: {exc.__class__.__name__}") from exc
+                await asyncio.sleep(2 * attempt)
+                continue
+            wait = rate_limit_wait(resp)
+            if wait is None or wait > MAX_RATE_WAIT or attempt == 3:
+                break
+            log.info("%s: rate limited, waiting %.0fs", self.name, wait)
+            await asyncio.sleep(wait)
         if resp.status_code == 429:
             raise SourceUnavailable(f"{self.name}: rate limited (retry after {resp.headers.get('retry-after', '?')}s)")
         if resp.status_code >= 400:
@@ -87,6 +118,14 @@ PIPELINE_MAP: dict[str, tuple[str, list[str], list[str]]] = {
     "translation": ("Translation", ["translation"], ["text"]),
     "text-classification": ("Classification and extraction", ["classification"], ["text"]),
     "time-series-forecasting": ("Time-series and forecasting", ["forecasting"], []),
+    "any-to-any": ("Multimodal", [], []),
+    "image-to-video": ("Video generation", ["video-generation"], ["video"]),
+    "image-to-image": ("Image generation", ["image-generation"], ["image"]),
+    "text-to-audio": ("Audio generation", [], ["audio"]),
+    "audio-text-to-text": ("Multimodal", [], ["audio", "text"]),
+    "image-to-3d": ("3D generation", [], []),
+    "text-to-3d": ("3D generation", [], []),
+    "robotics": ("Domain-specific", [], []),
 }
 ENGINE_TAGS = {"gguf": "llama.cpp", "transformers": "transformers", "mlx": "mlx", "onnx": "onnx"}
 QUANT_TAGS = {"gguf", "gptq", "awq", "exl2", "mlx"}
@@ -97,6 +136,9 @@ class HuggingFaceModels(Connector):
 
     name = "huggingface"
     API = "https://huggingface.co/api/models"
+    # Fields asked for explicitly: safetensors carries the exact parameter count.
+    EXPAND = ("safetensors", "trendingScore", "tags", "pipeline_tag", "downloads", "likes", "createdAt", "gated",
+              "library_name")
 
     def __init__(self, *args: Any, pipeline_tags: list[str] | None = None, **kwargs: Any):
         super().__init__(*args, **kwargs)
@@ -107,7 +149,8 @@ class HuggingFaceModels(Connector):
         for tag in self.pipeline_tags:
             items = await self._get(
                 self.API,
-                {"pipeline_tag": tag, "sort": "downloads", "direction": "-1", "limit": per_tag, "full": "false"},
+                {"pipeline_tag": tag, "sort": "downloads", "direction": "-1", "limit": per_tag,
+                 "expand[]": list(self.EXPAND)},
             )
             if not isinstance(items, list):
                 raise SourceUnavailable("huggingface: unexpected response shape")
@@ -125,6 +168,9 @@ class HuggingFaceModels(Connector):
         tags = [str(t).lower() for t in item.get("tags") or []]
         license_id = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), None)
         sub, tasks, modalities = PIPELINE_MAP.get(item.get("pipeline_tag") or "", ("Domain-specific", [], []))
+        # Hugging Face has no coding pipeline; publishers say it with a tag or in the model's name.
+        if "chat" in tasks and ("code" in tags or re.search(r"cod(er|ing)\b", str(item.get("id")).lower())):
+            tasks = [*tasks, "coding"]
         engines = sorted({ENGINE_TAGS[t] for t in tags if t in ENGINE_TAGS})
         if item.get("library_name") == "transformers" and "transformers" not in engines:
             engines.append("transformers")
@@ -141,7 +187,13 @@ class HuggingFaceModels(Connector):
         if item.get("gated"):
             attrs["gated"] = True  # weights need the publisher's approval to download
         attrs.update(card_links(tags))
+        attrs.update(trending(item))
+        total = (item.get("safetensors") or {}).get("total") if isinstance(item.get("safetensors"), dict) else None
+        # Packed quantized weights under-report the count, so it is only read from unquantized repositories.
+        if isinstance(total, int) and total > 0 and not quants and attrs.get("base_relation") not in ("quantized", "adapter"):
+            attrs["parameters_b"] = round(total / 1e9, 3 if total < 1e9 else 1)
         org, _, short = model_id.partition("/")
+        size = f"{attrs['parameters_b']:g}B-parameter " if attrs.get("parameters_b") else ""
         released = item.get("createdAt")
         return {
             "name": short,
@@ -149,7 +201,7 @@ class HuggingFaceModels(Connector):
             "resource_type": "models",
             "categories": ["models"],
             "subcategories": [sub],
-            "summary": f"{item.get('pipeline_tag') or 'Model'} model published by {org} on Hugging Face.",
+            "summary": f"{size}{item.get('pipeline_tag') or ''} model published by {org} on Hugging Face.".strip(),
             "publisher": org,
             "website_url": f"https://huggingface.co/{model_id}",
             "download_url": f"https://huggingface.co/{model_id}/tree/main",
@@ -164,6 +216,32 @@ class HuggingFaceModels(Connector):
             "source_url": f"https://huggingface.co/{model_id}",
             "information_status": "extracted",
         }
+
+
+def trending(item: dict[str, Any]) -> dict[str, Any]:
+    """The Hub's own trending score, dated, because it only means something on the day it was read."""
+    score = item.get("trendingScore")
+    out: dict[str, Any] = {}
+    if isinstance(score, (int, float)) and score > 0:
+        out = {"trending_score": int(score), "trending_on": datetime.now(UTC).date().isoformat()}
+    if isinstance(item.get("likes"), int):
+        out["likes"] = item["likes"]
+    return out
+
+
+class HuggingFaceTrending(HuggingFaceModels):
+    """Models trending on the Hub now. This is where newly released models show up first."""
+
+    name = "huggingface-trending"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        items = await self._get(self.API, {"sort": "trendingScore", "direction": "-1", "limit": min(limit, 1000),
+                                           "expand[]": list(self.EXPAND)})
+        if not isinstance(items, list):
+            raise SourceUnavailable("huggingface-trending: unexpected response shape")
+        for item in items:
+            if record := self.map(item):
+                yield record
 
 
 def card_links(tags: list[str]) -> dict[str, Any]:
@@ -191,9 +269,10 @@ class HuggingFaceDatasets(Connector):
 
     name = "huggingface-datasets"
     API = "https://huggingface.co/api/datasets"
+    SORT = "downloads"
 
     async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
-        items = await self._get(self.API, {"sort": "downloads", "direction": "-1", "limit": min(limit, 1000),
+        items = await self._get(self.API, {"sort": self.SORT, "direction": "-1", "limit": min(limit, 1000),
                                            "full": "false"})
         if not isinstance(items, list):
             raise SourceUnavailable("huggingface-datasets: unexpected response shape")
@@ -229,6 +308,7 @@ class HuggingFaceDatasets(Connector):
             return None  # an empty card (no licence, modality or task) is not a useful listing
         attrs["access"] = "gated" if item.get("gated") else "open"
         attrs.update(card_links([t.lower() for t in tags]))
+        attrs.update(trending(item))
         org, _, short = ds_id.partition("/")
         modality = (attrs.get("modalities") or ["data"])[0]
         sub = {"image": "Vision", "audio": "Speech", "video": "Multimodal", "text": "Training"}.get(modality,
@@ -259,6 +339,13 @@ class HuggingFaceDatasets(Connector):
             "source_url": f"https://huggingface.co/datasets/{ds_id}",
             "information_status": "extracted",
         }
+
+
+class HuggingFaceDatasetsTrending(HuggingFaceDatasets):
+    """Datasets trending on the Hub now."""
+
+    name = "huggingface-datasets-trending"
+    SORT = "trendingScore"
 
 
 class UCIDatasets(Connector):
@@ -504,12 +591,16 @@ class MCPRegistry(Connector):
 
     name = "mcp-registry"
     API = "https://registry.modelcontextprotocol.io/v0/servers"
+    RECENT_DAYS: int | None = None
 
     async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
         cursor: str | None = None
         seen = 0
         while seen < limit:
             params: dict[str, Any] = {"limit": min(100, limit - seen)}
+            if self.RECENT_DAYS:
+                since = datetime.now(UTC) - timedelta(days=self.RECENT_DAYS)
+                params["updated_since"] = since.strftime("%Y-%m-%dT%H:00:00Z")
             if cursor:
                 params["cursor"] = cursor
             data = await self._get(self.API, params)
@@ -598,6 +689,13 @@ def _parse_dt(value: Any) -> datetime | None:
         return None
 
 
+class MCPRegistryRecent(MCPRegistry):
+    """Servers published or updated in the MCP Registry during the last week."""
+
+    name = "mcp-registry-recent"
+    RECENT_DAYS = 7
+
+
 class Smithery(Connector):
     """Public MCP server listings from the Smithery registry (``registry.smithery.ai/servers``)."""
 
@@ -653,6 +751,12 @@ class Smithery(Connector):
         }
 
 
+def first_sentence_line(text: str) -> str:
+    """The first line that says something: templates often open with a heading such as "Description"."""
+    lines = [re.sub(r"^[#>*\-\s]+|[*_`]+", "", ln).strip() for ln in text.splitlines()]
+    return next((ln for ln in lines if len(ln.split()) >= 5 or ln.endswith((".", "!", "?"))), "")
+
+
 class N8nTemplates(Connector):
     """Workflow templates from n8n's public template library (``api.n8n.io/api/templates``)."""
 
@@ -671,7 +775,7 @@ class N8nTemplates(Connector):
                 if record:
                     seen += 1
                     yield record
-            if len(data["workflows"]) < rows:
+            if not data["workflows"]:  # a page can hold slightly fewer rows than asked for, so only an empty one ends it
                 break
             page += 1
             await asyncio.sleep(self.delay)
@@ -683,8 +787,7 @@ class N8nTemplates(Connector):
             return None
         nodes = [n.get("displayName") for n in entry.get("nodes") or [] if isinstance(n, dict) and n.get("displayName")]
         nodes = list(dict.fromkeys(nodes))
-        summary = (entry.get("description") or "").strip()
-        summary = summary.removeprefix("Quick overview").strip().split("\n")[0][:500] or name
+        summary = first_sentence_line(entry.get("description") or "")[:500] or name
         user = entry.get("user") or {}
         url = f"https://n8n.io/workflows/{wid}"
         text = (name + " " + " ".join(nodes)).lower()
@@ -905,7 +1008,57 @@ class GitHubTopics(Connector):
         "llm-observability": ("observability", "Tracing"),
         "agent-skills": ("skills", "Skill collections"),
         "ai-coding-assistant": ("coding-agents", "Open-source coding agents"),
+        # A key may add a second topic so that a broad topic stays about AI.
+        "coding-agent": ("coding-agents", "Repository-level agents"),
+        "claude-skills": ("skills", "Skill collections"),
+        "agent-framework": ("frameworks", "Single-agent"),
+        "multi-agent-systems": ("frameworks", "Multi-agent"),
+        "a2a-protocol": ("orchestration", "Agent protocols"),
+        "agent-orchestration": ("orchestration", "Multi-agent orchestration"),
+        "ai-workflow": ("workflows", "Business automation"),
+        "browser-automation topic:ai": ("browsers", "Automation libraries"),
+        "browser-agent": ("browsers", "Autonomous browser agents"),
+        "ai-tools": ("tools", "API integration"),
+        "ocr topic:llm": ("tools", "OCR"),
+        "web-scraping topic:ai": ("tools", "Web scraping"),
+        "low-code topic:ai": ("low-code", "App builders"),
+        "no-code topic:ai": ("low-code", "Visual agent builders"),
+        "integrations topic:ai": ("integrations", "API integration"),
+        "ai-sdk": ("sdks", "TypeScript / JavaScript"),
+        "fine-tuning": ("tooling", "Fine-tuning"),
+        "mlops": ("tooling", "Model development"),
+        "llmops": ("observability", "Production evaluation"),
+        "claude-code-plugin": ("plugins", "Agent plugins"),
+        "vscode-extension topic:ai": ("plugins", "IDE plugins"),
+        "agent-skills topic:cli": ("skill-packaging", "Installers"),
+        "agent-harness": ("harness", "Agent harnesses"),
+        "sandbox topic:ai-agents": ("harness", "Sandboxing"),
+        "local-llm": ("local-inference", "Local runtimes"),
+        "prompt-injection": ("security", "Prompt injection"),
+        "llm-security": ("security", "Model security"),
+        "guardrails": ("security", "Guardrails"),
+        "llm-gateway": ("providers", "Model APIs"),
+        "distributed-training": ("compute", "Distributed training"),
+        "gpu topic:llm": ("compute", "Accelerators"),
+        "paper topic:llm": ("research", "Implementations"),
+        "chat-ui": ("ui", "Chat UI"),
+        "generative-ui": ("ui", "Generative UI"),
+        "agent-memory": ("memory", "Long-term"),
+        "ai-memory": ("memory", "Long-term"),
+        "speech-recognition": ("voice", "Speech recognition"),
+        "text-to-speech": ("voice", "Speech synthesis"),
+        "voice-ai": ("voice", "Real-time voice"),
     }
+    CREATED_DAYS: int | None = None
+    MIN_STARS = 0
+
+    def query(self, topic: str) -> str:
+        q = f"topic:{topic} archived:false"
+        if self.CREATED_DAYS:
+            q += f" created:>{(datetime.now(UTC) - timedelta(days=self.CREATED_DAYS)).date().isoformat()}"
+        if self.MIN_STARS:
+            q += f" stars:>={self.MIN_STARS}"
+        return q
 
     def __init__(self, client: httpx.AsyncClient | None = None, *, delay: float = 6.5,
                  topics: list[str] | None = None):
@@ -920,13 +1073,20 @@ class GitHubTopics(Connector):
 
     async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
         per_topic = max(1, limit // len(self.topics))
-        seen = 0
+        seen, failed, asked = 0, [], False
         for topic in self.topics:
             page, got = 1, 0
             while got < per_topic and seen < limit and page <= 10:
                 n = min(100, per_topic - got)
-                data = await self._get(self.API, {"q": f"topic:{topic} archived:false", "sort": "stars",
-                                                  "order": "desc", "per_page": n, "page": page})
+                if asked:  # one pause between requests keeps within the search limit
+                    await asyncio.sleep(self.delay)
+                asked = True
+                try:
+                    data = await self._get(self.API, {"q": self.query(topic), "sort": "stars",
+                                                      "order": "desc", "per_page": n, "page": page})
+                except SourceUnavailable as exc:  # one topic failing must not hide the topics after it
+                    failed.append(f"{topic} ({exc})")
+                    break
                 items = data.get("items") if isinstance(data, dict) else None
                 if not isinstance(items, list):
                     raise SourceUnavailable("github: unexpected response shape")
@@ -939,15 +1099,16 @@ class GitHubTopics(Connector):
                 if len(items) < n:
                     break
                 page += 1
-                await asyncio.sleep(self.delay)
-            await asyncio.sleep(self.delay)
+        if failed:
+            raise SourceUnavailable(f"{self.name}: {len(failed)} of {len(self.topics)} topics failed: "
+                                    + "; ".join(failed[:5]))
 
     @classmethod
-    def map(cls, repo: dict[str, Any], topic: str) -> dict[str, Any] | None:
+    def map(cls, repo: dict[str, Any], topic: str, place: tuple[str, str] | None = None) -> dict[str, Any] | None:
         full = repo.get("full_name")
         if not full or repo.get("fork") or repo.get("archived") or repo.get("private"):
             return None
-        category, sub = cls.TOPICS[topic]
+        category, sub = place or cls.TOPICS[topic]
         spdx = ((repo.get("license") or {}).get("spdx_id") or "").lower()
         homepage = repo.get("homepage") or None
         return {
@@ -971,6 +1132,14 @@ class GitHubTopics(Connector):
             "information_status": "extracted",
             "released_at": _parse_dt(repo.get("created_at")),
         }
+
+
+class GitHubNew(GitHubTopics):
+    """Repositories created in the last 30 days that already have stars, per topic."""
+
+    name = "github-new"
+    CREATED_DAYS = 30
+    MIN_STARS = 10
 
 
 class NpmPackages(Connector):
@@ -1006,13 +1175,24 @@ class NpmPackages(Connector):
                 offset += size
                 await asyncio.sleep(self.delay)
 
+    @staticmethod
+    def maker(name: str, username: str | None, repo: str | None) -> str | None:
+        """Who publishes a package. npm names the robot when a release is automated, so
+        that is replaced by the package's scope or the owner of its repository."""
+        if username and username.lower() not in ("github actions", "github-actions", "gitlab ci/cd"):
+            return username
+        if name.startswith("@"):
+            return name.split("/")[0].lstrip("@")
+        owner = re.match(r"https://(?:github|gitlab)\.com/([^/]+)/", repo or "")
+        return owner.group(1) if owner else None
+
     @classmethod
-    def map(cls, obj: dict[str, Any], keyword: str) -> dict[str, Any] | None:
+    def map(cls, obj: dict[str, Any], keyword: str, place: tuple[str, str] | None = None) -> dict[str, Any] | None:
         pkg = obj.get("package") or {}
         name = pkg.get("name")
         if not name or (obj.get("flags") or {}).get("deprecated") or (obj.get("flags") or {}).get("insecure"):
             return None
-        category, sub = cls.KEYWORDS[keyword]
+        category, sub = place or cls.KEYWORDS[keyword]
         links = pkg.get("links") or {}
         repo = links.get("repository") or ""
         repo = normalize_url(repo.removeprefix("git+")) if repo else None
@@ -1031,7 +1211,7 @@ class NpmPackages(Connector):
             "categories": [category],
             "subcategories": [sub],
             "summary": (pkg.get("description") or "").strip()[:500],
-            "publisher": ((pkg.get("publisher") or {}).get("username")) or name.split("/")[0].lstrip("@"),
+            "publisher": cls.maker(name, (pkg.get("publisher") or {}).get("username"), repo),
             "repo_url": repo,
             "website_url": homepage if homepage and homepage.startswith("https://") and homepage != repo else None,
             "package": {"npm": name},
@@ -1050,11 +1230,13 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceTrending, HuggingFaceDatasets, HuggingFaceDatasetsTrending, MCPRegistry, MCPRegistryRecent, Smithery, N8nTemplates, GitHubTopics, GitHubNew, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.
-SNAPSHOT_METRIC = {"huggingface": "hf_downloads", "huggingface-datasets": "hf_downloads", "npm": "npm_downloads"}
+SNAPSHOT_METRIC = {"huggingface": "hf_downloads", "huggingface-trending": "hf_downloads",
+                   "huggingface-datasets": "hf_downloads", "huggingface-datasets-trending": "hf_downloads",
+                   "github": "github_stars", "github-new": "github_stars", "npm": "npm_downloads"}
 
 
 async def ingest(db: AsyncSession, connector: Connector, limit: int = 200) -> IngestStats:

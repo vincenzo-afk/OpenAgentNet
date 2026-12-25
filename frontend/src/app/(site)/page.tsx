@@ -2,6 +2,8 @@ import Link from "next/link";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { getCategories, getHighlights } from "@/lib/catalogue";
+import { getAnnouncements, varied } from "@/lib/intel";
+import { LiveNow } from "@/components/intel/LiveNow";
 import { AgentField, CountUp, Reveal, Scramble, TiltCard } from "@/components/site/Effects";
 
 const VERBS = ["Register", "Discover", "Negotiate", "Orchestrate", "Remember", "Sign", "Trust"];
@@ -62,6 +64,7 @@ const TOOLS = [
   { href: "/compare?slugs=ollama,llama-cpp,vllm", title: "Compare side by side", body: "Licence, pricing, maintenance and specs for up to four resources. Differences marked." },
   { href: "/collections", title: "Collections", body: "Hand-picked sets: AI on a laptop, a coding setup, self-hosted RAG, safe agents." },
   { href: "/stack", title: "Build a stack", body: "Pick a goal. Get a model, runtime, tools and guardrails that fit together." },
+  { href: "/news", title: "AI news", body: "Headlines from AI labs' own blogs and independent press, newest first, linked to the original." },
   { href: "/new", title: "New this week", body: "Models, tools and MCP servers by their real release dates, plus fresh papers and releases." },
   { href: "/research", title: "Research papers", body: "Recent arXiv papers by topic, with the authors' code links and citation counts." },
   { href: "/releases", title: "Release tracker", body: "Published releases of frameworks and engines, with breaking-change notes flagged." },
@@ -89,7 +92,9 @@ const STEPS = [
 ];
 
 export default async function Landing() {
-  const [cats, highlights] = await Promise.all([getCategories(), getHighlights()]);
+  const [cats, highlights, news] = await Promise.all([getCategories(), getHighlights(), getAnnouncements({}, "official")]);
+  const headlines = varied(news?.items ?? []).slice(0, 10).map((n) => `${n.publisher}: ${n.title}`);
+  const ticker = headlines.length >= 5 ? [...headlines, ...headlines] : [...VERBS, ...VERBS, ...VERBS, ...VERBS];
   const featured = FEATURED.map((slug) => cats?.categories.find((c) => c.slug === slug)).filter(
     (c): c is NonNullable<typeof c> => Boolean(c),
   );
@@ -134,16 +139,18 @@ export default async function Landing() {
         </div>
       </section>
 
-      {/* MARQUEE */}
-      <div className="s-marquee" aria-hidden>
+      {/* MARQUEE: the latest headlines, listed with links in the section below */}
+      <div className={headlines.length >= 5 ? "s-marquee s-marquee-news" : "s-marquee"} aria-hidden>
         <div className="s-marquee-track">
-          {[...VERBS, ...VERBS, ...VERBS, ...VERBS].map((v, i) => (
+          {ticker.map((v, i) => (
             <span key={i}>
               {v} <i>✦</i>
             </span>
           ))}
         </div>
       </div>
+
+      <LiveNow />
 
       {/* CATALOGUE */}
       <section className="s-section" id="catalogue">

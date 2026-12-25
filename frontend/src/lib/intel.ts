@@ -148,6 +148,26 @@ export interface Trends {
   research_topics: { topic: string; name: string; papers: number; previous_window: number; change_pct: number | null }[];
   platform_engagement: { slug: string; name: string; resource_type: string; clicks: number; previous_window: number }[];
   losing_activity: { slug: string; name: string; resource_type: string; status: string; checked_at: string | null }[];
+  hub_trending?: {
+    slug: string;
+    name: string;
+    resource_type: string;
+    publisher: string | null;
+    score: number;
+    read_on: string;
+    likes: number | null;
+    released_at: string | null;
+  }[];
+  breakout_repositories?: {
+    slug: string;
+    name: string;
+    resource_type: string;
+    summary: string;
+    stars: number;
+    age_days: number;
+    stars_per_day: number;
+    created_at: string;
+  }[];
   emerging_model_families: { base_model: string; new_derivatives: number }[];
 }
 export const getTrends = (q: string) => get<Trends>(`/intel/trends${q}`, 1800);
@@ -270,6 +290,15 @@ export const getFamily = (base: string) =>
     completeness: string;
   }>(`/intel/model-history/family?base=${encodeURIComponent(base)}`, 1800);
 
+/** "3 h ago" for anything from the last two days, otherwise the date. Rendered on the server, refreshed with the page. */
+export function ago(iso: string | null | undefined): string {
+  if (!iso) return "date not stated";
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 0 || min >= 48 * 60) return day(iso);
+  if (min < 60) return `${Math.max(1, min)} min ago`;
+  return `${Math.round(min / 60)} h ago`;
+}
+
 export function day(iso: string | null | undefined): string {
   if (!iso) return "date not stated";
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -325,15 +354,22 @@ export interface AnnouncementRow {
   publisher: string;
   title: string;
   url: string;
-  feed_url: string;
+  kind?: "official" | "press" | "community";
+  feed_url?: string;
   published_at: string | null;
   discovered_at: string;
 }
-export const getAnnouncements = (params: Search) =>
+export const getAnnouncements = (params: Search, kind?: string) =>
   get<{ items: AnnouncementRow[]; total: number; page: number; per_page: number; publishers: string[] }>(
-    `/intel/announcements${qs(params, ["publisher", "q", "page"])}`,
-    900,
+    `/intel/announcements${qs(params, ["publisher", "q", "page"], { kind })}`,
+    300,
   );
+
+/** Newest first, with at most `max` per publisher, so one busy blog cannot fill a short list. */
+export function varied<T extends { publisher: string }>(rows: T[], max = 2): T[] {
+  const n: Record<string, number> = {};
+  return rows.filter((r) => (n[r.publisher] = (n[r.publisher] ?? 0) + 1) <= max);
+}
 
 export type SecurityReport = {
   slug: string;

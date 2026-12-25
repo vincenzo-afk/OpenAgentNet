@@ -16,8 +16,10 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "
 
 export default async function HardwarePage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const device = DEVICES.includes(one(params.device)) ? one(params.device) : "";
-  const ram = Number(one(params.ram_gb));
+  // With nothing entered yet, show what an ordinary 16 GB computer can run.
+  const example = !params.device && !params.ram_gb;
+  const device = example ? "cpu" : DEVICES.includes(one(params.device)) ? one(params.device) : "";
+  const ram = example ? 16 : Number(one(params.ram_gb));
   const vram = Number(one(params.vram_gb));
   const task = TASKS.includes(one(params.task)) ? one(params.task) : "";
   let data = null;
@@ -74,6 +76,7 @@ export default async function HardwarePage({ searchParams }: { searchParams: Pro
       {data && (
         <section aria-label="Models that fit">
           <p className="s-count">
+            {example && "Example: a 16 GB computer with no GPU. "}
             About {data.usable_memory_gb} GB usable · models up to ~{data.max_parameters_b}B parameters at 4-bit.
           </p>
           <p className="s-note">{data.assumptions}</p>

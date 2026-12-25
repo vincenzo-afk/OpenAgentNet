@@ -21,7 +21,7 @@ from app.catalogue.identity import (
     verification_summary,
 )
 from app.catalogue import semantic
-from app.catalogue.query import ParsedQuery, parse_query
+from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, validate_attributes
 from app.models.catalogue import (
     CatalogueRelation,
@@ -255,9 +255,21 @@ async def search(
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
         relaxed = True
 
+    exact_total, order = total, _order(sort, score)
+    if 0 < total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
+        # Many listings do not state every attribute: after the exact matches, list those with the typed words.
+        broad = ParsedQuery(text=words, category=category, filters=dict(filters or {}), ranges=dict(ranges or {}))
+        broad_conds, broad_score = build_conditions(broad, subcategory=subcategory)
+        exact = and_(*conds)
+        conds = [or_(exact, and_(*broad_conds))]
+        total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
+        order = _order(sort, broad_score)
+        if sort == "relevance":
+            order.insert(0, case((exact, 1), else_=0).desc())
+
     rows = (
         await db.execute(
-            select(R).where(*conds).order_by(*_order(sort, score)).offset((page - 1) * per_page).limit(per_page)
+            select(R).where(*conds).order_by(*order).offset((page - 1) * per_page).limit(per_page)
         )
     ).scalars().all()
 
@@ -265,6 +277,7 @@ async def search(
         "query": parsed.to_dict(),
         "relaxed": relaxed,
         "total": total,
+        "exact_total": exact_total,
         "page": page,
         "per_page": per_page,
         "pages": (total + per_page - 1) // per_page,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue.identity import slugify, verification_summary
@@ -103,7 +103,8 @@ async def hardware_match(
         R.hidden.is_(False),
         R.categories.contains(["models"]),
         range_condition("parameters_b", None, max_params),
-        facet_condition("hardware", [device]),
+        # A listing that states its hardware must include this device; one that states none is judged on memory alone.
+        or_(~R.attributes.has_key("hardware"), facet_condition("hardware", [device])),
     ]
     if task:
         conds.append(facet_condition("tasks", [task]))

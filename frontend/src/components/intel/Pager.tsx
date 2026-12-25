@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Search } from "@/lib/intel";
 
 function href(base: string, params: Search, set: Record<string, string | undefined>) {
@@ -40,6 +41,19 @@ export function Chips({
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** Rows of choices most people do not need, folded behind one line until one is in use. */
+export function MoreFilters({ label = "More filters", active, children }: { label?: string; active: number; children: ReactNode }) {
+  return (
+    <details className="s-more-filters" open={active > 0}>
+      <summary>
+        {label}
+        {active > 0 && ` (${active})`}
+      </summary>
+      <div>{children}</div>
+    </details>
   );
 }
 
