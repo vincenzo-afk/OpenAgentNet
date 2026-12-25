@@ -344,6 +344,38 @@ for _b, (_m, _u) in PAPERS.items():
     _track(_b, "paperswithcode", _m.lstrip("<"), _u, "community", "low" if _m[0] == "<" else "high",
            "As the papers report it, up to July 2025. Papers may train and test in different ways.")
 
+# The parts of a test whose source publishes a score for each of them, all in per cent: track | column=label, ...
+PARTS: dict[str, dict[str, str]] = {t: dict(p.split("=") for p in cols.split(";")) for t, cols in (x.split("|") for x in """
+bfcl@bfcl|Non-Live Simple AST=Simple;Non-Live Multiple AST=Multiple;Non-Live Parallel AST=Parallel;Non-Live Parallel Multiple AST=Parallel multiple;Live Acc=Real requests;Multi Turn Acc=Conversation;Web Search Acc=Web search;Memory Acc=Memory;Relevance Detection=Relevance;Irrelevance Detection=Irrelevance
+livebench@epoch-collected|Reasoning average=Reasoning;Coding average=Coding;Mathematics average=Math;Data analysis average=Data;Language average=Language;IF Average=Instructions
+balrog@epoch-collected|BabyAI progress=BabyAI;Crafter progress=Crafter;TextWorld progress=TextWorld;BabaIsAI progress=Baba Is AI;MiniHack progress=MiniHack;NetHack progress=NetHack
+cl-bench@epoch-collected|Domain knowledge reasoning score=Knowledge;Rule system application score=Rules;Procedural task execution score=Procedures;Empirical discovery & simulation score=Discovery
+cl-bench-life@epoch-collected|Communication & social interactions score=Conversations;Fragmented information & revisions score=Fragments;Behavioral records & activity trails score=Records
+frontierswe@epoch-collected|Implementation=Implementation;Performance=Performance;Research=Research
+gbaeval@epoch-collected|Replay score=Replay;Procedural score=Procedural;Audio score=Audio
+spatialviz-bench@epoch-collected|Mental Rotation score=Rotation;Mental Folding score=Folding;Visual Penetration score=Penetration;Mental Animation score=Animation
+mindcube@epoch-collected|Rotation score=Rotation;Among score=Among;Around score=Around
+video-mme@epoch-collected|Short videos (no subtitles)=Short;Medium videos (no subtitles)=Medium;Long videos (no subtitles)=Long
+mmmu@openvlm|Art & Design=Art;Business=Business;Science=Science;Health & Medicine=Medicine;Humanities & Social Science=Humanities;Tech & Engineering=Engineering
+mathvista@openvlm|ALG=Algebra;ARI=Arithmetic;GEO=Geometry;LOG=Logic;NUM=Numbers;SCI=Science;STA=Statistics
+mmstar@openvlm|coarse perception=Overview;fine-grained perception=Details;instance reasoning=Objects;logical reasoning=Logic;math=Math;science & technology=Science
+mmbench@openvlm|AR=Attributes;CP=Overview;FP-C=Several objects;FP-S=One object;LR=Logic;RR=Relations
+blink@openvlm|Art_Style=Art style;Counting=Counting;Forensic_Detection=Forensics;Functional_Correspondence=Function;IQ_Test=IQ test;Jigsaw=Jigsaw;Multi-view_Reasoning=Viewpoints;Object_Localization=Location;Relative_Depth=Depth;Relative_Reflectance=Reflectance;Semantic_Correspondence=Meaning;Spatial_Relation=Space;Visual_Correspondence=Matching;Visual_Similarity=Similarity
+""".strip().splitlines())}
+
+# What people reached, only where the paper of the test says so in its summary: benchmark | per cent | paper
+HUMANS: dict[str, dict[str, Any]] = {b: {"score": float(s), "url": f"https://arxiv.org/abs/{u}"} for b, s, u in (x.split("|") for x in """
+hellaswag|95|1905.07830
+winogrande|94|1907.10641
+piqa|95|1911.11641
+boolq|90|1905.10044
+openbookqa|92|1809.02789
+triviaqa|80|1705.03551
+osworld|72.36|2404.07972
+blink|95.7|2404.12390
+""".strip().splitlines())}
+CHANGED = {"epoch": "2026-12-25T18:00", "epoch-collected": "2026-12-25T18:00", "bfcl": "2026-12-25T18:00", "openvlm": "2026-12-25T18:00"}  # a reader that learned something new reads again
+
 # Makers whose Hugging Face account and own model names are the same thing, so that "Qwen/Qwen3-8B" and "Qwen3-8B" are one model.
 KNOWN_ORGS = {x.lower(): m for x, m in (p.split("=") for p in """
 openai=OpenAI|anthropic=Anthropic|google=Google|meta-llama=Meta|facebook=Meta|meta-models=Meta|mistralai=Mistral AI|Qwen=Alibaba|deepseek-ai=DeepSeek|microsoft=Microsoft

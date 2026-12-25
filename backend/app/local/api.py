@@ -30,7 +30,7 @@ from app.profiles.relay import MemoryRelay
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
-from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
+from app.catalogue.identity import VERIFICATION_CHECKS, WORD, fold, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS, COMMON_FACETS
 from app.core.rate_limit import SecurityHeadersMiddleware
@@ -104,7 +104,7 @@ def _paged(items: list[Any], page: int, per_page: int) -> dict[str, Any]:
 
 
 def _words(text: str) -> list[str]:
-    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", text.lower())]
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in WORD.findall(fold(text.lower()))]
 
 
 # --------------------------------------------------------------- catalogue --
@@ -140,30 +140,61 @@ class _Close:
         return self.matcher.ratio() if wanted or self.matcher.quick_ratio() >= 0.75 else 0.0
 
 
-def _score(r: Row, text: str, words: list[str], close: _Close) -> float:
-    """Above zero when the listing matches: every word is present, or the name is close to what was typed."""
-    name = r.name.lower()
-    hay = r.search_text or ""  # the store keeps it in lower case
-    present = all(w in hay or w in name for w in words)
-    similar = close.ratio(name, present)
-    if not present and similar < 0.75:
-        return 0
-    s = 1 + 2 * similar + 2 * sum(w in name for w in words) / max(1, len(words))
+FEW = 24  # with fewer results than this, names that are merely close to what was typed count too
+DOES = 9.0  # what does the asked-for job ranks with the names that match, and among itself by how much it is used
+
+
+def _score(name: str, r: Row, text: str, words: list[str], close: _Close) -> float:
+    s = 1 + 2 * close.ratio(name, True) + 2 * sum(w in name for w in words) / max(1, len(words))
     s += 5 * (name == text) + 1.5 * name.startswith(text) + 0.5 * (r.source == "editorial")
-    return s + math.log10(1 + (r.popularity or 0)) / 6
+    return s + math.log10(1 + facts.standing(r.source, r.popularity)) / 3
+
+
+def _does(r: Row, does: dict[str, list[str]]) -> bool:
+    attrs = r["attributes"]
+    stated = any(attrs.get(k) for k in does if k != "subcategories")  # what a listing states itself decides; its topics only where it states nothing
+    for key, wanted in does.items():
+        have = attrs.get(key) or () if key != "subcategories" else () if stated else r["subcategories"] or ()
+        if any(w in have for w in wanted):
+            return True
+    return False
+
+
+def _found(lines: list[tuple[str, str, Row]], text: str, does: dict[str, list[str]], either: bool) -> list[tuple[float, Row]]:
+    """The listings that hold every word, best first by score. ``does`` narrows them, or adds to them when ``either`` is set."""
+    words, close = _words(text), _Close(text)
+    hits = lines
+    for w in sorted(words, key=len, reverse=True):  # the longest word leaves the fewest for the others
+        hits = [x for x in hits if w in x[1]]
+    out = [(_score(name, r, text, words, close), r) for name, _, r in hits] if words else [(1.0, r) for _, _, r in hits]
+    if words and len(out) < FEW:
+        have = {r.slug for _, r in out}
+        out += [(_score(name, r, text, words, close), r) for name, _, r in lines if close.ratio(name, False) >= 0.75 and r.slug not in have]
+    if does and either:
+        score = {r.slug: s for s, r in out}
+        job = [r for _, _, r in lines if _does(r, does)]
+        better = {r.slug: max(score.get(r.slug, 0), DOES + math.log10(1 + facts.standing(r.source, r.popularity)) / 2) for r in job}
+        out = [(s, r) for s, r in out if r.slug not in better] + [(better[r.slug], r) for r in job]
+    elif does:
+        out = [(s, r) for s, r in out if _does(r, does)]
+    return out
 
 
 def _match(parsed: ParsedQuery, subcategory: str | None,
            near: dict[str, list[Row]] | None = None) -> list[tuple[float, Row]]:
     """Matching listings with their score. ``near`` collects those that miss by a single filter, under its name:
     they are what that filter's other options would add."""
-    text, out = parsed.text.lower(), []
-    words, close = _words(text), _Close(text)
+    text, out = fold(parsed.text.lower()), []
     pool = store.by_category.get(parsed.category, {}) if parsed.category else store.resources
     filters, ranges = [(k, v) for k, v in parsed.filters.items() if v], list(parsed.ranges.items())
-    if not (words or filters or ranges or subcategory):
-        return [(1.0, r) for r in pool.values()]
-    for r in list(pool.values()):
+    if text or parsed.does:
+        lines = [store.lines[slug] for slug in pool] if parsed.category else list(store.lines.values())
+        found = _found(lines, text, parsed.does, not parsed.category)
+    else:
+        found = [(1.0, r) for r in pool.values()]
+    if not (filters or ranges or subcategory):
+        return found
+    for s, r in found:
         if not all(_in_range(r, k, lo, hi) for k, (lo, hi) in ranges):
             continue
         missed = [k for k, v in filters if not _has(r, k, v)]
@@ -171,10 +202,9 @@ def _match(parsed: ParsedQuery, subcategory: str | None,
             missed.append("subcategory")
         if missed and (near is None or len(missed) > 1):
             continue
-        s = _score(r, text, words, close) if words else 1.0
-        if s and missed:
+        if missed:
             near.setdefault(missed[0], []).append(r)
-        elif s:
+        else:
             out.append((s, r))
     return out
 
@@ -278,7 +308,8 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         rows.sort(key=lambda x: (x[0] >= 100, all(w in x[1].name.lower() for w in typed),
                                  facts.fit_score(x[1].attributes.get("parameters_b") or 0, x[1].popularity)), reverse=True)
     else:
-        rows.sort(key=lambda x: (x[0], facts.standing(x[1].source, x[1].popularity)), reverse=True)
+        kind = parsed.category if not parsed.text else None  # looking through a kind: things of that kind before those that also belong to it
+        rows.sort(key=lambda x: (x[0], x[1].resource_type == kind, facts.standing(x[1].source, x[1].popularity)), reverse=True)
     out = _paged([r for _, r in rows], max(1, page), min(max(1, per_page), 50))
     result = {**out, "items": [card(r) for r in out["items"]], "query": parsed.to_dict(), "relaxed": relaxed,
               "exact_total": exact_total,

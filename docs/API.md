@@ -571,10 +571,11 @@ Published benchmark results, read-only. How they are collected and compared is i
 | `GET /v1/arena` | Counts, sources with their licences, and the leaders of every category |
 | `GET /v1/arena/categories/{category}` | One ranking with its method and the tests behind it |
 | `GET /v1/arena/benchmarks` | Every benchmark (`q`, `category`, `tier`, `page`) |
-| `GET /v1/arena/benchmarks/{slug}` | One benchmark with its ranking. `track` picks the source, `every=true` lists every run instead of the best one per model |
+| `GET /v1/arena/benchmarks/{slug}` | One benchmark with its ranking. `track` picks the source, `every=true` lists every run instead of the best one per model. `wheel` holds the leaders' scores per part, `climb` the best score over time |
 | `GET /v1/arena/models` | Models with results (`category`, `sort=results\|new\|name\|price\|size`, `page`) |
-| `GET /v1/arena/models/{slug}` | One model: every result, its place, earlier results, speed, price |
-| `GET /v1/arena/compare?ids=a,b` | Two to six models, only on tests they share |
+| `GET /v1/arena/models/{slug}` | One model: every result, its place, earlier results, speed, price, and `wheels` (scores from 0 to 100 per test, kind or part) |
+| `GET /v1/arena/compare?ids=a,b` | Two to six models, only on tests they share, with `wheels` for them |
+| `GET /v1/arena/progress` | The best score of every benchmark over time, with what people reach where the test's paper states it |
 | `GET /v1/arena/costs/{track}` | Score against what the run cost, where the source states a cost |
 | `GET /v1/arena/speed` | Measured speeds (`unit`, `hardware`, `precision`, `q`) |
 | `GET /v1/arena/lookup?hf=&name=` | The arena page of a model known by its Hugging Face id or name |

@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.catalogue.identity import WORD, fold
 from app.catalogue.taxonomy import CATEGORIES
 
 # Longest phrases first so "coding agents" wins over "agents".
@@ -100,6 +101,9 @@ _REWRITES = [(_asks_for(_PICTURE, "(?:text|image|prompt)"), " image generation "
              (re.compile(r"\b(?:text|txt)[- ]?(?:to|2)[- ]?(?:speech|voice|audio)\b|\b(?:speech|voice) (?:synthesis|generat(?:ion|or|ing))\b"), " text to speech "),
              (re.compile(r"\b(?:speech|voice|audio)[- ]?(?:to|2)[- ]?text\b|\bspeech recognition\b|\btranscrib(?:e|er|ing)\b"), " speech to text ")]
 
+SPOKEN = {"speech to text": {"tasks": ["stt"], "functions": ["stt"], "subcategories": ["speech-recognition", "speech-to-text"]},
+          "text to speech": {"tasks": ["tts"], "functions": ["tts"], "subcategories": ["speech-synthesis", "text-to-speech"]}}
+
 # Which facets make sense for which categories; filters outside the chosen
 # category are dropped rather than producing empty results.
 _FACET_CATEGORIES: dict[str, set[str]] = {}
@@ -132,6 +136,9 @@ class ParsedQuery:
     filters: dict[str, list[Any]] = field(default_factory=dict)
     ranges: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)
     terms: list[str] = field(default_factory=list)
+    # What the things looked for do, beyond the words: facts and topics, any of which is enough. Inside one kind this narrows the
+    # results; without a kind it adds what does the job under another name ("image generator" also finds image models).
+    does: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def understood(self) -> bool:
@@ -160,7 +167,7 @@ BROADEN_BELOW = 24
 
 def typed_words(raw: str) -> str:
     """The words as typed, without filler such as "best" or "for"."""
-    return " ".join(w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", (raw or "").lower()) if w not in _STOP)
+    return " ".join(w for w in WORD.findall(fold((raw or "").lower())) if w not in _STOP)
 
 
 def _tidy(text: str) -> str:
@@ -232,7 +239,7 @@ def _remove_models_word(text: str) -> str:
 
 
 def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
-    typed = _tidy((raw or "").lower())
+    typed = _tidy(fold((raw or "").lower()))
     text = _settle(typed)
     parsed = ParsedQuery(text="", category=category)
     extra_terms: list[str] = []
@@ -255,9 +262,14 @@ def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
             wants_model = re.search(r"\bmodels?\b", text)
             parsed.category = "models" if wants_model else "voice"
             text = _remove_models_word(text) if wants_model else text.replace(spoken, " ")
+            if not wants_model:
+                parsed.does = SPOKEN[spoken]
         else:
             parsed.category, text = find_category(text)
             if parsed.category is None:
+                kind, rest = wish(typed)
+                if kind and not typed_words(rest):
+                    parsed.does = {"tasks": [f"{kind}-generation"], "subcategories": [f"{kind}-generation"]}
                 text = typed  # apps, skills and connectors make images too: search all of them by the words
     m = _SIZE.search(text)
     if m and (parsed.category in (None, "models")):
@@ -303,7 +315,7 @@ def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
             if parsed.category not in _FACET_CATEGORIES.get(key, set()):
                 parsed.ranges.pop(key)
 
-    words = [w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", text) if w not in _STOP]
+    words = [w for w in WORD.findall(text) if w not in _STOP]
     parsed.terms = words + extra_terms
     parsed.text = " ".join(parsed.terms)
     return parsed

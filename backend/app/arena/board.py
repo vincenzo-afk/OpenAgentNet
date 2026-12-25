@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from statistics import median
 from typing import Any
 
 from app.arena import registry as reg
@@ -60,6 +61,7 @@ class Board:
         self.count = 0
         self._orders: dict[str, list[Doc]] = {}
         self._overview: Doc | None = None
+        self._progress: list[Doc] | None = None
         labels: dict[str, Counter[str]] = defaultdict(Counter)
         makers: dict[str, Counter[str]] = defaultdict(Counter)
         for r in rows:
@@ -290,7 +292,9 @@ class Board:
         rows = [r for r in rows if self._wanted(r["key"], **filters)] if filters else rows
         out = _paged(rows, page, per_page)
         out["items"] = [self.row(r) for r in out["items"]]
-        return {**out, "benchmark": {**reg.benchmarks()[slug], "status": "evaluated" if tracks else "not-evaluated"}, "tracks": [self.track_card(t) for t in tracks], "track": chosen,
+        leaders = [r["key"] for r in rows if r.get("rank") and r.get("parts")][:10] if chosen and not every else []
+        climb = next((p for p in self.progress() if p["track"] == chosen), None)
+        return {**out, "wheel": self._parts_wheel(chosen, leaders) if leaders else None, "climb": climb, "benchmark": {**reg.benchmarks()[slug], "status": "evaluated" if tracks else "not-evaluated"}, "tracks": [self.track_card(t) for t in tracks], "track": chosen,
                 "makers": makers, "counts": counts, "has_costs": bool(chosen and len(self._points(chosen)) >= 5)}
 
     def model_list(self, *, category: str = "", sort: str = "results", page: int = 1, per_page: int = 50, **filters: Any) -> Doc:
@@ -328,7 +332,7 @@ class Board:
         solid = [p for p in places if p["percentile"] is not None and p["of"] >= MIN_FIELD]
         low = [p for p in reversed(solid) if p["percentile"] < 35]
         return {**self.models[key], "standing": places, "strengths": [p["track"]["id"] for p in solid if p["percentile"] >= 80][:5], "weaknesses": [p["track"]["id"] for p in low[:5]],
-                "missing": self._not_tested(key),
+                "missing": self._not_tested(key), "wheels": self.wheels([key]),
                 "speeds": [self.speed_row(r, False) for r in self.speed_by_model.get(key, ())][:40],
                 "history": [{**self.row(r, False), "benchmark": self.facts_of(r["track"])["name"], "unit": reg.TRACKS[r["track"]]["unit"], "gone_at": r.get("gone_at")}
                             for r in sorted(self.history.get(key, ()), key=lambda r: str(r.get("gone_at")), reverse=True) if r["track"] in reg.TRACKS][:50]}
@@ -339,6 +343,96 @@ class Board:
         if not have & {"chat", "reasoning", "language"}:
             return []
         return [c["name"] for c in reg.CATEGORIES.values() if c["core"] and c["family"] in ("Language", "Code", "Agents") and c["slug"] not in have]
+
+    # ----------------------------------------------------------- charts --
+    @staticmethod
+    def _wheel(ident: str, name: str, note: str, spokes: list[Doc], series: list[Doc]) -> Doc:
+        return {"id": ident, "name": name, "note": note, "spokes": spokes, "series": series}
+
+    def _middle(self, columns: list[list[float]]) -> Doc:
+        return {"slug": None, "name": "The middle model", "values": [round(median(c), 1) if c else None for c in columns]}
+
+    def _parts_wheel(self, track: str, keys: Iterable[str], middle: bool = False) -> Doc | None:
+        """The parts of one test, for models whose best result comes with them."""
+        have = {r["key"]: r["parts"] for r in self.tracks.get(track, ()) if r.get("parts")}
+        mine = [k for k in keys if k in have]
+        if not mine:
+            return None
+        # a part that none of them was tested on is no spoke
+        names = [n for n in reg.PARTS.get(track, {}).values() if any(n in have[k] for k in mine)]
+        if len(names) < 3:
+            return None
+        series = [{"slug": k, "name": self.models[k]["name"], "values": [have[k].get(n) for n in names]} for k in mine]
+        if middle and len(have) >= MIN_FIELD:
+            series.append(self._middle([[p[n] for p in have.values() if n in p] for n in names]))
+        card = self.track_card(track)
+        return self._wheel(track, card["name"], f"The parts of {card['name']}, in per cent. Source: {card['source_name']}.", [{"name": n} for n in names], series)
+
+    def _tests_wheel(self, keys: list[str], middle: bool = False) -> Doc | None:
+        """Scores in the biggest tests that all of these models took."""
+        best = {t: {r["key"]: r["score"] for r in rows} for t, rows in self.tracks.items()
+                if reg.TRACKS[t]["ranked"] and reg.TRACKS[t]["unit"] == "%" and reg.TRACKS[t]["better"] == "high" and reg.TRACKS[t]["tier"] != "estimated" and len(rows) >= MIN_FIELD}
+        chosen: dict[str, str] = {}  # one source per benchmark
+        for t in sorted((t for t in best if all(k in best[t] for k in keys)), key=lambda t: -len(best[t])):
+            chosen.setdefault(reg.TRACKS[t]["benchmark"], t)
+        tests = sorted(list(chosen.values())[:12], key=lambda t: (self.facts_of(t)["categories"][0], self.facts_of(t)["name"]))
+        if len(tests) < 3:
+            return None
+        series = [{"slug": k, "name": self.models[k]["name"], "values": [best[t][k] for t in tests]} for k in keys]
+        if middle:
+            series.append(self._middle([list(best[t].values()) for t in tests]))
+        return self._wheel("tests", "Tests", "Scores in per cent. Each line of the wheel is a test of its own, so compare models along one line, not one line with another.",
+                           [{"name": self.facts_of(t)["name"], "href": f"/benchmarks/{reg.TRACKS[t]['benchmark']}?track={t}"} for t in tests], series)
+
+    def _kinds_wheel(self, keys: list[str]) -> Doc | None:
+        """The average place per kind of test, in the tests that all of these models took."""
+        places: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+        for t, rows in self.tracks.items():
+            spots = {r["key"]: r["rank"] for r in rows} if reg.TRACKS[t]["ranked"] and len(rows) >= MIN_FIELD else {}
+            if all(k in spots for k in keys):
+                for c in self.facts_of(t)["categories"]:
+                    for k in keys:
+                        places[c][k].append(percentile(spots[k], len(rows)) or 0.0)
+        kinds = sorted((c for c in reg.CATEGORIES if c in places), key=lambda c: -len(places[c][keys[0]]))[:12]
+        kinds = [c for c in reg.CATEGORIES if c in kinds]
+        if len(kinds) < 3:
+            return None
+        series = [{"slug": k, "name": self.models[k]["name"], "values": [round(sum(places[c][k]) / len(places[c][k]), 1) for c in kinds]} for k in keys]
+        return self._wheel("kinds", "Places", "The average place among all tested models: 100 is first, 0 is last, 50 is the middle.",
+                           [{"name": reg.CATEGORIES[c]["name"], "href": f"/arena/{c}"} for c in kinds], series)
+
+    def wheels(self, keys: list[str]) -> list[Doc]:
+        alone = len(keys) == 1
+        parts = [w for t in sorted(reg.PARTS, key=lambda t: -len(self.tracks.get(t, ()))) if (w := self._parts_wheel(t, keys, alone)) and (alone or len(w["series"]) > 1)]
+        return [w for w in ((self._tests_wheel(keys, alone), self._kinds_wheel(keys), *parts) if keys else ()) if w]
+
+    def _climb(self, track: str) -> list[Doc]:
+        """Each result that was the best so far, by the day its model came out."""
+        out: list[Doc] = []
+        dated = sorted((self.models[r["key"]]["released"], -r["score"], r["key"]) for r in self.tracks.get(track, ()) if self.models[r["key"]]["released"])
+        for day, minus, key in dated:
+            if not out or -minus > out[-1]["score"]:
+                if out and out[-1]["date"] == day:
+                    out.pop()
+                out.append({"date": day, "score": -minus, "slug": key, "name": self.models[key]["name"]})
+        return out
+
+    def progress(self) -> list[Doc]:
+        """The best published score over time, one line per benchmark. Worked out once."""
+        if self._progress is None:
+            lines: dict[str, Doc] = {}
+            for t, rows in sorted(self.tracks.items(), key=lambda x: -sum(1 for r in x[1] if self.models[r["key"]]["released"])):
+                card = reg.TRACKS[t]
+                if card["unit"] != "%" or card["better"] != "high" or card["tier"] in ("official", "estimated") or card["benchmark"] in lines:
+                    continue
+                steps, dates = self._climb(t), [d for r in rows if (d := self.models[r["key"]]["released"])]
+                if len(dates) < MIN_FIELD or len(steps) < 3:
+                    continue
+                facts = self.facts_of(t)
+                lines[card["benchmark"]] = {"benchmark": card["benchmark"], "track": t, "name": facts["name"], "source": reg.SOURCES[card["source"]]["name"], "models": len(dates), "until": max(dates),
+                                            "family": reg.CATEGORIES[facts["categories"][0]]["family"], "human": reg.HUMANS.get(card["benchmark"]), "points": steps}
+            self._progress = list(lines.values())
+        return self._progress
 
     def compare(self, keys: list[str]) -> Doc:
         keys = [k for k in dict.fromkeys(keys) if k in self.models]
@@ -374,7 +468,7 @@ class Board:
                 if k not in speeds[name] or speeds[name][k]["rate"] < r["rate"]:
                     speeds[name][k] = self.speed_row(r, False)
         return {"models": [{**self.models[k], "leads": lead[k]} for k in keys], "rows": rows, "shared": both,
-                "profile": shape if len(keys) > 1 and len(shape) >= 3 else [], "speeds": [{"setup": n, "results": v} for n, v in sorted(speeds.items()) if len(v) > 1]}
+                "profile": shape if len(keys) > 1 and len(shape) >= 3 else [], "wheels": self.wheels(keys) if len(keys) > 1 else [], "speeds": [{"setup": n, "results": v} for n, v in sorted(speeds.items()) if len(v) > 1]}
 
     def _points(self, track: str) -> list[Doc]:
         rows = self.tracks.get(track, [])

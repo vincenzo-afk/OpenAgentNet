@@ -6,6 +6,7 @@ import functools
 import hashlib
 import json
 import re
+import unicodedata
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -133,6 +134,21 @@ def content_hash(fields: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def _letters() -> dict[int, str]:
+    out = {ord(c): (unicodedata.normalize("NFD", c)[0]) for c in map(chr, range(0xC0, 0x250)) if len(unicodedata.normalize("NFD", c)) > 1}
+    return {**out, ord("ß"): "ss", ord("ø"): "o", ord("Ø"): "O", ord("ł"): "l", ord("Ł"): "L", ord("æ"): "ae", ord("Æ"): "AE", ord("đ"): "d", ord("ı"): "i"}
+
+
+_LETTERS = _letters()
+# A word in any alphabet, with the signs that names use inside: "c++", "gpt-4.1", "图像生成".
+WORD = re.compile(r"[^\W_](?:[^\W_]|[.+#-])*")
+
+
+def fold(text: str) -> str:
+    """Latin letters without their accents, so that "resume" finds "résumé" and the other way round."""
+    return text if text.isascii() else text.translate(_LETTERS)
+
+
 def build_search_text(record: dict[str, Any]) -> str:
     """Words full-text search matches on: names weigh most by appearing first and twice."""
     attrs = record.get("attributes") or {}
@@ -153,4 +169,4 @@ def build_search_text(record: dict[str, Any]) -> str:
         " ".join(attr_words),
         (record.get("description") or "")[:4000],
     ]
-    return " ".join(p for p in parts if p)
+    return fold(" ".join(p for p in parts if p))

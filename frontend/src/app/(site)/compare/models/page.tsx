@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArenaTabs, Mark, Profile, Score, setupText, Tier } from "@/components/arena/Bits";
+import { ArenaTabs, Profile, Score, setupText, Tier } from "@/components/arena/Bits";
+import { Mark } from "@/components/arena/Mark";
+import { Wheel } from "@/components/arena/Wheel";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { compareHref, compareModels, getModels, money } from "@/lib/arena";
 import { day, first, type Search } from "@/lib/intel";
@@ -105,11 +107,18 @@ export default async function CompareModelsPage({ searchParams }: { searchParams
           </div>
           {models.length > 1 && <p className="s-muted">Clear leads: tests that more than one of them took and where the best is ahead by more than the margin of error. Prices are per million tokens at OpenRouter.</p>}
 
-          {data.profile.length > 0 && (
+          {data.wheels && data.wheels.length > 0 ? (
             <section className="s-res-section">
               <h2>At a glance</h2>
-              <Profile rows={data.profile} models={models} />
+              <Wheel key={have.join()} wheels={data.wheels} />
             </section>
+          ) : (
+            data.profile.length > 0 && (
+              <section className="s-res-section">
+                <h2>At a glance</h2>
+                <Profile rows={data.profile} models={models} />
+              </section>
+            )
           )}
 
           <section className="s-res-section">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Chips } from "@/components/intel/Pager";
 import { compareHref, money, score, type FullRow, type ModelCard, type OptionCounts, type Row, type Status, type TierId, type Track } from "@/lib/arena";
 import { day, type Search } from "@/lib/intel";
+import { Mark } from "./Mark";
 
 const TIERS: Record<TierId, [string, string]> = {
   independent: ["Independent", "Run by the benchmark's own team or by a third party"],
@@ -38,7 +39,7 @@ export function StatusLine({ status, benchmarks, models }: { status: Status; ben
   );
 }
 
-const TABS: [string, string][] = [["/arena", "Rankings"], ["/models", "Models"], ["/benchmarks", "Benchmarks"], ["/compare/models", "Compare"], ["/arena/speed", "Speed"]];
+const TABS: [string, string][] = [["/arena", "Rankings"], ["/models", "Models"], ["/benchmarks", "Benchmarks"], ["/compare/models", "Compare"], ["/arena/progress", "Progress"], ["/arena/speed", "Speed"]];
 
 export function ArenaTabs({ here }: { here: string }) {
   return (
@@ -219,23 +220,6 @@ export function Profile({ rows, models }: { rows: { category: string; tests: num
         The average place in the tests that all of them took: left is last, right is first among all models. The numbers of each test are in the table below.
       </figcaption>
     </figure>
-  );
-}
-
-/** Six shapes, so that nothing depends on colour. */
-export function Mark({ i }: { i: number }) {
-  const s = [
-    <circle key="0" cx="8" cy="8" r="5.5" fill="currentColor" />,
-    <rect key="1" x="3" y="3" width="10" height="10" fill="var(--black)" stroke="currentColor" strokeWidth="2" />,
-    <path key="2" d="M8 2.2 14 13H2z" fill="currentColor" />,
-    <path key="3" d="m8 1.5 6.5 6.5L8 14.5 1.5 8z" fill="var(--black)" stroke="currentColor" strokeWidth="2" />,
-    <path key="4" d="M3 3l10 10M13 3 3 13" stroke="currentColor" strokeWidth="3" />,
-    <circle key="5" cx="8" cy="8" r="5" fill="var(--black)" stroke="currentColor" strokeWidth="2" />,
-  ];
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-      {s[i % s.length]}
-    </svg>
   );
 }
 

@@ -133,14 +133,18 @@ public APIs and saves what is new:
 | Code and projects | GitHub, GitLab |
 | Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY), models.dev (only what OpenRouter lacks), LiteLLM's price list (image, video, embedding, reranking and OCR models), LocalAI gallery (one entry per model), OpenModelDB (image upscalers), and the public model lists of Vercel AI Gateway, DeepInfra, Venice and Poe (one entry per model with everyone who hosts it, only what OpenRouter lacks) |
 | Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU), Papers with Code (its archive, CC BY-SA, entries with a home page), European Language Grid (corpora and lexicons) |
-| Voice | Hugging Face's speech models, Piper voices, Vosk, LocalAI gallery, LiteLLM's price list, European Language Grid (speech tools) |
-| Benchmarks | Codabench (20 or more participants, no coursework) |
+| Voice | Hugging Face's speech models, Piper voices, Vosk, LocalAI gallery, LiteLLM's price list, European Language Grid (speech tools), Open Voice OS skills |
+| Benchmarks | Codabench (20 or more participants, no coursework), OpenCompass, Harbor |
+| Datasets that research cites | Kaggle, the UCI repository, OpenNeuro and The Cancer Imaging Archive, read through DataCite and only where a paper cites the dataset |
+| Ready models | ONNX Model Zoo, MONAI (medical images) |
+| Machine learning lists | best-of-ml-python (CC BY-SA), awesome-machine-learning (CC0), awesome-production-machine-learning (MIT) |
+| Interface parts | shadcn registries |
 | Shown by their makers | Show HN posts on Hacker News since December 2022 with five or more points, sorted by the words of their title |
 | Agents | ModelScope, GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
 | Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot, awesome-agent-skills (VoltAgent) |
 | Prompts and rules (listed as skills) | prompts.chat (CC0, text prompts and skills), Fabric patterns, Awesome Cursor Rules, Awesome Copilot instructions |
 | Workflow templates | ComfyUI templates, Activepieces templates, Kestra blueprints tagged AI, Azure app templates |
-| Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps, Unraid Community Apps (each only what says it is about AI) |
+| Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps, Unraid Community Apps, Dokploy, Portainer templates, Arch User Repository (each only what says it is about AI) |
 | Science tools | bio.tools (its machine learning topic), Journal of Open Source Software, Research Software Directory, European Language Grid (language tools) |
 | Chips | Epoch AI's machine learning hardware list (CC BY) |
 | GPUs to rent | SkyPilot's catalog, one entry per chip and cloud, without prices because they change daily |
@@ -149,10 +153,10 @@ public APIs and saves what is new:
 | Model providers | models.dev, Dify Marketplace |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
 | MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images and MCP Catalog, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, LangChain packages with 1,000 or more downloads |
-| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe, PlatformIO (microcontrollers), Clojars |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, Windmill Hub, LangChain packages with 1,000 or more downloads |
+| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe, PlatformIO (microcontrollers), Clojars, pub.dev (Dart and Flutter) |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
-| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME, Nextcloud, Moodle, QGIS |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME, Nextcloud, Moodle, QGIS, Zotero, Ulauncher, Jenkins, Grafana, Sublime Text |
 | Apps | Hugging Face Spaces, ModelScope studios (running, with two or more likes) |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
@@ -167,6 +171,9 @@ Also left out: the terms of Devpost, Open WebUI's community, HOL's agent registr
 collection. The robots.txt of Atlassian Marketplace, Grand Challenge and Zeabur excludes their APIs. OpenCSG's MCP list and
 Modelers hold mostly copies of other sites, Modelers without descriptions. ModelScope shows only the first 100 entries of its
 MCP list, 2,400 skills and 3,000 studios; reading stops there. fal.ai and Replicate entries in LiteLLM's file are skipped.
+
+The robots.txt of LLM Gateway and Kilo excludes their lists and Greasy Fork refuses programs. Blender, Godot, CapRover, Flow
+Launcher and Kestra's plugins hold almost nothing about AI.
 
 **General stores.** Homebrew, Flathub, Node-RED and similar lists hold mostly other things. `about_ai` in
 `app/catalogue/live_more.py` keeps an entry only when its name or description says that it has to do with AI, and leaves
@@ -567,7 +574,7 @@ safety numbers. Messages arrive in one browser per profile at a time. See `lib/c
 
 ## Model Arena
 
-`/arena`, `/arena/<category>`, `/arena/speed`, `/models`, `/benchmarks` and `/compare/models` show benchmark results that others
+`/arena`, `/arena/<category>`, `/arena/progress`, `/arena/speed`, `/models`, `/benchmarks` and `/compare/models` show benchmark results that others
 published. OpenAgentNet runs no benchmarks and sends no prompts to any model, so none of these numbers are ours.
 
 **How results are compared**
@@ -578,6 +585,18 @@ published. OpenAgentNet runs no benchmarks and sends no prompts to any model, so
 - A missing result stays missing. A category with nothing trustworthy says **Not evaluated**.
 - Two names count as one model only when they match exactly after clean-up. Similar names stay apart. Settings such as thinking effort
   stay visible on each run.
+
+**Charts**
+
+All charts use the published results above and have a table with the same numbers.
+
+- **Wheel**, on every model's page, on `/compare/models` and on benchmarks with parts. Each spoke goes from 0 to 100. *Tests* shows the
+  scores in up to twelve tests that all chosen models took, *Places* the average place per kind of test, and the others show the parts
+  of one test, for example the ten parts of BFCL (function calling). A model alone is drawn next to the middle of all tested models. A
+  part without a result is left open, never drawn as zero. Which columns are parts is listed in `PARTS` in `registry.py`.
+- **Over time**, on `/arena/progress` and on benchmark pages: the best score so far, by the day each model came out. Claims by makers
+  are left out. A line for people is drawn only where the summary of the test's own paper states what people reached (`HUMANS` in
+  `registry.py`, with links).
 
 **Who is behind a number**
 

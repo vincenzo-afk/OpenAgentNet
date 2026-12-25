@@ -111,6 +111,12 @@ async def costs(board: Arena, track: str) -> dict[str, Any]:
     return _found(board.costs(track), "Test")
 
 
+@router.get("/progress")
+async def progress(board: Arena) -> dict[str, Any]:
+    """The best published score of every benchmark over time, by the day the model came out."""
+    return {"items": board.progress()}
+
+
 @router.get("/speed")
 async def speed(board: Arena, unit: Literal["tokens/s", "images/s"] = "tokens/s", hardware: Slug = "", precision: Slug = "", q: Q = "",
                 page: Page = 1, per_page: Size = 50) -> dict[str, Any]:
