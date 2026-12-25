@@ -20,6 +20,8 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 
+from app.arena import store as arena_store
+from app.arena.store import ArenaFile
 from app.catalogue import facts, live, live_lists, service
 from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
 from app.catalogue.identity import build_search_text, github_repo, slugify
@@ -105,6 +107,7 @@ class Store:
         self._index: dict[str, str] = {}
         self.by_category: dict[str, dict[str, Row]] = {}
         self._dirty = self._writing = False
+        self.arena = ArenaFile(path.with_name("arena.json"))
 
     # ------------------------------------------------------------ saving --
     def load(self) -> None:
@@ -459,6 +462,13 @@ class Store:
         self._dirty = True
         return new
 
+    def model_facts(self) -> list[dict[str, Any]]:
+        """What the catalogue knows about models, for the arena's pages."""
+        return [arena_store.fact(r.slug, r.name, r.attributes, r.license, r.released_at) for r in self.by_category.get("models", {}).values()]
+
+    def price_list(self) -> list[dict[str, Any]]:
+        return [arena_store.price(p) for p in self.latest_prices().values() if p.available]
+
     async def fetch_leaderboard(self) -> int:
         scores = await leaderboard.fetch()
         n = 0
@@ -481,6 +491,7 @@ class Store:
         return [
             [("news", FAST, self.fetch_news)],
             [("prices", FAST, self.fetch_prices)],
+            [("arena", FAST, self.arena.refresh)],  # each of its sources has its own, slower turn
             [src("huggingface-trending", 500, FAST), src("huggingface-datasets-trending", 200, FAST),
              src("huggingface", 6000), src("huggingface-datasets", 1000),
              ("leaderboard", timedelta(days=30), self.fetch_leaderboard)],

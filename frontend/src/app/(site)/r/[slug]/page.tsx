@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/site/Effects";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Flags } from "@/components/intel/Rows";
 import { Spark } from "@/components/intel/Spark";
+import { findModel } from "@/lib/arena";
 import { day, getPricesForHf, getResourceTrend, usd } from "@/lib/intel";
 import { FollowButton, SaveButton } from "@/components/intel/Tracking";
 import { Unavailable } from "@/components/catalogue/Unavailable";
@@ -112,9 +113,10 @@ export default async function ResourcePage({ params }: Props) {
   if (!r) notFound();
   const cat = await getCategory(r.resource_type);
   const facetLabels = new Map((cat?.facets || []).map((f) => [f.key, f.unit ? `${f.label} (${f.unit})` : f.label]));
-  const [trend, hosted] = await Promise.all([
+  const [trend, hosted, tested] = await Promise.all([
     getResourceTrend(r.slug),
     r.source === "huggingface" && r.source_id ? getPricesForHf(r.source_id) : Promise.resolve(null),
+    r.resource_type === "models" && typeof r.attributes?.hf_id === "string" ? findModel(r.attributes.hf_id) : Promise.resolve(null),
   ]);
   const board = r.attributes?.leaderboard as Board | undefined;
   const derived = Array.isArray(r.attributes?.derived) ? (r.attributes.derived as string[]) : [];
@@ -124,7 +126,7 @@ export default async function ResourcePage({ params }: Props) {
   const benchmarks = Array.isArray(r.attributes?.benchmarks) && r.attributes.benchmarks.length > 0;
   const lineage = Array.isArray(r.attributes?.arxiv_ids) || typeof r.attributes?.base_model === "string";
   const measured = Boolean(trend && Object.values(trend.series).some((x) => x.length > 1));
-  const deep = Boolean(r.install || board || hosted?.models.length || benchmarks || measured || lineage || specs.length || r.relations.length);
+  const deep = Boolean(r.install || board || tested?.slug || hosted?.models.length || benchmarks || measured || lineage || specs.length || r.relations.length);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -236,6 +238,16 @@ export default async function ResourcePage({ params }: Props) {
                 <pre>{r.install}</pre>
               </div>
               <p className="s-hint">From the publisher&apos;s instructions. Check the official documentation before running it.</p>
+            </section>
+          )}
+
+          {tested?.slug && (
+            <section className="s-res-section">
+              <h2>In the Arena</h2>
+              <p>
+                <Link className="s-link" href={`/models/${tested.slug}`}>See every published test result</Link> of this model, or{" "}
+                <Link className="s-link" href={`/compare/models?ids=${encodeURIComponent(tested.slug)}`}>compare it with others</Link>.
+              </p>
             </section>
           )}
 

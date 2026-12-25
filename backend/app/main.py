@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.agents import router as agents_router
 from app.api.v1.catalogue import router as catalogue_router
+from app.api.v1.arena import router as arena_router
 from app.api.v1.free import router as free_router
 from app.api.v1.profiles import operator_router as profiles_operator_router
 from app.api.v1.profiles import router as profiles_router
@@ -85,6 +86,7 @@ prefix = settings.api_v1_prefix
 app.include_router(agents_router, prefix=prefix)
 app.include_router(catalogue_router, prefix=prefix)
 app.include_router(free_router, prefix=prefix)
+app.include_router(arena_router, prefix=prefix)
 app.include_router(intel_router, prefix=prefix)
 app.include_router(profiles_router, prefix=prefix)
 app.include_router(profiles_operator_router, prefix=prefix)

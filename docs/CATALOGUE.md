@@ -549,12 +549,69 @@ Someone new arrives as a request to accept or block. A changed key stops sending
 safety numbers. Messages arrive in one browser per profile at a time. See `lib/chat.ts`, `app/profiles/relay.py` and
 [SECURITY.md](SECURITY.md#messages-between-profiles).
 
+## Model Arena
+
+`/arena`, `/arena/<category>`, `/arena/speed`, `/models`, `/benchmarks` and `/compare/models` show benchmark results that others
+published. OpenAgentNet runs no benchmarks and sends no prompts to any model, so none of these numbers are ours.
+
+**How results are compared**
+
+- Scores are ranked only inside one track: one benchmark, from one source, with one metric. Different benchmarks are never averaged.
+- A category ranking uses places. For each of its core tests a model gets a percentile, and the ranking is their average. A model needs
+  enough of the core tests to be ranked; the page states the rule and the tests used.
+- A missing result stays missing. A category with nothing trustworthy says **Not evaluated**.
+- Two names count as one model only when they match exactly after clean-up. Similar names stay apart. Settings such as thinking effort
+  stay visible on each run.
+
+**Who is behind a number**
+
+| Label | Meaning |
+| --- | --- |
+| Independent | Run by the benchmark's team or a third party, not by the model's maker |
+| Collected | Published by a named source and copied by Epoch AI. Who ran it varies |
+| Community | Reported in papers or handed in by others |
+| Claimed | The maker's own claim. It never decides a ranking |
+| Estimated | Worked out from other results |
+
+**Sources and licences**
+
+| Source | Read again after | Licence stated |
+| --- | --- | --- |
+| Epoch AI, its own runs and what it collects | 3 days | CC BY 4.0 |
+| Arena (LMArena) | 7 days | CC BY 4.0 |
+| Hugging Face, results in model pages | 3 days | none stated |
+| SWE-bench | 7 days | none stated |
+| BFCL | 7 days | Apache-2.0 |
+| MTEB | 7 days | CC0 1.0 |
+| EvalPlus, BigCodeBench, timm, OpenVLM | 30 days | Apache-2.0 |
+| LiveCodeBench | 30 days | MIT |
+| Open LLM Leaderboard (closed March 2025) | 90 days | none stated |
+| LLM-Perf, speeds measured in 2024 | 90 days | none stated |
+| Papers with Code, archive of July 2025 | shipped in the repository | CC BY-SA 4.0 |
+
+The Papers with Code extract (`backend/app/arena/data/paperswithcode.json.gz`) stays under CC BY-SA 4.0 and carries its credit inside.
+Every result on the site names its source and links to it.
+
+**Left out:** Artificial Analysis, and the Epoch file that comes from it, because we have no permission to republish its data. Text-to-speech,
+robotics, weather and protein models have no ranking yet, because no source we could use was found.
+
+**Keeping it current.** `python -m app.catalogue arena` reads every source that is due, and `update` does the same. If a source fails or
+returns less than half the rows it had, the earlier results stay. A result that disappears or changes at its source is marked with a date and
+kept as history.
+
+**Adding a benchmark.** Add its facts to `backend/app/arena/data/benchmarks.json`, with a paper or official page for each. Then add a
+track in `backend/app/arena/registry.py` that names the source, metric, direction and label, and list it under a category. A new
+source also needs a reader in `sources.py`. `tests/unit/test_arena.py` checks that they fit together.
+
+**Not built, on purpose:** running benchmarks, a prompt playground and AI judges. They would mean testing prompts against models, which
+this project does not do.
+
 ## Not built yet
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
 - MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
   Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON, and for the registries behind endless lists, have not been reviewed.
-- Live leaderboards other than the archived Open LLM Leaderboard.
+- Results from the leaderboards named as left out under [Model Arena](#model-arena).
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.
 

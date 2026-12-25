@@ -20,6 +20,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
+from app.api.v1.arena import get_board
+from app.api.v1.arena import router as arena_router
 from app.api.v1.free import router as free_router
 from app.api.v1.profiles import get_store as get_profile_store
 from app.api.v1.profiles import get_relay
@@ -57,6 +59,14 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"],
                    allow_headers=["*"])
 app.include_router(free_router, prefix="/v1")
+app.include_router(arena_router, prefix="/v1")
+
+
+async def _board():
+    return await store.arena.board(store.model_facts, store.price_list)
+
+
+app.dependency_overrides[get_board] = _board
 app.include_router(profiles_router, prefix="/v1")
 profile_file = FileStore(default_path().with_name("profiles.json"))
 app.dependency_overrides[get_profile_store] = lambda: profile_file

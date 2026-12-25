@@ -98,6 +98,10 @@ async def run_intel(cmd: str, limit: int) -> dict:
             from app.intel import announcements
 
             return await announcements.refresh(db)
+        if cmd == "arena":
+            from app.arena import store as arena
+
+            return await arena.refresh(db)
         if cmd == "leaderboard":
             from app.intel import leaderboard
 
@@ -138,7 +142,7 @@ async def run_intel(cmd: str, limit: int) -> dict:
 INTEL_COMMANDS = ("papers", "citations", "scholar", "crossref", "changelogs", "prices", "announcements", "leaderboard",
                   "exec-check", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
                   "hackathons-hackclub",
-                  "send-digests", "install-check", "seed-prompts")
+                  "send-digests", "install-check", "seed-prompts", "arena")
 
 
 _places: dict[str, str] = {}

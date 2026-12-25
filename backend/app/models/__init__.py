@@ -1,5 +1,6 @@
 from app.models.agent import Agent, ApiKey
 from app.models.agent_version import AgentVersion
+from app.models.arena import ArenaRecord, ArenaRun
 from app.models.audit import AuditEvent
 from app.models.catalogue import (
     CatalogueRelation,
@@ -25,6 +26,8 @@ from app.models.workflow import Workflow, WorkflowTask
 
 __all__ = [
     "Base",
+    "ArenaRecord",
+    "ArenaRun",
     "Agent",
     "ApiKey",
     "AgentVersion",
