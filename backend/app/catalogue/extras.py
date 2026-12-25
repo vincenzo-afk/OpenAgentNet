@@ -137,6 +137,7 @@ async def hardware_match(
     conds = [
         R.hidden.is_(False),
         R.categories.contains(["models"]),
+        R.attributes.has_key("tasks"),
         range_condition("parameters_b", None, max(0.0, (shared - facts.RUNTIME_OVERHEAD_GB) / facts.Q4_GB_PER_B)),
         # A listing that states its hardware must include this device; one that states none is judged on memory alone.
         or_(~R.attributes.has_key("hardware"), R.attributes.contains({"derived": ["hardware"]}),

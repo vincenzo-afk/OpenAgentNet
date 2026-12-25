@@ -40,7 +40,7 @@ async def _models(db: AsyncSession) -> None:
             "name": f"Filtertest {name}", "source": "huggingface", "source_id": f"filtertest/{name}", "categories": ["models"],
             "publisher": "filtertest", "website_url": f"https://example.com/filtertest/{name}", "summary": "filtertest model",
             "popularity": popularity, "subcategories": ["Large language models"], "tags": ["filtertest"],
-            "attributes": {"availability": ["open-weight"], "hf_id": f"filtertest/{name}"},
+            "attributes": {"availability": ["open-weight"], "tasks": ["chat"], "hf_id": f"filtertest/{name}"},
         })
     await db.flush()
 
