@@ -343,7 +343,7 @@ class Store:
             [("news", FAST, self.fetch_news)],
             [("prices", FAST, self.fetch_prices)],
             [src("huggingface-trending", 500, FAST), src("huggingface-datasets-trending", 200, FAST),
-             src("huggingface", 2000), src("huggingface-datasets", 1000),
+             src("huggingface", 6000), src("huggingface-datasets", 1000),
              ("leaderboard", timedelta(days=30), self.fetch_leaderboard)],
             [src("mcp-registry-recent", 600, FAST), src("mcp-registry", 1500)],
             [src("github", 2400), src("github-new", 900), ("releases-wide", SLOW, lambda: self.fetch_releases(350))],
