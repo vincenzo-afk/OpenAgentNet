@@ -57,11 +57,11 @@ function formatValue(v: unknown): string {
 
 /** The one obvious thing to do first, then the other official pages. */
 function OfficialLinks({ r }: { r: ResourceDetail }) {
+  const code = safe(r.repo_url);
   const links: [string, string | null][] = [
     ["Open the official website", safe(r.website_url)],
     ["Download", safe(r.download_url)],
-    ["Code on GitHub", safe(r.repo_url)?.includes("github.com") ? safe(r.repo_url) : null],
-    ["Source code", safe(r.repo_url)?.includes("github.com") ? null : safe(r.repo_url)],
+    [/^https?:\/\/(www\.)?github\.com\//.test(code ?? "") ? "Code on GitHub" : "Source code", code],
     ["Instructions", safe(r.docs_url)],
     ["For developers (API)", safe(r.api_url)],
     ...Object.entries(r.package || {}).map(
