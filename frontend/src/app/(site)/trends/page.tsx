@@ -56,11 +56,10 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Trends</span>
-        <h1>What is moving.</h1>
+        <h1>What more people are using.</h1>
         <p className="s-lead">
-          Every number below is a change over the last {t.window_days} days against a measurement at least that old.
-          Popularity, release activity, research interest and use on this site are listed separately and never combined
-          into one score. A listing first measured recently cannot appear here until it has a baseline.
+          What grew the most over the last {t.window_days} days, counted from real numbers such as downloads and stars. Something we only
+          just started counting appears once there is something to compare it with.
         </p>
       </section>
       <Chips look="tabs" base="/trends" params={p} name="days" label="Period" allLabel={null} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />

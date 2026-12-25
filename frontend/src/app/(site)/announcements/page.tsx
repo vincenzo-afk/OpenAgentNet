@@ -22,10 +22,9 @@ export default async function AnnouncementsPage({ searchParams }: Props) {
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Announcements</span>
-        <h1>Straight from the publishers.</h1>
+        <h1>Straight from the makers.</h1>
         <p className="s-lead">
-          Titles and links from the official blog or news feed of each publisher, newest first. These are announcements,
-          not releases: a post is not counted as a version until the project publishes one.
+          What AI makers say on their own blogs, newest first. Each title opens the original post.
         </p>
         {publisher && <FollowButton kind="publisher" value={publisher} label={`Follow ${publisher}`} />}
       </section>

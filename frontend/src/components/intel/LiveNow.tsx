@@ -8,7 +8,7 @@ function Column({ title, href, children }: { title: string; href: string; childr
       <header>
         <h3>{title}</h3>
         <Link href={href} className="s-link">
-          All →
+          See all →
         </Link>
       </header>
       <ul className="s-feed">{children}</ul>
@@ -43,11 +43,11 @@ export async function LiveNow() {
     <section className="s-section" aria-labelledby="live-now">
       <div className="s-live-head">
         <h2 id="live-now">Right now in AI</h2>
-        <span className="s-muted">Read from the original sources and refreshed through the day.</span>
+        <span className="s-muted">Straight from the original sources, updated through the day.</span>
       </div>
       <div className="s-live">
         {official && official.items.length > 0 && (
-          <Column title="From the labs" href="/news?kind=official">
+          <Column title="From AI makers" href="/news?kind=official">
             {news(official.items)}
           </Column>
         )}
@@ -57,7 +57,7 @@ export async function LiveNow() {
           </Column>
         )}
         {hub.length > 0 && (
-          <Column title="Trending models" href="/trends">
+          <Column title="Popular models now" href="/trends">
             {hub.slice(0, 6).map((m) => (
               <li key={m.slug}>
                 <Link href={`/r/${m.slug}`}>{m.name}</Link>
@@ -69,7 +69,7 @@ export async function LiveNow() {
           </Column>
         )}
         {releases && releases.items.length > 0 && (
-          <Column title="Just released" href="/releases">
+          <Column title="New versions" href="/releases">
             {releases.items.slice(0, 6).map((r) => (
               <li key={r.id}>
                 <Link href={`/releases/${r.id}`}>
@@ -81,19 +81,19 @@ export async function LiveNow() {
           </Column>
         )}
         {repos.length > 0 && (
-          <Column title="New and climbing on GitHub" href="/trends">
+          <Column title="New and growing fast" href="/trends">
             {repos.slice(0, 6).map((r) => (
               <li key={r.slug}>
                 <Link href={`/r/${r.slug}`}>{r.name}</Link>
                 <p className="s-muted">
-                  {r.stars.toLocaleString("en-GB")} stars in {r.age_days} day{r.age_days === 1 ? "" : "s"}
+                  {r.stars.toLocaleString("en-GB")} GitHub stars in {r.age_days} day{r.age_days === 1 ? "" : "s"}
                 </p>
               </li>
             ))}
           </Column>
         )}
         {papers && papers.items.length > 0 && (
-          <Column title="New papers with code" href="/research?has_code=true">
+          <Column title="New research" href="/research?has_code=true">
             {papers.items.slice(0, 6).map((p) => (
               <li key={p.slug}>
                 <Link href={`/research/${p.slug}`}>{p.title}</Link>

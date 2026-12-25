@@ -39,6 +39,7 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
 }
 # Writes that need a stricter limit than reads of the same address. The first that fits counts.
 WRITE_LIMIT_MAP: dict[str, tuple[int, int]] = {
+    "/v1/profiles/messages": (120, 60),  # 120/min: messages, receipts and retries. Nothing is stored
     "/v1/profiles/": (60, 3600),  # 60/hour: edits, entries and reports
     "/v1/profiles": (5, 3600),  # 5/hour per IP: new profiles
 }

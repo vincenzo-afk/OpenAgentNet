@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { FilterDrawer } from "@/components/catalogue/FilterDrawer";
+import { BASIC, FILTERS, plainValue, topicName } from "@/lib/plain";
 import { heading, pageHref, toggleHref, type Facet, type Params, type SearchResult } from "@/lib/catalogue";
 
 const SORTS = [
-  ["relevance", "Relevance"],
-  ["popular", "Popular"],
-  ["newest", "Recently added"],
-  ["updated", "Recently updated"],
-  ["name", "Name"],
+  ["relevance", "Best match"],
+  ["popular", "Most used"],
+  ["newest", "Newest"],
+  ["updated", "Just updated"],
+  ["name", "A to Z"],
 ];
 
 function selected(params: Params, key: string): string[] {
@@ -16,6 +17,7 @@ function selected(params: Params, key: string): string[] {
 }
 
 const SHOWN = 6;
+const rank = (key: string) => (BASIC.includes(key) ? BASIC.indexOf(key) : BASIC.length);
 
 function Option({ base, params, k, o, text, count }: { base: string; params: Params; k: string; o: string; text: string; count?: number }) {
   const on = selected(params, k).includes(o);
@@ -48,7 +50,7 @@ function MachineFilter({ base, params }: { base: string; params: Params }) {
   };
   return (
     <details className="s-facet s-facet-range" open>
-      <summary>Fits my GPU memory</summary>
+      <summary>Fits my graphics card</summary>
       <ul className="s-mem">
         {MEMORY.map((gb) => (
           <li key={gb}>
@@ -61,14 +63,14 @@ function MachineFilter({ base, params }: { base: string; params: Params }) {
       <form method="get" action={base} key={now}>
         <Kept params={params} except={[key, "min.min_vram_gb"]} />
         <div>
-          <input name={key} defaultValue={now} type="number" min="1" step="any" placeholder="Other, in GB" aria-label="GPU memory in GB" />
+          <input name={key} defaultValue={now} type="number" min="1" step="any" placeholder="Other, in GB" aria-label="Graphics card memory in GB" />
           <button type="submit">Apply</button>
         </div>
       </form>
       <p className="s-note">
-        Largest models that fit come first. Memory is our estimate at 4-bit. Using system RAM too? Try{" "}
+        The memory of your graphics card. The numbers are our estimate for compressed (4-bit) versions. Not sure?{" "}
         <Link href="/hardware" className="s-link">
-          hardware match
+          Check your computer
         </Link>
         .
       </p>
@@ -105,6 +107,44 @@ export function FacetPanel({
     .filter(({ f, options }) => selected(params, `f.${f.key}`).length || options.some((o) => o !== "unknown"));
   const ranges = facets.filter((f) => f.type === "range");
   const numbers = ranges.filter((f) => f.key !== "min_vram_gb");
+  // The few questions most people ask come first, in a fixed order; the rest waits in "More filters".
+  const groups = [...lists].sort((x, y) => rank(x.f.key) - rank(y.f.key));
+  const isBasic = (g: (typeof lists)[number]) => BASIC.includes(g.f.key);
+  const rest = groups.filter((g) => !isBasic(g));
+  const chosen = (f: Facet) => [`f.${f.key}`, `min.${f.key}`, `max.${f.key}`].some((k) => selected(params, k).length > 0);
+  const deeper = [...rest.map((g) => g.f), ...yes, ...numbers].some(chosen);
+
+  const group = ({ f, options }: (typeof lists)[number], open: boolean) => {
+    const key = `f.${f.key}`;
+    const c = counts?.[f.key] || {};
+    // "Not stated" is not an answer to the question, so it goes last.
+    const sorted = [...options].sort((x, y) => Number(x === "unknown") - Number(y === "unknown") || (counts ? (c[y] || 0) - (c[x] || 0) : 0));
+    const item = (o: string) => (
+      <Option
+        key={o}
+        base={base}
+        params={params}
+        k={key}
+        o={o}
+        text={o === "unknown" ? "Not stated" : plainValue(f.key, o) ?? heading(o)}
+        count={counts ? c[o] || 0 : undefined}
+      />
+    );
+    const more = sorted.slice(SHOWN);
+    return (
+      <details key={f.key} className="s-facet" open={open || selected(params, key).length > 0}>
+        <summary>{FILTERS[f.key]?.label ?? f.label}</summary>
+        {FILTERS[f.key]?.help && <p className="s-note">{FILTERS[f.key].help}</p>}
+        <ul>{sorted.slice(0, SHOWN).map(item)}</ul>
+        {more.length > 0 && (
+          <details className="s-facet-rest" open={more.some((o) => selected(params, key).includes(o))}>
+            <summary>{more.length} more</summary>
+            <ul>{more.map(item)}</ul>
+          </details>
+        )}
+      </details>
+    );
+  };
   return (
     <FilterDrawer
       active={active}
@@ -114,38 +154,22 @@ export function FacetPanel({
         </Link>
       }
     >
-      {lists.map(({ f, options }, i) => {
-        const key = `f.${f.key}`;
-        const c = counts?.[f.key] || {};
-        const sorted = counts ? [...options].sort((x, y) => (c[y] || 0) - (c[x] || 0)) : options;
-        const item = (o: string) => (
-          <Option key={o} base={base} params={params} k={key} o={o} text={o === "unknown" ? "Not stated" : heading(o)} count={counts ? c[o] || 0 : undefined} />
-        );
-        const rest = sorted.slice(SHOWN);
-        return (
-          <details key={f.key} className="s-facet" open={i < 4 || selected(params, key).length > 0}>
-            <summary>{f.label}</summary>
-            <ul>{sorted.slice(0, SHOWN).map(item)}</ul>
-            {rest.length > 0 && (
-              <details className="s-facet-rest" open={rest.some((o) => selected(params, key).includes(o))}>
-                <summary>{rest.length} more</summary>
-                <ul>{rest.map(item)}</ul>
-              </details>
-            )}
-          </details>
-        );
-      })}
+      {groups.filter(isBasic).map((g, i) => group(g, i < 3))}
+      {ranges.some((f) => f.key === "min_vram_gb") && <MachineFilter base={base} params={params} />}
+      {(rest.length > 0 || yes.length > 0 || numbers.length > 0) && (
+        <details className="s-facet-all" open={deeper}>
+          <summary>More filters</summary>
+          {rest.map((g) => group(g, false))}
       {yes.length > 0 && (
-        <details className="s-facet" open>
-          <summary>Features</summary>
+        <details className="s-facet" open={yes.some((f) => selected(params, `f.${f.key}`).length > 0)}>
+          <summary>What it can do</summary>
           <ul>
             {yes.map((f) => (
-              <Option key={f.key} base={base} params={params} k={`f.${f.key}`} o="true" text={f.label} count={counts ? counts[f.key]?.true || 0 : undefined} />
+              <Option key={f.key} base={base} params={params} k={`f.${f.key}`} o="true" text={FILTERS[f.key]?.label ?? f.label} count={counts ? counts[f.key]?.true || 0 : undefined} />
             ))}
           </ul>
         </details>
       )}
-      {ranges.some((f) => f.key === "min_vram_gb") && <MachineFilter base={base} params={params} />}
       {numbers.length > 0 && (
         <details className="s-facet s-facet-range" open={numbers.some((f) => selected(params, `min.${f.key}`)[0] || selected(params, `max.${f.key}`)[0])}>
           <summary>Numbers</summary>
@@ -155,18 +179,20 @@ export function FacetPanel({
             {numbers.map((f) => (
               <fieldset key={f.key}>
                 <legend>
-                  {f.label}
+                  {FILTERS[f.key]?.label ?? f.label}
                   {f.unit && ` (${f.unit})`}
                 </legend>
                 <div>
-                  <input name={`min.${f.key}`} defaultValue={selected(params, `min.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="min" aria-label={`${f.label} minimum`} />
+                  <input name={`min.${f.key}`} defaultValue={selected(params, `min.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="from" aria-label={`${f.label} minimum`} />
                   <span>–</span>
-                  <input name={`max.${f.key}`} defaultValue={selected(params, `max.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="max" aria-label={`${f.label} maximum`} />
+                  <input name={`max.${f.key}`} defaultValue={selected(params, `max.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="to" aria-label={`${f.label} maximum`} />
                 </div>
               </fieldset>
             ))}
             <button type="submit">Apply</button>
           </form>
+        </details>
+      )}
         </details>
       )}
     </FilterDrawer>
@@ -177,7 +203,7 @@ export function SortBar({ base, params, total }: { base: string; params: Params;
   const current = selected(params, "sort")[0] || "relevance";
   return (
     <div className="s-sortbar">
-      <p className="s-count">{total.toLocaleString()} saved, more gathered as you scroll</p>
+      <p className="s-count">{total.toLocaleString("en-GB")} {total === 1 ? "result" : "results"}, and more as you scroll</p>
       <nav aria-label="Sort">
         {SORTS.map(([value, text]) => {
           const qs = new URLSearchParams();
@@ -226,33 +252,36 @@ export function Pagination({ base, params, page, pages }: { base: string; params
 /** "We read your request as…" so users can see and undo the interpretation. */
 export function Interpretation({ result, base, q }: { result: SearchResult; base: string; q: string }) {
   const { query } = result;
+  const name = (k: string) => (k === "min_vram_gb" ? "Graphics card memory (GB)" : FILTERS[k]?.label ?? heading(k)).replace(/\?$/, "");
   const parts: string[] = [];
-  for (const [k, vs] of Object.entries(query.filters)) parts.push(`${k.replace(/_/g, " ")}: ${vs.map((v) => (v === true ? "yes" : String(v))).join(", ")}`);
+  for (const [k, vs] of Object.entries(query.filters))
+    parts.push(vs.every((v) => v === true) ? name(k) : `${name(k)}: ${vs.map((v) => plainValue(k, String(v)) ?? heading(String(v))).join(" or ")}`);
   for (const [k, [lo, hi]] of Object.entries(query.ranges))
-    parts.push(`${k.replace(/_/g, " ")} ${lo != null ? `≥ ${lo}` : ""}${lo != null && hi != null ? " and " : ""}${hi != null ? `≤ ${hi}` : ""}`);
+    parts.push(`${name(k)}: ${lo != null && hi != null ? `${lo} to ${hi}` : lo != null ? `${lo} or more` : `up to ${hi}`}`);
   if (!query.category && parts.length === 0) return null;
   return (
     <p className="s-interp">
       {result.relaxed ? (
-        <>Nothing matched every detail, so these results match your words instead.</>
+        <>Nothing fits everything you asked for, so these mention your words instead.</>
       ) : (
         <>
-          Searching{" "}
-          {query.category && (
+          Showing{" "}
+          {query.category ? (
             <Link href={`/explore/${query.category}`}>
-              <b>{query.category.replace(/-/g, " ")}</b>
+              <b>{topicName(query.category)}</b>
             </Link>
+          ) : (
+            "results"
           )}
-          {parts.length > 0 && <> with {parts.join(" · ")}</>}
-          {query.text && <> for “{query.text}”</>}.{" "}
+          {query.text && <> for “{query.text}”</>}
+          {parts.length > 0 && <> · {parts.join(" · ")}</>}.{" "}
           {result.exact_total !== undefined && result.exact_total < result.total && (
             <>
-              {result.exact_total} {result.exact_total === 1 ? "listing matches" : "listings match"} every detail; the
-              rest contain your words.{" "}
+              {result.exact_total} {result.exact_total === 1 ? "fits" : "fit"} everything you asked for; the rest mention your words.{" "}
             </>
           )}
           <Link href={`${base}?q=${encodeURIComponent(q)}&understand=false`} rel="nofollow">
-            Search the exact words instead
+            Not what you meant? Search only your exact words
           </Link>
         </>
       )}

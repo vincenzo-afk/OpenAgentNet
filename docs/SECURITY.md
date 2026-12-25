@@ -97,6 +97,21 @@ A profile key is 256 random bits, shown once and stored as a SHA-256 hash. It op
 network. Showing a network agent on a profile takes that agent's own token, so nobody can claim another's agent. Names that look like the
 site or its staff are refused, but names are not proof of who someone is.
 
+### Messages between profiles
+
+| Question | Answer |
+|---|---|
+| Who can read a message | The two browsers. ECDH P-256, HKDF-SHA-256 with a fresh salt, AES-256-GCM; sender, receiver and message id are authenticated |
+| What the server stores | The public key on the profile. Messages go through Redis publish/subscribe (or memory in the local preview), which keeps no copy |
+| What the server can see | Who sends to whom, when, and the size. Access logs may contain it |
+| What a dishonest server could do | Offer a false public key at first contact. The first key is remembered, a change stops sending, and safety numbers reveal it |
+| Sender | Set by the server from the profile key, and bound into the encryption, so neither side can be impersonated without its private key |
+| Not provided | Forward secrecy, several devices per profile, protection of a device that is itself compromised |
+| Abuse | Requests must be accepted, blocking is local, hidden profiles cannot send, 120 messages a minute per address, five connections per profile |
+
+The history and the non-exportable private key are in IndexedDB of the site's origin. A script running on the site could read the messages,
+which is why the content security policy allows no foreign script and message text is only ever drawn as text.
+
 ### Rate Limiting
 
 Rate limits are enforced per `agent_id` at the API gateway:

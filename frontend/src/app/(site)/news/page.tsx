@@ -1,3 +1,4 @@
+import { FollowList } from "@/components/intel/FollowList";
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
@@ -25,11 +26,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         <span className="s-eyebrow">News</span>
         <h1>What happened in AI.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString("en-GB")} headlines, newest first. Each one opens the original article. Posts from
-          labs and projects are marked official, reporting by independent outlets press, and links shared on
-          Hacker News and DEV community.
+          {data.total.toLocaleString("en-GB")} headlines, newest first. Each one opens the original article. You can
+          show only posts from AI makers, only the press, or what the community is sharing.
         </p>
         <SearchForm base="/news" params={params} placeholder="Search headlines" keep={["kind", "publisher"]} />
+        <FollowList />
       </section>
       <Browse
         base="/news"

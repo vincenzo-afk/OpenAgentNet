@@ -194,6 +194,8 @@ class Store:
         return keys
 
     def _remember(self, r: Row) -> None:
+        if (text := r.search_text) and not text.islower():
+            r.search_text = text.lower()  # once here, instead of for every listing in every search
         for key in self._keys(r):
             self._index.setdefault(key, r.slug)
         for c in r.categories:

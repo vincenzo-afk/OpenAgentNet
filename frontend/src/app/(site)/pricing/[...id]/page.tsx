@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FollowButton } from "@/components/intel/Tracking";
 import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { day, getPriceHistory, usd } from "@/lib/intel";
@@ -36,6 +37,9 @@ export default async function PriceHistoryPage({ params }: Props) {
             </>
           )}
         </p>
+        <div className="s-toolbar">
+          <FollowButton kind="price" value={data.model_id} label="Tell me when the price changes" />
+        </div>
       </section>
       <div className="s-itable-wrap">
         <table className="s-itable">

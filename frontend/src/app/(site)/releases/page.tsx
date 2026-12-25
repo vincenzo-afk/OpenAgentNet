@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { FollowList } from "@/components/intel/FollowList";
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar } from "@/components/intel/Pager";
@@ -24,13 +26,13 @@ export default async function ReleasesPage({ searchParams }: Props) {
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Releases</span>
-        <h1>What just shipped.</h1>
+        <span className="s-eyebrow">Software updates</span>
+        <h1>New versions.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} {first(params.every) === "true" ? "releases" : "projects with a release"} in the last {data.days} days, read from GitHub Releases, changelog files and package
-          registries of listings in the catalogue. Only published releases count: commits and bare tags are never reported as releases. Flags such as
-          &quot;breaking changes&quot; come from the wording of the release notes, not from our own analysis.
+          {data.total.toLocaleString("en-GB")} {first(params.every) === "true" ? "new versions" : "projects with a new version"} in the last {data.days} days. Open one to
+          read what changed. Labels such as &quot;breaking changes&quot; come from the maker&apos;s own notes.
         </p>
+        <FollowList />
       </section>
       <Browse
         base="/releases"
@@ -85,7 +87,7 @@ export default async function ReleasesPage({ searchParams }: Props) {
       </noscript>
       </Browse>
       <p className="s-muted">
-        Follow resources from their pages to see their releases on <a href="/following" className="s-link">Following</a>, or
+        Follow resources from their pages to see their releases on <Link href="/following" className="s-link">Following</Link>, or
         subscribe to the <a href="/feeds/releases.xml" className="s-link">releases Atom feed</a>.
       </p>
     </div>

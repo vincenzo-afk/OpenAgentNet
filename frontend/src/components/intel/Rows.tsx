@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SaveButton } from "@/components/intel/Tracking";
-import { heading } from "@/lib/catalogue";
+import { oneOf } from "@/lib/plain";
 import { ago, day, PHASE_TEXT, type AnnouncementRow, type EventCard, type FeedItem, type PaperCard, type ReleaseRow } from "@/lib/intel";
 
 /** Every entry has the same four parts, each on its own line: where it is from and when, title, text, facts. */
@@ -141,7 +141,7 @@ export function NewsRow({ a }: { a: AnnouncementRow }) {
 export function RecentItem({ r }: { r: FeedItem }) {
   return (
     <Item
-      from={heading(r.resource_type)}
+      from={oneOf(r.resource_type)}
       when={r.feed_kind === "updated" ? `Version seen ${day(r.version_seen_at)}` : `Released ${day(r.released_at)}`}
       title={<Link href={`/r/${r.slug}`}>{r.name}</Link>}
       facts={[

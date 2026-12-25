@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-export type FollowKind = "resource" | "topic" | "author" | "publisher" | "organizer" | "family" | "hackathon" | "category" | "person";
+export type FollowKind = "resource" | "topic" | "author" | "publisher" | "organizer" | "family" | "hackathon" | "category" | "person" | "search" | "free" | "price";
 export type SaveKind = "resource" | "free" | "paper" | "prompt" | "event" | "news" | "dataset";
 export interface SavedItem {
   slug: string; // for news, the article's address
@@ -22,7 +22,7 @@ export interface Tracked {
 
 const KEY = "oan.tracking.v1";
 const EMPTY: Tracked = {
-  follows: { resource: [], topic: [], author: [], publisher: [], organizer: [], family: [], hackathon: [], category: [], person: [] },
+  follows: { resource: [], topic: [], author: [], publisher: [], organizer: [], family: [], hackathon: [], category: [], person: [], search: [], free: [], price: [] },
   saved: { resource: [], free: [], paper: [], prompt: [], event: [], news: [], dataset: [] },
   reading: {},
 };

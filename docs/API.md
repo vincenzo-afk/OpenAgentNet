@@ -571,7 +571,11 @@ A profile is opened with a key, sent as `X-Profile-Key`. The key is returned onc
 | `POST /v1/profiles/me/entries` | Publish: `kind`, `name`, `summary`, `url`, optional `repo`, `tags` |
 | `PUT`, `DELETE /v1/profiles/me/entries/{id}` | Change or remove an entry |
 | `POST /v1/profiles/me/network-agent` | Show a network agent. Also needs that agent's own bearer token |
+| `PUT /v1/profiles/me/chat-key` | Turn messages on with a P-256 public key (`key`, base64url), or off with `null` |
+| `GET /v1/profiles/messages/stream` | Sealed messages for you as they pass, as server-sent events. Ends after ten minutes; connect again |
+| `POST /v1/profiles/messages/{handle}` | Pass a sealed message on: `id`, `v`, `salt`, `iv`, `box`. Answers `reached`, the number of connections that got it |
 | `POST /v1/profiles/{handle}/report` | Tell the moderators, with a `reason` |
 
 Moderators use `GET /v1/profiles/moderation/queue` and `POST /v1/profiles/moderation/{handle}` with `{"hidden": true}`.
-Limits: 5 new profiles an hour and 60 other writes an hour from one address.
+Limits: 5 new profiles an hour and 60 other writes an hour from one address. Messages have their own limit of 120 a minute and 24,000 characters each.
+A public profile includes `chat_key` when the person receives messages. With `reached: 0` the message is gone: the server keeps none.

@@ -6,7 +6,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { FollowButton } from "@/components/intel/Tracking";
 import { ReportProfile } from "@/components/profiles/ReportProfile";
 import { EntryRow, UGC } from "@/components/profiles/Rows";
-import { heading } from "@/lib/catalogue";
+import { topicName } from "@/lib/plain";
 import { day } from "@/lib/intel";
 import { getProfile, hostOf } from "@/lib/profiles";
 
@@ -36,6 +36,11 @@ export default async function ProfilePage({ params }: Props) {
         {p.bio && <p className="s-lead">{p.bio}</p>}
         <div className="s-toolbar">
           <FollowButton kind="person" value={p.handle} label={`Follow ${p.name}`} />
+          {p.chat_key && (
+            <Link href={`/chat?to=${p.handle}`} className="s-btn s-btn-sm s-btn-ghost">
+              Send a message
+            </Link>
+          )}
         </div>
         <p className="s-count">
           Joined {day(p.created_at)}
@@ -52,7 +57,7 @@ export default async function ProfilePage({ params }: Props) {
           <div className="s-res-meta s-item-facts">
             {p.interests.map((c) => (
               <span key={c}>
-                <Link href={`/explore/${c}`}>{heading(c)}</Link>
+                <Link href={`/explore/${c}`}>{topicName(c)}</Link>
               </span>
             ))}
           </div>

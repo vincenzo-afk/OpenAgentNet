@@ -8,7 +8,7 @@ export function FilterDrawer({ active, clear, children }: { active: number; clea
   return (
     <div className="s-filterbox">
       <button type="button" className="s-filter-toggle" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
-        {open ? "Hide filters" : "Filters"}
+        {open ? "Hide choices" : "Narrow it down"}
         {active > 0 && ` (${active})`}
       </button>
       <aside id="filters" className={open ? "s-facets is-open" : "s-facets"} aria-label="Filters">

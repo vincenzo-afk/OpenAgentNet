@@ -16,10 +16,10 @@ export default async function CollectionsPage() {
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Collections</span>
-        <h1>Start from a set.</h1>
+        <span className="s-eyebrow">Ready-made picks</span>
+        <h1>Good sets for common jobs.</h1>
         <p className="s-lead">
-          Hand-picked resources for common jobs, by our editors and the community. Every item links to its full listing.
+          Chosen by our editors and the community. Open one to see what is in it and why it helps.
         </p>
         <CollectionForm />
       </section>

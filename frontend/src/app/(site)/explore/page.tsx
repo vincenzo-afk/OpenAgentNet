@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
@@ -7,16 +8,17 @@ import { FreeMatches } from "@/components/intel/FreeHub";
 import { PeopleMatches } from "@/components/profiles/PeopleMatches";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { endlessPaths, getCategories, searchResources, type Params } from "@/lib/catalogue";
+import { endlessPaths, getCategories, searchResources, type CategorySummary, type Params } from "@/lib/catalogue";
+import { Sorry } from "@/components/catalogue/Unavailable";
+import { TOPICS } from "@/lib/plain";
 
 export const metadata: Metadata = {
-  title: "Explore the AI ecosystem — OpenAgentNet",
+  title: "Find AI for what you want to do — OpenAgentNet",
   description:
     "Search AI models, agents, MCP servers, tools, skills, workflows, coding agents, frameworks and infrastructure in one catalogue, with links to every official source.",
   alternates: { canonical: "/explore", types: { "application/atom+xml": "/feed.xml" } },
 };
 
-const GROUP_ORDER = ["Models", "Agents", "Tools", "Build", "Infrastructure", "Data", "Operate", "Ecosystem"];
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
@@ -25,41 +27,34 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const [cats, results] = await Promise.all([getCategories(), searchResources(searching ? params : { sort: "newest" })]);
   const { key, more, live } = endlessPaths(searching ? params : { sort: "newest" });
 
+  const shown = Object.keys(TOPICS).flatMap((slug) => cats?.categories.filter((c) => c.slug === slug) ?? []);
+  const kind = (c: CategorySummary) => (
+    <Link key={c.slug} href={`/explore/${c.slug}`} className="s-cat" data-hover>
+      <h3>{TOPICS[c.slug].name}</h3>
+      <p>{TOPICS[c.slug].body}</p>
+      <span className="s-cat-count">
+        {TOPICS[c.slug].tech && <>{TOPICS[c.slug].tech} · </>}
+        {c.count.toLocaleString("en-GB")}
+      </span>
+    </Link>
+  );
+
   return (
     <div className="s-page">
       <section className="s-page-head s-explore-head">
-        <span className="s-eyebrow">Everything AI. One destination.</span>
-        <h1>
-          Explore the
-          <br />
-          <span className="s-outline-text">AI ecosystem.</span>
-        </h1>
-        <p className="s-lead">
-          Models, agents, MCP servers, tools, skills, workflows and the infrastructure behind them, each linked to
-          its official source. Describe what you need in plain words.
-        </p>
+        <h1>{q ? "Results" : "What are you looking for?"}</h1>
+        {!searching && <p className="s-lead">Describe it in your own words, or browse by kind below. Every result links to its official page.</p>}
         <SearchBox initial={q} large examples={!searching} />
-        {cats && (
-          <p className="s-count s-explore-total">
-            {cats.total_resources.toLocaleString()} resources · {cats.categories.length} categories ·{" "}
-            <Link href="/explore/submit">Suggest a resource</Link> · <Link href="/publishers">Publishers</Link> ·{" "}
-            <Link href="/explore/quality">Catalogue quality</Link> · <a href="/feed.xml">Updates feed</a>
-          </p>
-        )}
       </section>
 
-      {!cats && !results && (
-        <p className="s-empty">
-          The catalogue API is not reachable right now. Start the backend, then load the starter set with{" "}
-          <code>python -m app.catalogue seed</code>.
-        </p>
-      )}
+      {!results && <Sorry />}
 
       {searching && results && (
         <section aria-label="Search results">
           <Interpretation result={results} base="/explore" q={q} />
           {q && (!results.page || results.page === 1) && <FreeMatches q={q} />}
           {q && (!results.page || results.page === 1) && <PeopleMatches q={q} />}
+          <FollowList />
           <SortBar base="/explore" params={params} total={results.total} />
           <ClickTracker q={q}>
             <Endless
@@ -72,8 +67,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
               live={live}
               empty={
                 <p className="s-empty">
-                  Nothing found, here or at the sources. Try fewer words, or{" "}
-                  <Link href="/explore/submit">suggest a resource</Link>.
+                  Nothing found. Try fewer or different words, <Link href="/start">pick a goal instead</Link>, or{" "}
+                  <Link href="/explore/submit">tell us what is missing</Link>.
                 </p>
               }
             />
@@ -84,54 +79,47 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      {!searching && (
-        <nav className="s-tools s-explore-tools" aria-label="Discovery tools">
-          {[
-            ["/collections", "Collections", "Hand-picked sets for common jobs."],
-            ["/hardware", "What can my machine run?", "Open models that fit your memory."],
-            ["/compare", "Compare", "Up to four resources side by side."],
-            ["/stack", "Build a stack", "A pick for every layer of your goal."],
-            ["/explore/claim", "Publish or claim", "Keep your own listing up to date."],
-          ].map(([href, title, body]) => (
-            <Link key={href} href={href} className="s-tool" data-hover>
-              <h3>{title}</h3>
-              <p>{body}</p>
-              <span className="s-arrow" aria-hidden>
-                →
-              </span>
-            </Link>
-          ))}
-        </nav>
-      )}
-
       {!searching && <ForYouStrip />}
 
       {!searching && cats && (
-        <div className="s-cat-groups">
-          {GROUP_ORDER.map((group) => {
-            const list = cats.categories.filter((c) => c.group === group);
-            if (!list.length) return null;
-            return (
-              <section key={group} className="s-cat-group">
-                <h2>{group}</h2>
-                <div className="s-cat-grid">
-                  {list.map((c) => (
-                    <Link key={c.slug} href={`/explore/${c.slug}`} className="s-cat" data-hover>
-                      <span className="s-cat-count">{c.count ? c.count.toLocaleString() : "—"}</span>
-                      <h3>{c.name}</h3>
-                      <p>{c.description}</p>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <section className="s-kinds" aria-labelledby="kinds">
+            <h2 id="kinds">Browse by kind</h2>
+            <div className="s-cat-grid">{shown.filter((c) => !TOPICS[c.slug]?.builders).map(kind)}</div>
+          </section>
+          <details className="s-under">
+            <summary>
+              <span>
+                <b>For people who build with AI</b>
+                <small>Code kits, databases, tests, computing power and more.</small>
+              </span>
+            </summary>
+            <div className="s-under-body s-cat-grid">{shown.filter((c) => TOPICS[c.slug]?.builders).map(kind)}</div>
+          </details>
+          <nav className="s-res-section" aria-labelledby="other-ways">
+            <h2 id="other-ways">Other ways to choose</h2>
+            <ul className="s-next">
+              {[
+                ["/hardware", "Will it run on my computer?", "Tell us your memory and see what fits."],
+                ["/collections", "Ready-made picks", "Good sets for common jobs, chosen by people."],
+                ["/compare", "Compare", "Put up to four side by side."],
+                ["/stack", "Plan a project", "One pick for every part you need."],
+                ["/publishers", "Who makes it", "Browse by company or person."],
+                ["/explore/submit", "Something missing?", "Suggest it. A person checks it first."],
+              ].map(([href, title, body]) => (
+                <li key={href}>
+                  <Link href={href}>{title}</Link>
+                  <p>{body}</p>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </>
       )}
 
       {!searching && results && results.items.length > 0 && (
         <section aria-labelledby="everything" className="s-everything">
-          <h2 id="everything">Everything, newest first</h2>
+          <h2 id="everything">Just added</h2>
           <Endless key={key} kind="cards" initial={results.items} page={results.page} pages={results.pages} more={more} live={live} />
         </section>
       )}

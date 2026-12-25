@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
@@ -25,13 +26,13 @@ export default async function ResearchPage({ searchParams }: Props) {
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Research</span>
-        <h1>AI papers, as published.</h1>
+        <h1>What scientists just published.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} papers from the arXiv API. Abstracts are the authors&apos; own. Topics are matched from
-          each paper&apos;s arXiv categories and wording, so a paper can sit under several. Citation counts come from OpenAlex
-          where it has them.
+          {data.total.toLocaleString()} research papers about AI, free to read, with the authors&apos; own summaries. They come from arXiv, and most are written
+          for specialists.
         </p>
         <SearchForm base="/research" params={params} placeholder="Title, author or topic words" keep={["topic"]} />
+        <FollowList />
       </section>
       <Browse
         base="/research"

@@ -39,11 +39,11 @@ export default async function StackPage({ searchParams }: { searchParams: Promis
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Stack builder</span>
+        <span className="s-eyebrow">Plan a project</span>
         <h1>{data.title}.</h1>
         <p className="s-lead">
-          One pick per layer, most popular first, from the catalogue as it stands. These are starting points, not
-          tested combinations: check each listing&apos;s compatibility before you build.
+          One suggestion for every part you need, most popular first. We have not tested them together, so check that they fit before
+          you build.
         </p>
         <div className="s-chips" role="group" aria-label="Goal">
           {Object.entries(data.goals).map(([key, title]) => (
@@ -57,7 +57,7 @@ export default async function StackPage({ searchParams }: { searchParams: Promis
             Open source only
           </Link>
           <Link href={href({ self_hosted: data.self_hosted ? null : "true" })} className={data.self_hosted ? "is-on" : ""} aria-pressed={data.self_hosted}>
-            Self-hosted only
+            On my own machine only
           </Link>
         </div>
       </section>

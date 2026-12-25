@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { plainValue } from "@/lib/plain";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { hardwareMatch, label, type HardwareMatch, type Params } from "@/lib/catalogue";
 
@@ -56,41 +57,41 @@ export default async function HardwarePage({ searchParams }: { searchParams: Pro
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Hardware match</span>
-        <h1>What can my machine run?</h1>
-        <p className="s-lead">Tell us your memory. We list the most capable open models that should load, largest first, with memory estimates for each.</p>
+        <span className="s-eyebrow">Will it run on my computer?</span>
+        <h1>AI that fits your computer.</h1>
+        <p className="s-lead">Tell us how much memory you have. We show the most capable AI models that should fit, largest first. The sizes are estimates.</p>
         <form action="/hardware" className="s-hw-form">
           <label>
-            Device
+            What do you have?
             <select name="device" defaultValue={device || "cpu"}>
               {DEVICES.map((d) => (
                 <option key={d} value={d}>
-                  {label(d)}
+                  {plainValue("hardware", d) ?? label(d)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            System RAM (GB)
+            Memory (RAM), in GB
             <input name="ram_gb" type="number" min="1" max="4096" step="1" defaultValue={ram || 16} required />
           </label>
           <label>
-            GPU memory (GB, optional)
+            Graphics card memory, in GB (if you have one)
             <input name="vram_gb" type="number" min="0" max="4096" step="1" defaultValue={vram || ""} />
           </label>
           <label>
-            Task
+            What for?
             <select name="task" defaultValue={task}>
-              <option value="">Any</option>
+              <option value="">Anything</option>
               {TASKS.map((t) => (
                 <option key={t} value={t}>
-                  {label(t)}
+                  {plainValue("tasks", t) ?? label(t)}
                 </option>
               ))}
             </select>
           </label>
           <button type="submit" className="s-btn">
-            Find models
+            Show what fits
           </button>
         </form>
       </section>

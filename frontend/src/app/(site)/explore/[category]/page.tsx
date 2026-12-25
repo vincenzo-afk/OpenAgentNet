@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
@@ -7,7 +8,12 @@ import { FollowButton } from "@/components/intel/Tracking";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { endlessPaths, getCategory, searchQuery, searchResources, type Params } from "@/lib/catalogue";
-import { Unavailable } from "@/components/catalogue/Unavailable";
+import { Sorry, Unavailable } from "@/components/catalogue/Unavailable";
+import { Hint } from "@/components/site/Hint";
+import { TOPICS, type Topic } from "@/lib/plain";
+
+/** The plain words for a category, or the catalogue's own when a new one has none yet. */
+const plain = (c: { slug: string; name: string; description: string }): Topic => TOPICS[c.slug] ?? { name: c.name, body: c.description };
 
 type Props = { params: Promise<{ category: string }>; searchParams: Promise<Params> };
 
@@ -19,15 +25,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!cat) return { title: "Category not found — OpenAgentNet" };
   const filtered = Object.keys(query).some((k) => /^(f|min|max)\.|^q$|^sort$/.test(k));
   return {
-    title: `${cat.name} — OpenAgentNet catalogue`,
-    description: `${cat.description} Compare ${cat.count || "every"} listings with ${cat.name.toLowerCase()}-specific filters.`,
+    title: `${plain(cat).name}${plain(cat).tech ? ` (${plain(cat).tech})` : ""} — OpenAgentNet`,
+    description: `${plain(cat).body} ${cat.description}`,
     alternates: {
       canonical: `/explore/${cat.slug}`,
       types: { "application/atom+xml": `/feed.xml?category=${cat.slug}` },
     },
     // Filter and sort combinations are useful to share but not to index.
     robots: filtered ? { index: false, follow: true } : undefined,
-    openGraph: { title: cat.name, description: cat.description, type: "website" },
+    openGraph: { title: plain(cat).name, description: cat.description, type: "website" },
   };
 }
 
@@ -37,6 +43,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const cat = await getCategory(category);
   if (cat === undefined) return <Unavailable />;
   if (!cat) notFound();
+  const t = plain(cat);
   const base = `/explore/${cat.slug}`;
   const q = typeof query.q === "string" ? query.q : "";
   const sub = typeof query.subcategory === "string" ? query.subcategory : "";
@@ -50,11 +57,19 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   return (
     <div className="s-page">
       <nav className="s-crumbs" aria-label="Breadcrumb">
-        <Link href="/explore">Explore</Link> <span>/</span> <span>{cat.group}</span>
+        <Link href="/explore">Find AI</Link> <span>/</span> <span aria-current="page">{t.name}</span>
       </nav>
       <section className="s-page-head s-cat-head">
-        <h1>{cat.name}</h1>
-        <p className="s-lead">{cat.description}</p>
+        <h1>{t.name}</h1>
+        <p className="s-lead">
+          {t.body}
+          {t.tech && (
+            <>
+              {" "}
+              Also called <span className="s-nowrap">{t.tech}</span>. <Hint>{cat.description}</Hint>
+            </>
+          )}
+        </p>
         <SearchBox initial={q} action={base} keep={href({ q: undefined })} />
         <div className="s-toolbar">
           <FollowButton kind="category" value={category} label="Follow this topic" />
@@ -78,12 +93,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       </section>
 
       {!results ? (
-        <p className="s-empty">The catalogue API is not reachable right now.</p>
+        <Sorry />
       ) : (
         <div className="s-browse">
           <FacetPanel base={base} facets={cat.facets} params={query} counts={results.facets} />
-          <section aria-label={`${cat.name} results`}>
+          <section aria-label={`${t.name}: results`}>
             {q && <Interpretation result={results} base={base} q={q} />}
+            <FollowList />
             <SortBar base={base} params={query} total={results.total} />
             <ClickTracker q={q}>
               <Endless
@@ -96,8 +112,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
                 live={live}
                 empty={
                   <p className="s-empty">
-                    No {cat.name.toLowerCase()} match these filters, here or at the sources.{" "}
-                    <Link href="/explore/submit">Suggest one</Link>.
+                    Nothing matches all of these choices. Remove one, or <Link href={base}>start again</Link>.
                   </p>
                 }
               />

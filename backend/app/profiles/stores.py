@@ -1,7 +1,7 @@
 """Where profiles are kept: PostgreSQL for the full server, one file for the local preview.
 
-Both speak in plain dicts. A profile has handle, name, bio, links, interests, hidden, reports and
-created_at; an entry has id, handle, kind, name, summary, url, repo, tags, agent_id and created_at.
+Both speak in plain dicts. A profile has handle, name, bio, links, interests, chat_key, hidden, reports
+and created_at; an entry has id, handle, kind, name, summary, url, repo, tags, agent_id and created_at.
 """
 
 from __future__ import annotations
@@ -45,8 +45,8 @@ class SqlStore:
 
     @staticmethod
     def _p(r: Profile) -> Doc:
-        return {"handle": r.handle, "name": r.name, "bio": r.bio, "links": r.links, "interests": r.interests, "hidden": r.hidden,
-                "reports": r.reports, "created_at": r.created_at.isoformat()}
+        return {"handle": r.handle, "name": r.name, "bio": r.bio, "links": r.links, "interests": r.interests, "chat_key": r.chat_key,
+                "hidden": r.hidden, "reports": r.reports, "created_at": r.created_at.isoformat()}
 
     @staticmethod
     def _e(r: ProfileEntry) -> Doc:
@@ -200,7 +200,7 @@ class FileStore:
 
     @staticmethod
     def _p(p: Doc) -> Doc:
-        return {k: v for k, v in p.items() if k != "key_hash"}
+        return {"chat_key": None, **{k: v for k, v in p.items() if k != "key_hash"}}
 
     async def create(self, doc: Doc, key_hash: str) -> Doc:
         if doc["handle"] in self.data["profiles"]:

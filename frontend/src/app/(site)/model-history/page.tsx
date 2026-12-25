@@ -70,11 +70,11 @@ export default async function ModelHistory({ searchParams }: { searchParams: Pro
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Model history</span>
-        <h1>How models evolve.</h1>
+        <span className="s-eyebrow">Model family trees</span>
+        <h1>Which model came from which.</h1>
         <p className="s-lead">
-          Families are built from what Hugging Face model cards state about their base model. Official entries come from
-          the base model&apos;s publisher; everything else is labelled community. Timelines are incomplete where sources are.
+          Many AI models are made from another one. This shows the original and what people built from it, as stated on Hugging Face.
+          Some families are incomplete.
         </p>
       </section>
       <SearchForm base="/model-history" params={params} placeholder="Base model, e.g. llama-3.1-8b" />

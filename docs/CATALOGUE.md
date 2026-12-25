@@ -317,6 +317,8 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | For you | `/following` | follows in browser localStorage; the page is put together in the browser | — |
 | Saved | `/saved` | browser localStorage only; can be downloaded and added to another browser | — |
+| Updates | `/updates` | the public lists behind each followed thing, compared in the browser | — |
+| Messages | `/chat` | the two browsers (see *Messages*) | — |
 | Profiles | `/profile`, `/people`, `/u/{handle}` | what members publish (see *Profiles*) | — |
 
 Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
@@ -496,13 +498,33 @@ different callers in the last 30 days are kept, and only on real-money networks.
 followed papers' topics and authors. It also shows up to two topics the visitor saved from most, and says which saved item is the
 reason. `/explore` starts with a short version of it. No profile of the visitor is built on the server.
 
+**Updates** (`/updates`, `lib/watch.ts`) are notifications without an account. Besides topics, people, publishers, listings, research
+topics, authors, model families, organisers and hackathons, anyone can follow a *search*: the address of Explore, News, Research, Releases,
+Hackathons, Prompts, People or a free hub with its words and filters. Free offers and hosted prices can be followed too, and count as
+news when a stated fact changes. While a page is open the browser reads the same public lists about every ten minutes, at most 40
+requests a round and in one tab only, and compares ids with what it saw before. The first look only remembers. Nothing is checked while
+the site is closed; the email digest covers that for the kinds it knows (not searches, free offers or prices).
+
 **Profiles** are public pages with what someone publishes. There is no email or password: a key opens the profile, and a lost key cannot
 be recovered. An agent registered on `/share` appears on the publisher's profile by itself, because the browser holds both keys.
 Entries appear without review, so the pages say so, links are `nofollow ugc`, text is plain, only public `https` addresses are
 accepted, and anyone can report a profile. Moderators hide it under *Profiles* in the moderation console.
 
 The rules are in `app/profiles/rules.py`. `app/profiles/stores.py` keeps profiles in PostgreSQL (migration 031) or, for the local
-preview, in `backend/.local-data/profiles.json`.
+preview, in `backend/.local-data/profiles.json`. Migration 032 adds the public message key.
+
+## Messages
+
+`/chat` connects two profiles. The browser encrypts, the server relays, and nothing is stored on the way:
+
+1. Turning messages on makes a key pair in the browser. The private half cannot be exported; the public half goes on the profile.
+2. A message is sealed for the other person and posted. The server hands it to their open connection and forgets it.
+3. If nobody is connected, the answer is `reached: 0`. The sender's browser keeps the message and tries again, for up to 14 days.
+4. The receiving browser sends back a sealed receipt. Both keep their own history in IndexedDB.
+
+Someone new arrives as a request to accept or block. A changed key stops sending until the person confirms it, and both sides can compare
+safety numbers. Messages arrive in one browser per profile at a time. See `lib/chat.ts`, `app/profiles/relay.py` and
+[SECURITY.md](SECURITY.md#messages-between-profiles).
 
 ## Not built yet
 
