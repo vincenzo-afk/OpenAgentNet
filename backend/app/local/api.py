@@ -19,7 +19,7 @@ from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
-from app.catalogue.identity import VERIFICATION_CHECKS, slugify
+from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
@@ -351,7 +351,7 @@ async def changes(category: str | None = None, limit: int = 50) -> dict[str, Any
 def _publishers() -> dict[str, list[Row]]:
     out: dict[str, list[Row]] = {}
     for r in store.resources.values():
-        if key := slugify(r.publisher or ""):
+        if key := publisher_slug(r.publisher):
             out.setdefault(key, []).append(r)
     return out
 

@@ -28,7 +28,7 @@ federation_service = FederationService()
 )
 async def create_registry_peer(
     body: RegistryPeerCreate,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _operator: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
@@ -40,7 +40,7 @@ async def create_registry_peer(
 
 @router.get("/registries", response_model=list[RegistryPeerResponse])
 async def list_registry_peers(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _operator: Annotated[dict, Depends(require_scope("admin"))],
 ):
     return await federation_service.list_peers(db)
@@ -50,7 +50,7 @@ async def list_registry_peers(
 async def sync_registry(
     registry_id: str,
     body: RegistrySyncRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     federation_token: Annotated[str | None, Header(alias="X-Federation-Token")] = None,
 ):
     if not federation_token:
@@ -68,7 +68,7 @@ async def sync_registry(
 async def migrate_agent(
     agent_id: str,
     body: AgentMigrationRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _operator: Annotated[dict, Depends(require_scope("admin"))],
 ):
     migrated = await federation_service.migrate_agent(db, agent_id, body)

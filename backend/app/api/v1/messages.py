@@ -57,7 +57,7 @@ def _task_response(m: dict) -> TaskResponse:
 @router.post("", response_model=SendMessageResponse, status_code=status.HTTP_202_ACCEPTED)
 async def send_message(
     body: SendMessageRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:send"))],
 ):
     try:
@@ -72,7 +72,7 @@ async def send_message(
 @router.get("/{message_id}")
 async def get_message(
     message_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:read"))],
 ):
     agent_id = payload.get("agent_id", "")
@@ -86,7 +86,7 @@ async def get_message(
 async def report_task_result(
     message_id: str,
     body: dict,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:send"))],
 ):
     """Agent-reported task outcome. Closes the trust loop:
@@ -167,7 +167,7 @@ async def report_task_result(
 
 @router.get("", response_model=MessageListResponse)
 async def list_messages(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:read"))],
     direction: str | None = None,
     type: str | None = None,
@@ -207,7 +207,7 @@ task_router = APIRouter(prefix="/tasks", tags=["tasks"])
 @task_router.post("", response_model=TaskCreateResponse, status_code=status.HTTP_201_CREATED)
 async def create_task(
     body: TaskCreateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("tasks:initiate"))],
 ):
     from datetime import datetime
@@ -238,7 +238,7 @@ async def create_task(
 
 @task_router.get("/inbox", response_model=TaskListResponse)
 async def claim_inbox(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("tasks:read"))],
     wait: int = 0,
     limit: int = 5,
@@ -269,7 +269,7 @@ async def claim_inbox(
 @task_router.post("/{task_id}/cancel", response_model=TaskResponse)
 async def cancel_task(
     task_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("tasks:initiate"))],
 ):
     """The initiator withdraws a task that has not finished yet."""
@@ -300,7 +300,7 @@ async def cancel_task(
 async def append_task_stream_chunk(
     task_id: str,
     body: TaskStreamChunkRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:send"))],
 ):
     """Append an ordered incremental result chunk for a task.
@@ -434,7 +434,7 @@ async def stream_task_chunks(
 @task_router.get("/{task_id}", response_model=TaskResponse)
 async def get_task(
     task_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("tasks:read"))],
 ):
     agent_id = payload.get("agent_id", "")
@@ -446,7 +446,7 @@ async def get_task(
 
 @task_router.get("", response_model=TaskListResponse)
 async def list_tasks(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("tasks:read"))],
     role: str | None = None,
     status_filter: str | None = None,

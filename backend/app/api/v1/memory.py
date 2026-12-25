@@ -23,7 +23,7 @@ memory_service = MemoryService()
 @router.post("", response_model=MemoryObjectResponse, status_code=status.HTTP_201_CREATED)
 async def write_memory(
     body: MemoryWriteRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:write"))],
 ):
     try:
@@ -49,7 +49,7 @@ async def write_memory(
 @router.post("/search", response_model=MemorySearchResponse)
 async def search_memory(
     body: MemorySearchRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:read"))],
 ):
     try:
@@ -69,7 +69,7 @@ async def search_memory(
 @router.get("/{memory_id}", response_model=MemoryObjectResponse)
 async def read_memory(
     memory_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:read"))],
 ):
     agent_id = payload.get("agent_id", "")
@@ -87,7 +87,7 @@ async def read_memory(
 async def update_memory(
     memory_id: str,
     body: MemoryWriteRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:write"))],
 ):
     """Update an existing memory object (owner only)."""
@@ -115,7 +115,7 @@ async def update_memory(
 
 @router.get("", response_model=MemoryListResponse)
 async def list_memory(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:read"))],
     namespace: str | None = None,
     limit: int = 20,
@@ -131,7 +131,7 @@ async def list_memory(
 @router.delete("/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_memory(
     memory_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:write"))],
 ):
     agent_id = payload.get("agent_id", "")

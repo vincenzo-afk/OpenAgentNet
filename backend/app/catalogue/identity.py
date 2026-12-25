@@ -37,6 +37,11 @@ def slugify(value: str, max_len: int = 120) -> str:
     return slug[:max_len].strip("-") or "resource"
 
 
+def publisher_slug(name: str | None) -> str:
+    """A publisher's page address, or "" when the name has nothing to make one from (it then has no page)."""
+    return slugify(name) if name and re.search(r"[a-z0-9]", name.lower()) else ""
+
+
 def normalize_url(url: str | None) -> str | None:
     """Canonical form for comparing links: https, no www, no trailing slash, no .git/query/fragment."""
     if not url:

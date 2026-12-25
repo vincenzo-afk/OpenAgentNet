@@ -227,7 +227,7 @@ def main() -> int:
                 "ttl_seconds": 300,
             },
         )
-        print("negotiation create:", resp.status_code, resp.text[:200])
+        check("negotiation create", resp, 201)
         neg_id = resp.json().get("negotiation_id") if resp.status_code == 201 else None
         if neg_id and target_summarizer:
             # Target counters with an alternative price

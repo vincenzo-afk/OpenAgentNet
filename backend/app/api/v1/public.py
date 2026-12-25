@@ -42,7 +42,7 @@ def _card(agent: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/agents")
 async def list_public_agents(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     capability: Annotated[str | None, Query(max_length=100)] = None,
     sort: str = "trust_score:desc",
     limit: Annotated[int, Query(ge=1, le=100)] = 60,
@@ -61,7 +61,7 @@ async def list_public_agents(
 @router.get("/agents/{agent_id}")
 async def get_public_agent(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
 ):
     resolved = parse_agent_id(agent_id)
     agent = await registry_service.get_agent(db, str(resolved)) if resolved else None

@@ -19,7 +19,7 @@ from app.intel import conferences, feed, hackathons, papers, prompts, releases, 
 from app.models.intel import Hackathon, Prompt, ResearchPaper
 
 router = APIRouter(prefix="/intel", tags=["intel"])
-DB = Annotated[AsyncSession, Depends(get_db_session)]
+DB = Annotated[AsyncSession, Depends(get_db_session, scope="function")]
 Moderator = Annotated[dict, Depends(require_scope("catalogue:moderate"))]
 Page = Annotated[int, Query(ge=1, le=200)]
 

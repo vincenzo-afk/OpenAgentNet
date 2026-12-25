@@ -23,7 +23,7 @@ negotiation_service = NegotiationService()
 @router.post("", response_model=NegotiationProposalResponse, status_code=status.HTTP_201_CREATED)
 async def create_proposal(
     body: NegotiationProposalRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("negotiate:create"))],
 ):
     try:
@@ -35,13 +35,15 @@ async def create_proposal(
             proposal=body.model_dump(),
         )
         return NegotiationProposalResponse(**result)
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.get("", response_model=NegotiationListResponse)
 async def list_negotiations(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("negotiate:read"))],
     status_filter: str | None = Query(None, alias="status"),
     limit: int = Query(50, ge=1, le=200),
@@ -65,7 +67,7 @@ async def list_negotiations(
 async def respond_to_negotiation(
     negotiation_id: str,
     body: NegotiationRespondRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("negotiate:respond"))],
 ):
     try:
@@ -84,7 +86,7 @@ async def respond_to_negotiation(
 @router.get("/{negotiation_id}", response_model=NegotiationDetail)
 async def get_negotiation(
     negotiation_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("negotiate:read"))],
 ):
     negotiation = await negotiation_service.get_negotiation(db, negotiation_id)

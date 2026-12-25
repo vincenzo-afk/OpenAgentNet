@@ -81,6 +81,8 @@ def require_scope(required_scope: str):
 
 
 async def get_db_session() -> AsyncGenerator:
+    """Use as `Depends(get_db_session, scope="function")`: the commit then happens before the reply is
+    sent, so a caller never hears "created" for something not saved yet."""
     async for session in get_db():
         yield session
 

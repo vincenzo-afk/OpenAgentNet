@@ -34,7 +34,7 @@ trust_service = TrustService()
 @router.post("/endorse", response_model=EndorsementResponse, status_code=status.HTTP_201_CREATED)
 async def endorse_agent(
     body: EndorsementRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("endorse:agent"))],
 ):
     try:
@@ -54,7 +54,7 @@ async def endorse_agent(
 @router.post("/disputes", response_model=DisputeResponse, status_code=status.HTTP_201_CREATED)
 async def create_dispute(
     body: DisputeRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("trust:flag"))],
 ):
     try:
@@ -74,7 +74,7 @@ async def create_dispute(
 @router.post("/disputes/{dispute_id}/mark-review")
 async def mark_dispute_under_review(
     dispute_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
@@ -87,7 +87,7 @@ async def mark_dispute_under_review(
 async def resolve_dispute(
     dispute_id: str,
     body: DisputeResolveRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     operator_secret: Annotated[str | None, Header(alias="X-Operator-Secret")] = None,
 ):
     """Resolve a dispute. Requires a matching OPERATOR_SECRET header/env var."""
@@ -107,7 +107,7 @@ async def resolve_dispute(
 
 @router.get("/disputes", response_model=DisputeListResponse)
 async def list_disputes(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
     status_filter: str | None = None,
     limit: int = 50,
@@ -134,7 +134,7 @@ async def list_trust_components(
 @router.get("/{agent_id}", response_model=TrustScoreResponse)
 async def get_trust_score(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict | None, Depends(get_optional_subject)],
 ):
     record = await trust_service.get_trust_record(db, agent_id)
@@ -146,7 +146,7 @@ async def get_trust_score(
 @router.get("/{agent_id}/events", response_model=TrustEventsResponse)
 async def get_trust_events(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict | None, Depends(get_optional_subject)],
     limit: int = 50,
 ):

@@ -19,7 +19,7 @@ discovery_service = DiscoveryService()
 @router.post("/discovery/search", response_model=DiscoverySearchResponse)
 async def search_agents(
     body: DiscoverySearchRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("discovery:read"))],
 ):
     filters = dict(body.filters)
@@ -38,7 +38,7 @@ async def search_agents(
 
 @router.get("/discover")
 async def discover_agents(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(get_current_subject)],
     capability: str | None = None,
     tags: str | None = None,

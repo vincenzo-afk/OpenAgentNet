@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogue.identity import VERIFICATION_CHECKS, slugify
+from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
 from app.catalogue.service import card, facet_condition
 from app.catalogue.taxonomy import BY_SLUG
 from app.models.catalogue import (
@@ -42,7 +42,7 @@ async def _publisher_names(db: AsyncSession) -> dict[str, list[tuple[str, int]]]
     ).all()
     out: dict[str, list[tuple[str, int]]] = {}
     for name, n in rows:
-        key = slugify(name)
+        key = publisher_slug(name)
         if key:
             out.setdefault(key, []).append((name, int(n)))
     return out

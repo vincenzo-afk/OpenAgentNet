@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "The protocol and infrastructure layer for AI agent networks"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.111.0",
+    "fastapi>=0.121.0",
     "uvicorn[standard]>=0.30.0",
     "sqlalchemy[asyncio]>=2.0.30",
     "asyncpg>=0.29.0",

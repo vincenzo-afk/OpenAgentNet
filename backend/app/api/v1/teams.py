@@ -21,7 +21,7 @@ team_service = TeamService()
 @router.post("", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
 async def create_team(
     body: TeamCreateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("team:write"))],
 ):
     try:
@@ -39,7 +39,7 @@ async def create_team(
 
 @router.get("", response_model=TeamListResponse)
 async def list_teams(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("team:read"))],
     limit: int = 20,
     offset: int = 0,
@@ -52,7 +52,7 @@ async def list_teams(
 @router.get("/{team_id}", response_model=TeamResponse)
 async def get_team(
     team_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("team:read"))],
 ):
     try:
@@ -68,7 +68,7 @@ async def get_team(
 async def add_member(
     team_id: str,
     body: TeamMemberRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("team:write"))],
 ):
     try:
@@ -87,7 +87,7 @@ async def add_member(
 async def remove_member(
     team_id: str,
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("team:write"))],
 ):
     try:
