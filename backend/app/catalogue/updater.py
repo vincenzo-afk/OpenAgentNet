@@ -17,7 +17,7 @@ SLOW_SECONDS = 12 * 3600
 
 
 def steps() -> list[Step]:
-    from app.catalogue.__main__ import run_ingest, run_intel, run_refresh
+    from app.catalogue.__main__ import run_gather, run_ingest, run_intel, run_refresh
 
     def src(name: str, limit: int, fast: bool = False) -> Step:
         return (name, fast, lambda: run_ingest(name, limit))
@@ -30,7 +30,8 @@ def steps() -> list[Step]:
         src("huggingface-trending", 500, True), src("huggingface-datasets-trending", 200, True),
         src("mcp-registry-recent", 600, True), intel("papers", 1000, True),
         intel("hackathons-devpost", 0, True), intel("hackathons-unstop", 0, True),
-        intel("hackathons-hackerearth", 0, True),
+        intel("hackathons-hackerearth", 0, True), intel("hackathons-hackclub", 0, True),
+        ("gather", True, lambda: run_gather(3)),
         src("huggingface", 2000), src("huggingface-datasets", 1000), src("mcp-registry", 3000), src("github", 2400),
         src("github-new", 900), src("npm", 750), src("smithery", 600), src("n8n-templates", 800),
         src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60),

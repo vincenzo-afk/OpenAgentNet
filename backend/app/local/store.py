@@ -7,6 +7,7 @@ run on a machine without Postgres. The full backend remains the source of truth 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -18,7 +19,7 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 
-from app.catalogue import service
+from app.catalogue import live, service
 from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
 from app.catalogue.identity import build_search_text, github_repo, slugify
 from app.catalogue.seed_data import RELATIONS, SEED
@@ -52,8 +53,9 @@ def _decode(obj: dict[str, Any]) -> Any:
 
 
 FAST, SLOW = timedelta(hours=1), timedelta(hours=12)
+MAX_GATHERED = 40_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
 SECTIONS = ("resources", "relations", "papers", "releases", "events", "news", "prices", "prompts", "snapshots",
-            "clicks", "runs")
+            "clicks", "runs", "places")
 
 
 class Store:
@@ -70,6 +72,7 @@ class Store:
         self.snapshots: dict[str, dict[str, dict[str, int]]] = {}
         self.clicks: list[dict[str, Any]] = []
         self.runs: dict[str, dict[str, Any]] = {}
+        self.places: dict[str, str] = {}  # where background gathering stopped, per category
         self._index: dict[str, str] = {}
         self._dirty = False
 
@@ -299,9 +302,24 @@ class Store:
         self._dirty = True
         return [self.papers[p["slug"]] for p in found]
 
+    async def gather(self) -> int:
+        """Listings that scrolling would find, read ahead of time until the catalogue is large enough for one process."""
+        if len(self.resources) >= MAX_GATHERED:
+            return 0
+
+        async def save(records: list[dict[str, Any]]) -> int:
+            before = len(self.resources)
+            for record in records:
+                with contextlib.suppress(ValueError, TypeError):
+                    self.upsert(record)
+            return len(self.resources) - before
+
+        return await live.harvest(save, self.places)
+
     async def fetch_events(self) -> int:
         total, errors = 0, []
-        for cls in (hackathons.DevpostHackathons, hackathons.UnstopHackathons, hackathons.HackerEarthHackathons):
+        for cls in (hackathons.DevpostHackathons, hackathons.UnstopHackathons, hackathons.HackerEarthHackathons,
+                    hackathons.HackClubHackathons):
             source = cls()
             try:
                 found = await source.fetch()
@@ -387,6 +405,7 @@ class Store:
             [("hackathons", FAST, self.fetch_events)],
             [src("smithery", 600)], [src("n8n-templates", 800)], [src("npm", 750)],
             [src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60)],
+            [("gather", FAST, self.gather)],
             [src("uci-datasets", 80)], [src("datagov-datasets", 90)],
         ]
 

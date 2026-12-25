@@ -118,8 +118,8 @@ cd backend && python -m app.local        # live read-only API on port 8000; the 
 cd frontend && pnpm build && pnpm start  # http://localhost:3000
 ```
 
-Listing pages do not stop at the saved listings: scrolling gathers more from GitHub, Hugging Face, npm, n8n and other
-public APIs. See [endless lists](docs/CATALOGUE.md#endless-lists).
+Listing pages do not stop at the saved listings: scrolling gathers more from over twenty public sources, such as
+GitHub, Hugging Face, ModelScope, ClawHub, npm, n8n and Docker Hub. See [endless lists](docs/CATALOGUE.md#endless-lists).
 
 For a deployed site, keep the catalogue current with `python -m app.catalogue update --every 60`.
 
