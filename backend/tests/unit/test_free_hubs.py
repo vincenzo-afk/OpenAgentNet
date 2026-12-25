@@ -77,6 +77,30 @@ def names(page):
     return [e["slug"] for e in page["items"]]
 
 
+def by_modality(value, hub="api"):
+    return {e["slug"]: e for e in free.listing(hub, modality=value, per_page=500)["items"]}
+
+
+def test_reading_an_image_is_not_creating_one():
+    makes, reads = by_modality("image"), by_modality("image-input")
+    assert {"black-forest-labs", "ai-horde", "zhipu-bigmodel"} <= set(makes)
+    readers = {"ocr-space", "google-cloud-vision", "anthropic-claude-api", "mistral-ocr", "moondream-cloud", "cerebras-inference"}
+    assert readers <= set(reads) and not readers & set(makes)
+    assert "gladia" in by_modality("audio-input") and "gladia" not in by_modality("audio")
+    assert "amazon-polly" in by_modality("audio") and "amazon-polly" not in by_modality("audio-input")
+    assert "llama-cpp" not in by_modality("image", "compute") and "comfyui" in by_modality("image", "compute")
+    assert makes["ai-horde"]["modality_labels"] == ["Text", "Creates images"]
+
+
+def test_kilo_gateway_is_not_shown_as_free_image_generation():
+    # Its official model list (api.kilo.ai/api/gateway/models, 2026-12-25) has image output on paid models only.
+    kilo = free.detail("kilo-gateway")
+    assert "image-input" in kilo["modalities"]
+    if "kilo-gateway" in by_modality("image"):
+        assert "https://api.kilo.ai/api/gateway/models" in kilo["sources"]
+        assert "Creating images needs a paid model" in kilo["note"]
+
+
 def test_a_trial_is_never_called_free(shelf):
     page = free.listing("compute")
     assert {e["slug"] for e in page["items"] if e["is_free"]} == {"a-service", "cpu"}

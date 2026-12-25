@@ -8022,8 +8022,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -10472,7 +10473,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -11319,7 +11321,10 @@
   "modalities": [
    "text",
    "image",
-   "audio"
+   "audio",
+   "video",
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -11936,7 +11941,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image",
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -12152,7 +12159,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
+   "audio-input",
+   "video-input",
    "embeddings",
    "code"
   ],
@@ -12205,7 +12214,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input",
+   "audio-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -12303,7 +12314,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "embeddings",
    "code"
   ],
@@ -12358,6 +12369,9 @@
    "text",
    "image",
    "audio",
+   "video",
+   "image-input",
+   "audio-input",
    "embeddings"
   ],
   "regions": null,
@@ -15559,7 +15573,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
+   "audio",
+   "audio-input",
    "embeddings",
    "code"
   ],
@@ -15616,7 +15632,8 @@
   "modalities": [
    "text",
    "image",
-   "audio"
+   "audio-input",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -15880,7 +15897,10 @@
   "modalities": [
    "text",
    "image",
-   "audio"
+   "audio",
+   "video",
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18726,7 +18746,10 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image",
+   "video",
+   "audio",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -20513,8 +20536,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "audio",
+   "audio-input",
    "embeddings"
   ],
   "regions": null,
@@ -20940,7 +20964,8 @@
    "text",
    "image",
    "video",
-   "audio"
+   "audio",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -21337,7 +21362,8 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
+   "audio-input",
    "embeddings",
    "code"
   ],
@@ -21636,7 +21662,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,

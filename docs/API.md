@@ -549,6 +549,8 @@ Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{
 Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, `want` (one of the `questions` in the answer), `type`,
 `access`, `hardware`, `gpu`, `framework`, `modality`, `card=needed|not-needed|unknown`, `status`, `sort=fit|checked|name|type`, `page` and
 `per_page`. `GET /v1/intel/free/entry/{slug}` returns one entry with similar ones. Details no official page states are `null`.
+`modality` tells making from reading: `image`, `audio` and `video` are services that create them (not always for free: see `note`);
+`image-input`, `audio-input` and `video-input` are services that read or understand them.
 
 Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
 

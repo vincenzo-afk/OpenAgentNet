@@ -39,8 +39,11 @@ ACCESS = {
 LASTING = ("PERMANENT_FREE", "RECURRING_FREE_QUOTA")
 STATUS = {"active": "Active", "closed_to_new": "Closed to new users", "discontinued": "Discontinued", "renamed": "Renamed",
           "unknown": "Not confirmed"}
-MODALITIES = {"text": "Text", "image": "Image", "audio": "Audio", "video": "Video", "embeddings": "Embeddings", "code": "Code",
-              "rerank": "Reranking", "search": "Search"}
+# Making a picture and reading one are different services, so each has its own word. A maker may still charge for it: then
+# the note says so.
+MODALITIES = {"text": "Text", "image": "Creates images", "audio": "Creates sound", "video": "Creates video",
+              "image-input": "Reads images", "audio-input": "Understands sound", "video-input": "Understands video",
+              "embeddings": "Embeddings", "code": "Code", "rerank": "Reranking", "search": "Search"}
 HARDWARE = ("GPU", "CPU", "TPU", "NPU", "LPU", "QPU")
 LISTS = ("types", "hardware", "gpus", "frameworks", "models", "modalities", "tags", "sources")
 TEXTS = ("docs_url", "pricing_url", "signup_url", "free", "cpu", "memory", "storage", "runtime", "regions", "eligibility", "note")
