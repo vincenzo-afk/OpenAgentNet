@@ -16,6 +16,7 @@ import base64
 import json
 import os
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -45,11 +46,23 @@ def generate_keys() -> dict[str, str]:
             "VAPID_SUBJECT": "mailto:you@example.org  (replace with a real contact address)"}
 
 
+# The push services browsers use. This server posts to the address a browser hands over, so any other host
+# would let an account holder aim those requests wherever they like.
+PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com", "push.apple.com")
+
+
+def _push_service(endpoint: str) -> bool:
+    parts = urlsplit(endpoint)
+    host = (parts.hostname or "").lower()
+    return (parts.scheme == "https" and parts.netloc.lower() == host
+            and any(host == h or host.endswith("." + h) for h in PUSH_HOSTS))
+
+
 def valid_subscription(sub: Any) -> dict[str, str] | None:
     if not isinstance(sub, dict):
         return None
     endpoint, keys = sub.get("endpoint"), sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
-    if not (isinstance(endpoint, str) and endpoint.startswith("https://") and len(endpoint) < 2000):
+    if not (isinstance(endpoint, str) and len(endpoint) < 2000 and _push_service(endpoint)):
         return None
     p256dh, auth = keys.get("p256dh"), keys.get("auth")
     if not (isinstance(p256dh, str) and isinstance(auth, str) and 0 < len(p256dh) < 200 and 0 < len(auth) < 100):

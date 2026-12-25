@@ -7,7 +7,8 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.database import get_db, get_redis
-from app.core.security import decode_token, is_token_revoked
+from app.core.identifiers import parse_agent_id
+from app.core.security import decode_token, is_token_revoked, is_token_void
 
 security = HTTPBearer()
 
@@ -18,14 +19,15 @@ async def get_current_subject(
     """Require a valid JWT. Raises 401 on missing/invalid/revoked tokens."""
 
     payload = decode_token(credentials.credentials)
-    if payload is None:
+    # A refresh token only buys a new access token; it is not one itself.
+    if payload is None or payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
         )
     # Check if token is revoked
     jti = payload.get("jti")
-    if jti and await is_token_revoked(jti):
+    if (jti and await is_token_revoked(jti)) or await is_token_void(payload):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has been revoked",
@@ -47,10 +49,10 @@ async def get_optional_subject(request: Request) -> dict | None:
     if not token:
         return None
     payload = decode_token(token)
-    if payload is None:
+    if payload is None or payload.get("type") != "access":
         return None
     jti = payload.get("jti")
-    if jti and await is_token_revoked(jti):
+    if (jti and await is_token_revoked(jti)) or await is_token_void(payload):
         return None
     return payload
 
@@ -78,6 +80,22 @@ def require_scope(required_scope: str):
         return payload
 
     return _check
+
+
+def is_admin(payload: dict) -> bool:
+    return "admin" in payload.get("scopes", [])
+
+
+def acts_for(payload: dict, agent_id: str | None) -> bool:
+    """Whether the caller is this agent, or an operator."""
+    caller = parse_agent_id(payload.get("agent_id"))
+    return is_admin(payload) or (caller is not None and caller == parse_agent_id(agent_id))
+
+
+def require_self(payload: dict, agent_id: str) -> None:
+    """Every agent holds "agent:update", so the scope alone says nothing about *which* agent."""
+    if not acts_for(payload, agent_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "An agent may only change its own registration")
 
 
 async def get_db_session() -> AsyncGenerator:

@@ -1,0 +1,24 @@
+name: Free hubs re-check
+
+# Every Monday: are the free API and compute entries still sound and do their official pages still answer?
+# A failed run is the review queue: its log names each entry a person should look at. Nothing is changed by itself.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: backend
+      - run: python -m app.catalogue free-check
+        working-directory: backend

@@ -4,6 +4,7 @@
  * null means "not found", undefined means "API unreachable".
  */
 import { CATALOGUE_API, type ResourceCard } from "@/lib/catalogue";
+import { readJson } from "@/lib/clean";
 
 export type Search = Record<string, string | string[] | undefined>;
 
@@ -12,7 +13,7 @@ async function get<T>(path: string, revalidate = 300): Promise<T | null | undefi
     const resp = await fetch(`${CATALOGUE_API}${path}`, { next: { revalidate } });
     if (resp.status === 404) return null;
     if (!resp.ok) return undefined;
-    return (await resp.json()) as T;
+    return await readJson<T>(resp);
   } catch {
     return undefined;
   }
@@ -405,3 +406,59 @@ export type SecurityReport = {
 };
 export const getSecurityFlagged = () => get<{ items: SecurityReport[] }>(`/catalogue/security`, 900);
 export const getSecurityReport = (slug: string) => get<SecurityReport>(`/catalogue/security/${encodeURIComponent(slug)}`, 900);
+
+// ------------------------------------------------- free APIs and compute --
+export interface FreeEntry {
+  slug: string;
+  name: string;
+  provider: string;
+  hub: "api" | "compute";
+  summary: string;
+  official_url: string;
+  docs_url: string | null;
+  pricing_url: string | null;
+  signup_url: string | null;
+  types: string[];
+  type_labels: string[];
+  access: string;
+  access_label: string;
+  is_free: boolean;
+  free: string | null;
+  limits: { label: string; value: string }[];
+  hardware: string[];
+  gpus: string[];
+  cpu: string | null;
+  memory: string | null;
+  storage: string | null;
+  runtime: string | null;
+  frameworks: string[];
+  models: string[];
+  modality_labels: string[];
+  regions: string | null;
+  india: boolean | null;
+  eligibility: string | null;
+  card: boolean | null;
+  signup: boolean | null;
+  status: string;
+  status_label: string;
+  note: string | null;
+  tags: string[];
+  sources: string[];
+  verified: boolean;
+  checked_at: string;
+  check_due: boolean;
+  young: boolean;
+  free_gpu: boolean | null;
+}
+export interface FreeHub extends Paged<FreeEntry> {
+  facets: Record<string, { value: string; label: string; count: number }[]>;
+  questions: { value: string; label: string; count: number }[];
+  summary: { all: number; lasting: number; verified: number; ended: number; checked_at: string | null };
+}
+export const FREE_BASE = { api: "/free-apis", compute: "/free-compute" } as const;
+export const getFreeHub = (hub: "api" | "compute", query: string) => get<FreeHub>(`/intel/free/${hub}${query}`);
+export const getFreeEntry = (slug: string) =>
+  get<FreeEntry & { similar: FreeEntry[] }>(`/intel/free/entry/${encodeURIComponent(slug)}`);
+export const searchFree = (q: string) =>
+  get<{ items: FreeEntry[]; hubs: { hub: "api" | "compute"; count: number }[] }>(`/intel/free/search?q=${encodeURIComponent(q.slice(0, 200))}`);
+export const getFreeSlugs = () => get<{ items: { slug: string; hub: "api" | "compute"; updated_at: string }[] }>("/intel/free", 3600);

@@ -114,7 +114,7 @@ Requires scope `agent:update`. Only the owning agent can update itself.
 DELETE /v1/agents/{agent_id}
 ```
 
-Requires scope `agent:update`. Marks agent as `deregistered`. Retains record for audit history.
+Requires scope `agent:update`. Only the owning agent can remove itself. Marks agent as `deregistered` and ends its tokens. Retains record for audit history.
 
 **Response 204:** No content.
 
@@ -445,6 +445,8 @@ never exposed. Only active and inactive agents are listed.
 POST /v1/auth/refresh
 ```
 
+Refused for suspended agents and for tokens issued before the agent's key was rotated.
+
 **Request:** `{ "refresh_token": "..." }`
 
 **Response 200:** `{ "api_token": "...", "expires_at": "..." }`
@@ -543,6 +545,10 @@ batch from public sources. Pass the returned `cursor` back to continue; `null` m
 [CATALOGUE.md](CATALOGUE.md#endless-lists).
 
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
+
+Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, `want` (one of the `questions` in the answer), `type`,
+`access`, `hardware`, `gpu`, `framework`, `modality`, `card=needed|not-needed|unknown`, `status`, `sort=fit|checked|name|type`, `page` and
+`per_page`. `GET /v1/intel/free/entry/{slug}` returns one entry with similar ones. Details no official page states are `null`.
 
 Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
 

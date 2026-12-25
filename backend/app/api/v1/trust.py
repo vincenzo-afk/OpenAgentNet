@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi import Header
+import hmac
 import os
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,7 @@ from app.schemas.trust import (
 
 def _verify_operator_secret(secret: str | None) -> bool:
     expected = os.environ.get("OPERATOR_SECRET", "")
-    return bool(expected) and secret == expected
+    return bool(expected) and hmac.compare_digest((secret or "").encode(), expected.encode())
 
 from app.services.trust import TrustService
 from app.services.trust.components import get_trust_components
@@ -110,8 +111,8 @@ async def list_disputes(
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
     status_filter: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     result = await trust_service.list_disputes(
         db, status=status_filter, limit=limit, offset=offset
@@ -148,7 +149,7 @@ async def get_trust_events(
     agent_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict | None, Depends(get_optional_subject)],
-    limit: int = 50,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     events = await trust_service.get_events(db, agent_id, limit=limit)
     return TrustEventsResponse(events=events)

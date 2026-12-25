@@ -103,16 +103,11 @@ async def test_contract_backed_task_is_validated_and_bound(monkeypatch):
         return None
     async def publish(*_args, **_kwargs):
         return False
-    class _Client:
-        async def __aenter__(self):
-            return self
-        async def __aexit__(self, *_args):
-            return None
-        async def post(self, *_args, **_kwargs):
-            return SimpleNamespace(status_code=202)
+    async def post(*_args, **_kwargs):
+        return 202
     monkeypatch.setattr("app.services.messaging.service.log_audit_event", audit)
     monkeypatch.setattr("app.services.messaging.service.publish_to_agent", publish)
-    monkeypatch.setattr("app.services.messaging.service.httpx.AsyncClient", lambda **_kwargs: _Client())
+    monkeypatch.setattr("app.services.messaging.service.post_json", post)
 
     result = await MessagingService().send_message(
         db,

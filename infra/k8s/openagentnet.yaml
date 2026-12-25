@@ -291,9 +291,20 @@ spec:
       labels:
         app: openagentnet
     spec:
+      # Made from the two files of backend/scripts/generate-keys.sh; see README.md. They are not in the image.
+      volumes:
+        - name: jwt-keys
+          secret:
+            secretName: openagentnet-jwt-keys
       containers:
         - name: backend
           image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8000
@@ -316,6 +327,10 @@ spec:
                 secretKeyRef:
                   name: openagentnet-secrets
                   key: OPERATOR_SECRET
+          volumeMounts:
+            - name: jwt-keys
+              mountPath: /app/keys
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /v1/ready
@@ -391,6 +406,12 @@ spec:
       containers:
         - name: migrations
           image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
@@ -428,6 +449,12 @@ spec:
       containers:
         - name: updater
           image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command: ["python", "-m", "app.catalogue", "update", "--every", "60"]
           envFrom:
             - configMapRef:

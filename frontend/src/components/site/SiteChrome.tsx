@@ -6,6 +6,8 @@ import { ReactNode, useEffect, useState } from "react";
 
 const LINKS = [
   { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/free-apis", label: "Free APIs" },
+  { href: "/free-compute", label: "Free compute" },
   { href: "/news", label: "News", also: ["/announcements"] },
   { href: "/new", label: "New" },
   { href: "/research", label: "Research" },
@@ -29,6 +31,17 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/explore/submit", "Suggest a resource"],
       ["/explore/claim", "Claim your listing"],
       ["/feed.xml", "Updates feed"],
+    ],
+  },
+  {
+    title: "Free AI",
+    links: [
+      ["/free-apis", "Free API hub"],
+      ["/free-apis?want=no-card", "APIs without a credit card"],
+      ["/free-compute", "Free compute hub"],
+      ["/free-compute?want=free-gpu", "Free GPUs"],
+      ["/free-compute?want=notebooks", "Free notebooks"],
+      ["/free-compute?want=students", "Student programmes"],
     ],
   },
   {

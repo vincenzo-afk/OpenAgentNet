@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,9 @@ from app.core.identifiers import parse_agent_id
 from app.core.security import (
     create_access_token,
     decode_token,
+    is_token_revoked,
+    is_token_void,
+    void_agent_tokens,
 )
 from app.core.security import (
     revoke_token as revoke_jwt_token,
@@ -78,8 +81,8 @@ async def admin_list_agents(
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
     status_filter: str | None = None,
-    limit: int = 20,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     result = await registry_service.list_agents(
         db, status=status_filter, limit=limit, offset=offset
@@ -96,6 +99,7 @@ async def suspend_agent(
 ):
     try:
         await registry_service.update_agent(db, agent_id, {"status": "suspended"})
+        await void_agent_tokens(str(parse_agent_id(agent_id)))
         # Audit log
         actor_id = None
         sub = payload.get("sub", "")
@@ -109,7 +113,7 @@ async def suspend_agent(
         audit = AuditEvent(
             event_type="agent_suspended",
             actor_id=actor_id or uuid.UUID("00000000-0000-0000-0000-000000000000"),
-            target_id=uuid.UUID(agent_id),
+            target_id=parse_agent_id(agent_id),
             target_type="agent",
             payload={"reason": body.reason},
         )
@@ -141,8 +145,8 @@ async def get_audit_logs(
     event_type: str | None = None,
     since: str | None = None,
     until: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     query = select(AuditEvent)
     count_query = select(func.count(AuditEvent.id))
@@ -199,11 +203,23 @@ async def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
         )
+    agent = await registry_service.get_agent(db, payload["sub"])
+    void = {"agent_id": agent["agent_id"], "iat": payload.get("iat", 0)} if agent else {}
+    if (
+        not agent
+        or agent.get("status") not in {"active", "inactive"}
+        or await is_token_revoked(str(payload.get("jti")))
+        or await is_token_void(void)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
 
     new_token = create_access_token(
-        subject=payload["sub"],
-        scopes=payload.get("scopes", []),
-        extra_claims={"agent_id": payload.get("agent_id")},
+        subject=agent["did"],
+        scopes=["agent:all"],
+        extra_claims={"agent_id": agent["agent_id"]},
     )
 
     expires_at = datetime.now(UTC) + timedelta(minutes=60)

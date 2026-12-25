@@ -12,6 +12,7 @@
     python -m app.catalogue citations --limit 100      # citation counts from OpenAlex
     python -m app.catalogue releases --limit 100       # GitHub Releases of popular listings
     python -m app.catalogue hackathons-kaggle          # Kaggle competitions (needs KAGGLE_USERNAME/KAGGLE_KEY)
+    python -m app.catalogue free-check                 # free hubs: broken entries, dead links, stale checks
     python -m app.catalogue seed-prompts               # editorial starter prompts (CC0)
 """
 
@@ -181,6 +182,7 @@ def main() -> None:
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
     upd = sub.add_parser("update", help="run every source once, or keep running with --every")
     upd.add_argument("--every", type=int, metavar="MINUTES", help="repeat the fast steps this often")
+    sub.add_parser("free-check", help="list the free API and compute entries that a person should look at again")
     sub.add_parser("vapid-keys", help="generate keys for browser push notifications")
     mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
     mod.add_argument("name")
@@ -194,6 +196,12 @@ def main() -> None:
     if args.cmd == "gather":
         print(json.dumps(asyncio.run(run_gather(args.rounds)), indent=2))
         return
+    if args.cmd == "free-check":
+        from app.intel import free
+
+        found = asyncio.run(free.recheck())
+        print(json.dumps(found, indent=2, ensure_ascii=False))
+        raise SystemExit(1 if found["review"] else 0)
     if args.cmd == "vapid-keys":
         from app.intel import push
 

@@ -10,12 +10,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import hmac
-import ipaddress
 import secrets
-import socket
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,6 +21,7 @@ import httpx
 
 from app.catalogue.connectors import USER_AGENT
 from app.catalogue.identity import github_repo
+from app.core.outbound import BlockedAddress, pinned
 from app.core.security import create_access_token
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
 
@@ -54,26 +52,18 @@ def new_claim(resource: CatalogueResource, contact: str | None) -> tuple[Catalog
     return sub, code
 
 
-async def _is_public_host(host: str) -> bool:
-    try:
-        infos = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global:
-            return False
-    return bool(infos)
-
-
 async def fetch_proof(url: str, client: httpx.AsyncClient | None = None) -> str | None:
-    host = urlsplit(url).hostname or ""
-    if not url.startswith("https://") or not await _is_public_host(host):
+    if not url.startswith("https://"):
+        return None
+    try:
+        target, headers, extensions = await pinned(url)
+    except BlockedAddress:
         return None
     own = client is None
-    client = client or httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}, follow_redirects=False)
+    client = client or httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}, follow_redirects=False,
+                                         trust_env=False)
     try:
-        async with client.stream("GET", url) as resp:
+        async with client.stream("GET", target, headers=headers, extensions=extensions) as resp:
             if resp.status_code != 200:
                 return None
             body = b""

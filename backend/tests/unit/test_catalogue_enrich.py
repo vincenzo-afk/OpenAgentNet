@@ -239,10 +239,10 @@ async def test_claim_flow(monkeypatch):
     sub.id = uuid.uuid4()
     assert code not in str(sub.payload)  # only the hash is stored
 
-    async def public(host):
-        return True
+    async def public(url):
+        return url, {}, {}
 
-    monkeypatch.setattr(claims, "_is_public_host", public)
+    monkeypatch.setattr(claims, "pinned", public)
     served = {"body": "nothing here"}
 
     def handler(req: httpx.Request) -> httpx.Response:

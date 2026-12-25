@@ -5,14 +5,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_subject, get_db_session, require_scope
+from app.core.dependencies import get_current_subject, get_db_session, require_scope, require_self
 from app.schemas.agent import (
     AgentListResponse,
     AgentResponse,
     AgentUpdateRequest,
+    KeyRotationRequest,
     RegistrationRequest,
     RegistrationResponse,
 )
+from app.core.identifiers import parse_agent_id
+from app.core.security import void_agent_tokens
 from app.schemas.versioning import AgentVersionDiffResponse, AgentVersionListResponse
 
 from app.services.messaging import MessagingService
@@ -120,6 +123,7 @@ async def update_agent(
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
+    require_self(payload, agent_id)
     updates = body.model_dump(exclude_unset=True)
     try:
         result = await registry_service.update_agent(db, agent_id, updates)
@@ -135,10 +139,12 @@ async def update_agent(
 async def deregister_agent(
     agent_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict, Depends(require_scope("agent:update"))],
+    payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
+    require_self(payload, agent_id)
     try:
         await registry_service.deregister_agent(db, agent_id)
+        await void_agent_tokens(str(parse_agent_id(agent_id)))
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -164,11 +170,14 @@ async def list_agents(
 async def send_heartbeat(
     agent_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict, Depends(require_scope("agent:update"))],
+    payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
+    require_self(payload, agent_id)
     try:
         result = await messaging_service.send_heartbeat(db, agent_id)
         return result
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -179,18 +188,15 @@ async def send_heartbeat(
 @router.put("/agents/{agent_id}/rotate-key")
 async def rotate_key(
     agent_id: str,
-    body: dict,
+    body: KeyRotationRequest,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
-    new_public_key = body.get("public_key", "")
-    if not new_public_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="public_key is required",
-        )
+    require_self(payload, agent_id)
     try:
-        result = await registry_service.rotate_key(db, agent_id, new_public_key)
+        result = await registry_service.rotate_key(db, agent_id, body.public_key)
+        # Whoever held the old key may also hold a token signed for it.
+        await void_agent_tokens(str(parse_agent_id(agent_id)))
         return result
     except ValueError as e:
         detail = str(e)

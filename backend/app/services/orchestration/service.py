@@ -466,6 +466,7 @@ class OrchestrationService:
 
         return {
             "workflow_id": str(workflow.id),
+            "owner_agent_id": str(workflow.owner_agent_id),
             "name": workflow.name,
             "status": workflow.status,
             "definition": workflow.definition,

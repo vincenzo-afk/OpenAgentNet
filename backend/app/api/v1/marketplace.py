@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_subject, get_db_session, get_optional_subject, require_scope
+from app.core.dependencies import acts_for, get_db_session, get_optional_subject, require_scope
 from app.schemas.marketplace import (
     BillingWebhookRequest,
     MarketplaceEscrowActionRequest,
@@ -60,8 +60,8 @@ async def search_listings(
     min_price: float | None = None,
     max_price: float | None = None,
     max_latency_p95_ms: int | None = None,
-    limit: int = 20,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     result = await marketplace_service.search_listings(
         db,
@@ -117,9 +117,19 @@ async def update_tier(
 async def get_metering(
     listing_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict | None, Depends(get_optional_subject)],
+    payload: Annotated[dict, Depends(require_scope("marketplace:read"))],
     agent_id: str | None = None,
 ):
+    """Usage of a listing: all of it for its owner, a caller's own part for everyone else."""
+    listing = await marketplace_service.get_listing(db, listing_id)
+    if not listing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
+    if not acts_for(payload, listing["agent_id"]):
+        if agent_id and not acts_for(payload, agent_id):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your usage")
+        agent_id = payload.get("agent_id", "")
+        if not agent_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not the listing owner")
     try:
         result = await marketplace_service.get_metering(db, listing_id, agent_id)
         return result
@@ -226,8 +236,14 @@ async def refund_escrow(
 async def billing_webhook(
     body: BillingWebhookRequest,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict | None, Depends(get_optional_subject)],
+    payload: Annotated[dict, Depends(require_scope("marketplace:update"))],
 ):
+    """Record billable calls. Only the seller of the listing, or an operator, may bill for it."""
+    listing = await marketplace_service.get_listing(db, body.listing_id)
+    if not listing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
+    if not acts_for(payload, listing["agent_id"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not the listing owner")
     try:
         result = await marketplace_service.record_usage(
             db, body.listing_id, body.agent_id, body.calls

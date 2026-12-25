@@ -84,6 +84,6 @@ class MarketplaceEscrowResponse(BaseModel):
 class BillingWebhookRequest(BaseModel):
     listing_id: str
     agent_id: str
-    calls: int = 1
+    calls: int = Field(default=1, ge=1, le=1_000_000)
     event_type: str = "usage"
     idempotency_key: str | None = None

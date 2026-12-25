@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
@@ -49,7 +49,7 @@ async def discover_agents(
     exclude: str | None = None,
     status: str | None = None,
     region: str | None = None,
-    limit: int = 10,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
     sort: str = "trust_score:desc",
 ):
     filters = {}

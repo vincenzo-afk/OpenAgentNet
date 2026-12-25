@@ -86,6 +86,10 @@ class AgentUpdateRequest(BaseModel):
     metadata: dict[str, Any] | None = None
 
 
+class KeyRotationRequest(BaseModel):
+    public_key: str = Field(..., min_length=8, max_length=200)
+
+
 class AgentListResponse(BaseModel):
     total: int
     limit: int

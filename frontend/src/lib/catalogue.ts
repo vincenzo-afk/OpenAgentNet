@@ -4,6 +4,8 @@
  * state instead of failing the build when the API is down.
  */
 
+import { readJson } from "@/lib/clean";
+
 export const CATALOGUE_API =
   process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/v1";
 
@@ -120,7 +122,7 @@ async function get<T>(path: string, revalidate = 300): Promise<T | null | undefi
     const resp = await fetch(`${CATALOGUE_API}${path}`, { next: { revalidate } });
     if (resp.status === 404) return null;
     if (!resp.ok) return undefined;
-    return (await resp.json()) as T;
+    return await readJson<T>(resp);
   } catch {
     return undefined;
   }

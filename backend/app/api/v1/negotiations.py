@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_db_session, require_scope
+from app.core.dependencies import acts_for, get_db_session, require_scope
 from app.schemas.negotiation import (
     NegotiationDetail,
     NegotiationListResponse,
@@ -90,6 +90,8 @@ async def get_negotiation(
     payload: Annotated[dict, Depends(require_scope("negotiate:read"))],
 ):
     negotiation = await negotiation_service.get_negotiation(db, negotiation_id)
-    if not negotiation:
+    # Terms are between the two sides; to anyone else the negotiation does not exist.
+    if not negotiation or not (acts_for(payload, negotiation["requester_id"])
+                               or acts_for(payload, negotiation["target_id"])):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Negotiation not found")
     return NegotiationDetail(**negotiation)

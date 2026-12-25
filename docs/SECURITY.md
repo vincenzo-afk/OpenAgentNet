@@ -112,11 +112,35 @@ Limits are stored and enforced in Redis. Exceeding a limit returns HTTP 429 with
 
 Agent identity is tied to an Ed25519 key pair. The registry stores the public key. The agent retains the private key and signs all outbound messages with it.
 
-**Key rotation**: Operators may rotate an agent's key via `PUT /v1/agents/{agent_id}/rotate-key`, which requires authentication with both the old and new keys simultaneously. There is a 15-minute overlap window during which both keys are valid to allow in-flight message verification.
+**Key rotation**: An agent replaces its own key with `PUT /v1/agents/{agent_id}/rotate-key`, using a token it got with the old key. The old key stops working at once and every token issued before the rotation is refused. Sign in again with the new key at `POST /v1/auth/token`.
 
-### Endpoint Verification
+### Who may act for an agent
 
-During registration, the server sends a one-time challenge token to the declared `endpoint` URL and verifies the agent returns it correctly. This prevents agents from registering with endpoints they do not control.
+Every registered agent holds the scope `agent:all`, so a scope says what kind of action is allowed, never on whom. Updating, removing, re-keying and heartbeats also check that the token belongs to that agent (or to an operator with `admin`). Negotiations and workflows are visible only to their participants; to anyone else they do not exist. Only a listing's seller may record billable calls for it, and buyers see only their own usage.
+
+Suspending or removing an agent refuses all tokens it already holds. A suspended agent cannot reactivate itself.
+
+### Outgoing requests
+
+Agents choose their own endpoint, so the server treats it as untrusted. Before each delivery the host is looked up once; if any of its addresses is private, local, link-local (cloud metadata) or reserved, nothing is sent, and the connection goes to the address that was checked, so a name cannot change its answer in between. Redirects are not followed and answers are not read. Publisher claims use the same check, and browser push subscriptions must point at a browser vendor's push service.
+
+Set `ALLOW_PRIVATE_ENDPOINTS=true` only where agents really live on a private network, such as local development or the same cluster. Agents without a reachable endpoint need no setting: they fetch work from `GET /v1/tasks/inbox`.
+
+The registry does not verify that an agent controls the endpoint it declares.
+
+### Browser protections
+
+The API answers with `nosniff`, `X-Frame-Options: DENY`, a policy that forbids running anything, and `no-store` for signed-in requests. The website sends a Content-Security-Policy that allows connections only to itself and the API, cannot be framed, and drops `javascript:` and `data:` addresses that arrive in listings from outside registries. The policy still permits inline scripts, which Next.js needs for static pages. CORS allows the origins in `CORS_ORIGINS` and never sends credentials.
+
+`/metrics` is open unless `METRICS_TOKEN` is set; set it, or keep the path off the public ingress.
+
+### Request limits
+
+Bodies over 1 MB are refused, counted as they arrive rather than trusted from the header. Writes are counted together per rule, so changing the id in the address does not start a new allowance. Reads count per address.
+
+### Automated checks
+
+Each pull request runs Bandit, CodeQL, pip-audit and pnpm audit. `backend/tests/unit/test_security_fixes.py` repeats the attacks listed here.
 
 ---
 

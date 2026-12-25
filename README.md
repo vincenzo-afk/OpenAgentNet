@@ -171,6 +171,8 @@ The backend reads environment variables from `.env`. Begin with [.env.example](.
 | `API_V1_PREFIX` | Versioned API prefix; the default is `/v1`. |
 | `CORS_ORIGINS` | Allowed browser origins. |
 | `OPERATOR_SECRET` | Secret used for protected operator actions. |
+| `ALLOW_PRIVATE_ENDPOINTS` | `true` lets the server deliver tasks to private addresses; off by default. |
+| `METRICS_TOKEN` | When set, `/metrics` needs it as a bearer token. |
 | `OAN_BASE_URL` | Base URL used by the CLI; defaults to `http://localhost:8000/v1`. |
 | `OAN_TOKEN` | Optional bearer token used by the CLI. |
 | `NEXT_PUBLIC_API_BASE_URL` | Browser-visible API base URL for the dashboard. |

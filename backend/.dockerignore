@@ -1,0 +1,10 @@
+# Never bake signing keys, settings or collected data into an image: anyone who pulls it could read them.
+keys/
+.env
+.env.*
+*.pem
+.local-data/
+.venv/
+**/__pycache__/
+.pytest_cache/
+tests/

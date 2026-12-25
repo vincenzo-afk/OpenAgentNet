@@ -465,6 +465,26 @@ they may be plain tags.
 **Trends.** Two lists need no history: the Hub's trending score (dated, used for two days at most) and new repositories by
 average stars per day since creation. Growth over a window still needs two measurements that far apart.
 
+## Free API hub and free compute hub
+
+`/free-apis` and `/free-compute` answer "where can I call a model, or get a GPU, without paying?". The entries are two reviewed files,
+`backend/app/intel/data/free/api.json` and `compute.json`, served by both the full and the local API without a database.
+
+**Rules for an entry.** The provider's own pages are the only evidence; third-party lists just point at candidates. What those pages do not
+say is `null` and shown as unknown. "Free" means free without an end date (`PERMANENT_FREE`, `RECURRING_FREE_QUOTA`): trials and credits are
+labelled as such and never counted as free, and an entry that was not verified may not be called free. Discontinued and renamed services
+stay, labelled.
+
+**Adding or changing one.** Edit the JSON file; filters, counts, pages and the sitemap follow. `tests/unit/test_free_hubs.py` rejects
+unknown values, missing sources, dates in the future and duplicates by slug, name or address.
+
+**Keeping them current.** `python -m app.catalogue free-check` asks every official address whether it still answers and lists entries that
+are broken, moved, duplicated or last checked over 90 days ago. A GitHub workflow runs it every Monday and fails when something needs a person.
+It never edits an entry. Readers report mistakes from each entry's page; reports wait for a moderator at `/moderate`.
+
+**x402 Bazaar.** Pay-per-call services come from Coinbase's open directory, under Integrations. Only those paid for by at least two
+different callers in the last 30 days are kept, and only on real-money networks.
+
 ## Not built yet
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.

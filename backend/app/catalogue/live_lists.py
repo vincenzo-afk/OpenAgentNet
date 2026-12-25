@@ -44,6 +44,39 @@ def map_a2a(a: dict[str, Any], category: str) -> dict[str, Any] | None:
                    tags=["a2a", *dict.fromkeys(_text(s.get("name"), 40).lower() for s in skills if s.get("name"))][:12])
 
 
+# Networks where a payment is real money; the others are for testing.
+X402_NETWORKS = {"eip155:8453": "base", "base": "base", "eip155:137": "polygon", "polygon": "polygon", "eip155:42161": "arbitrum",
+                 "solana": "solana", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": "solana"}
+X402_MIN_PAYERS = 2  # most of the directory was tried once by its own maker and never used again
+
+
+def _x402(words: list[str], category: str) -> Feed:
+    """Coinbase's open directory of services that agents call and pay for per request, most used ones only."""
+    async def fetch(client: httpx.AsyncClient, _: str, q: str, page: int) -> Rows:
+        if q:
+            return [], False  # the directory cannot be searched; what the sweep kept is searched instead
+        data, _resp = await _json(client, "x402 Bazaar", "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources",
+                                  {"limit": 100, "offset": page * 100})
+        rows = _rows(data, "items")
+        return [map_x402(x, category) for x in rows], len(rows) == 100
+    return _walk("x402 Bazaar", "api.cdp.coinbase.com", words, fetch)
+
+
+def map_x402(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    call, text = _link(x.get("resource")), _text(x.get("description"))
+    used = x.get("quality") or {}
+    chains = {X402_NETWORKS.get(str(a.get("network"))) for a in x.get("accepts") or [] if isinstance(a, dict)} - {None}
+    if not call or len(text) < 40 or not chains or int(used.get("l30DaysUniquePayers") or 0) < X402_MIN_PAYERS:
+        return None
+    at = httpx.URL(call)
+    home, what = f"{at.scheme}://{at.netloc.decode()}", at.path.rstrip("/").split("/")[-1].replace("-", " ").replace("_", " ")
+    maker = str(x.get("serviceName") or at.host.removeprefix("www.")).strip()
+    return _record("x402", f"{at.host}{at.path}", f"{maker}: {what}" if what else maker, category, home, website_url=home, api_url=call,
+                   summary=text, publisher=maker, subcategories=["Pay-per-call services"], pricing="usage-based",
+                   popularity=int(used.get("l30DaysUniquePayers") or 0), released_at=None,
+                   tags=["x402", *sorted(chains), *(str(t).lower()[:40] for t in x.get("tags") or [])][:12])
+
+
 def slim_lobe(data: Any) -> list[dict[str, Any]]:
     return [{"id": a.get("identifier"), "author": a.get("author"), "at": a.get("createdAt"),
              "name": (a.get("meta") or {}).get("title"), "description": (a.get("meta") or {}).get("description"),
@@ -368,6 +401,7 @@ MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "lobe": _file("LobeHub", "chat-agents.lobehub.com", "https://chat-agents.lobehub.com/index.json", slim_lobe, map_lobe),
     "acp": _file("ACP Registry", "cdn.agentclientprotocol.com",
                  "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json", lambda d: _rows(d, "agents"), map_acp),
+    "x402": _x402,
     "askills": _directory("skills/search", "skills", map_agent_skill),
     "aplugins": _directory("search", "plugins", map_agent_plugin),
     "gemini": _file("Gemini CLI extensions", "geminicli.com", "https://geminicli.com/extensions.json", slim_gemini, map_gemini),
@@ -396,7 +430,7 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
     "skills": {"askills": [""], "cpskills": [""]},
     "plugins": {"claudeoff": [""], "gemini": [""], "aplugins": [""]},
     "mcp-servers": {"ghmcp": [""], "zed": [""]},
-    "integrations": {"dify": ["tool", "extension"], "apis": [""]},
+    "integrations": {"dify": ["tool", "extension"], "apis": [""], "x402": [""]},
     "providers": {"dify": ["model"]},
     "datasets": {"openml": [""], "aws": [""]},
 }

@@ -21,7 +21,7 @@ def create_access_token(
     payload: dict[str, Any] = {
         "sub": subject,
         "exp": expire,
-        "iat": now,
+        "iat": now.timestamp(),  # with fractions: void_agent_tokens compares against it
         "jti": jti,
         "type": "access",
     }
@@ -70,6 +70,33 @@ async def revoke_token(jti: str, exp: datetime) -> None:
         await redis.setex(f"token_denylist:{jti}", ttl, "1")
     except Exception:
         pass
+
+
+async def void_agent_tokens(agent_id: str) -> None:
+    """Refuse every token issued to this agent so far (suspension, removal, key rotation)."""
+    try:
+        from app.core.database import get_redis
+
+        redis = await get_redis()
+        ttl = get_settings().jwt_refresh_token_expire_days * 86400
+        await redis.setex(f"tokens_void:{agent_id}", ttl, repr(datetime.now(UTC).timestamp()))
+    except Exception:  # nosec B110 - tokens still run out within the hour
+        pass
+
+
+async def is_token_void(payload: dict[str, Any]) -> bool:
+    """Whether the token was issued before its agent's tokens were voided."""
+    agent_id = payload.get("agent_id")
+    if not agent_id:
+        return False
+    try:
+        from app.core.database import get_redis
+
+        redis = await get_redis()
+        since = await redis.get(f"tokens_void:{agent_id}")
+        return since is not None and float(payload.get("iat", 0)) <= float(since)
+    except Exception:
+        return False
 
 
 async def is_token_revoked(jti: str) -> bool:

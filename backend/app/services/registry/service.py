@@ -128,13 +128,11 @@ class RegistryService:
         }
 
     async def get_agent(self, db: AsyncSession, agent_id: str) -> dict[str, Any] | None:
+        # Exact ids only: a partial match could hand back someone else's agent.
         resolved = parse_agent_id(agent_id)
-        query = Agent.deleted_at.is_(None)
-        if resolved:
-            query = query & (Agent.id == resolved)
-        else:
-            query = query & (Agent.did.like(f"%{agent_id}%"))
-        result = await db.execute(select(Agent).where(query))
+        if not resolved:
+            return None
+        result = await db.execute(select(Agent).where(Agent.id == resolved, Agent.deleted_at.is_(None)))
         agent = result.scalar_one_or_none()
         if not agent:
             return None
