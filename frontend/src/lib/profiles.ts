@@ -8,6 +8,9 @@ export interface Entry {
   kind: string;
   name: string;
   summary: string;
+  /** The full text: only on its own page and for its owner. In lists `more` says whether there is one. */
+  details?: string;
+  more?: boolean;
   url: string | null;
   repo: string | null;
   tags: string[];
@@ -40,13 +43,19 @@ export interface List<T> {
 
 /** What a person can publish. The server has the same list (app/profiles/rules.py). */
 export const KINDS: Record<string, string> = {
+  projects: "Project",
   agents: "Agent",
-  "mcp-servers": "MCP server",
-  tools: "Tool",
+  tools: "App",
+  websites: "Website",
+  "mcp-servers": "Connector",
   skills: "Skill",
-  workflows: "Workflow",
+  workflows: "Automation",
+  prompts: "Prompt",
   models: "Model",
   datasets: "Dataset",
+  articles: "Article",
+  videos: "Video",
+  other: "Other",
 };
 export const kindName = (k: string) => KINDS[k] || (k === "network-agent" ? "Network agent" : k);
 export const hostOf = (url: string) => url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -61,6 +70,6 @@ async function get<T>(path: string): Promise<T | null | undefined> {
     return undefined;
   }
 }
-export const getPeople = (query = "") => get<List<Person>>(query);
 export const getProfile = (handle: string) => get<Profile>(`/${encodeURIComponent(handle)}`);
+export const getEntry = (id: string) => get<Entry>(`/entries/${encodeURIComponent(id)}`);
 export const getEntries = (query = "") => get<List<Entry>>(`/entries${query}`);

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { LiveNow } from "@/components/intel/LiveNow";
-import { AgentField, Reveal } from "@/components/site/Effects";
+import { PublishedLately } from "@/components/profiles/PublishedMatches";
+import { AgentField, Reveal, Scramble } from "@/components/site/Effects";
 import { getCategories, getHighlights } from "@/lib/catalogue";
 import { GOALS, TOPICS, topicName } from "@/lib/plain";
 
@@ -59,9 +60,9 @@ const STEPS = [
 ];
 
 const ACTIONS = [
-  { href: "/start", title: "I want AI to help me", body: "Pick a goal and see what can do it.", go: "Pick a goal" },
-  { href: "/free-apis", title: "I do not want to pay", body: "Free services, with their limits spelled out.", go: "See what is free" },
-  { href: "/share", title: "I made something", body: "Put it in front of people and let them follow you.", go: "Share it" },
+  { href: "/start", title: "Start", body: "Pick a goal and see which AI can do it.", go: "Pick a goal" },
+  { href: "/free-apis", title: "Free", body: "AI services that cost nothing, with their limits spelled out.", go: "See what is free" },
+  { href: "/share", title: "Publish", body: "Show your project, agent or anything else you made.", go: "Publish it" },
 ];
 
 export default async function Landing() {
@@ -75,12 +76,16 @@ export default async function Landing() {
         <div className="s-hero-vignette" aria-hidden />
         <div className="s-hero-inner">
           <h1 className="s-hero-title">
-            <span className="s-line">Find the right AI</span>
-            <span className="s-line s-line-outline">for the job.</span>
+            <span className="s-line">
+              <Scramble text="Agents," />
+            </span>
+            <span className="s-line s-line-outline">
+              <Scramble text="networked." />
+            </span>
           </h1>
           <p className="s-hero-sub s-fade-up">
-            Tell us what you want to do. We show you the apps, helpers and models that can do it, what they cost and where to get
-            them.
+            Find the right AI for the job. Say what you want to do and see the apps, agents and models that can do it, what they cost
+            and where to get them. Or publish your own and let agents on different computers work together.
           </p>
           <div className="s-fade-up s-hero-search" style={{ animationDelay: "120ms" }}>
             <SearchBox large />
@@ -128,7 +133,7 @@ export default async function Landing() {
 
       <section className="s-section" id="catalogue">
         <Reveal className="s-section-head">
-          <h2>Browse by kind</h2>
+          <h2>Browse</h2>
           <p className="s-section-lead">Not sure what you are looking for? Start with one of these.</p>
         </Reveal>
         <div className="s-cat-grid">
@@ -146,6 +151,8 @@ export default async function Landing() {
           </Link>
         </p>
       </section>
+
+      <PublishedLately />
 
       <LiveNow />
 

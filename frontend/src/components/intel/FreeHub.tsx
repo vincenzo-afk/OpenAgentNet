@@ -9,7 +9,7 @@ import { day, first, FREE_BASE, getFreeEntry, getFreeHub, pages, qs, searchFree,
 const FILTERS: [string, string, "api" | "compute" | "both"][] = [
   ["access", "Kind of free", "both"],
   ["type", "What it is", "compute"],
-  ["modality", "Works with", "api"],
+  ["modality", "Free to", "api"],
   ["hardware", "Hardware", "compute"],
   ["gpu", "GPU model", "compute"],
   ["framework", "Framework", "both"],
@@ -207,7 +207,7 @@ export async function FreeEntryPage({ hub, slug }: { hub: "api" | "compute"; slu
           ["Storage", e.storage || "Unknown"],
           ["Session length", e.runtime || "Unknown"],
         ]
-      : [["Works with", e.modality_labels.join(", ") || "Unknown"]]) as [string, string][]),
+      : [["Free offer", e.modality_labels.join(", ") || "Unknown"], ["Only when you pay", e.paid_labels.join(", ") || null]]) as [string, string][]),
   ];
   const lists = [
     ["Models", e.models],

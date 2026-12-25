@@ -36,16 +36,16 @@ interface QEvent {
 const d = (s: string | null) => (s ? new Date(s).toUTCString().slice(0, 16) : "not stated");
 
 /** Pending prompts (and reported ones) and community-submitted events. */
-export function IntelQueue({ token }: { token: string }) {
+export function IntelQueue() {
   const [q, setQ] = useState<{ prompts: QPrompt[]; hackathons: QEvent[] } | null>(null);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const load = useCallback(async () => {
     try {
-      setQ(await call("/intel/moderation/queue", {}, token));
+      setQ(await call("/intel/moderation/queue", {}, "moderator"));
     } catch (err) {
       setMsg({ error: (err as Error).message });
     }
-  }, [token]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -53,7 +53,7 @@ export function IntelQueue({ token }: { token: string }) {
   const decide = async (kind: "prompts" | "hackathons", slug: string, decision: string) => {
     setMsg({});
     try {
-      await call(`/intel/moderation/${kind}/${slug}`, { method: "POST", body: JSON.stringify({ decision }) }, token);
+      await call(`/intel/moderation/${kind}/${slug}`, { method: "POST", body: JSON.stringify({ decision }) }, "moderator");
       setMsg({ ok: `${slug}: ${decision} done.` });
       await load();
     } catch (err) {

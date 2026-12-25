@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8000/v1";
+import { authed, moveOldSignIns, signedIn } from "@/lib/session";
 
 interface NegotiationRound {
   id: number;
@@ -39,19 +38,16 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function NegotiationsPage() {
   const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
-  const [token, setToken] = useState<string>("");
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("oan_token");
-    if (saved) setToken(saved);
+    void moveOldSignIns().then(() => setOpen(!!signedIn("hub")));
   }, []);
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${BASE_URL}/negotiations?limit=50`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authed("hub", "/negotiations?limit=50");
       if (res.ok) {
         const data = await res.json();
         setNegotiations(data.negotiations || []);
@@ -64,11 +60,11 @@ export default function NegotiationsPage() {
     } catch (e) {
       setError(String(e));
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    if (token) void load();
-  }, [token, load]);
+    if (open) void load();
+  }, [open, load]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -98,12 +94,12 @@ export default function NegotiationsPage() {
             {error}
           </div>
         )}
-        {!token && !error && (
+        {!open && !error && (
           <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded p-3 text-sm">
-            No agent token found in storage. Register an agent on the home page first.
+            Sign in with your key file on the <Link href="/hub">Agents</Link> page first.
           </div>
         )}
-        {negotiations.length === 0 && token && !error && (
+        {negotiations.length === 0 && open && !error && (
           <div className="bg-white border rounded p-6 text-center text-gray-500">
             No negotiations yet. Create one from another agent&apos;s detail page.
           </div>

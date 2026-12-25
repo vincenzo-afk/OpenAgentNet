@@ -72,7 +72,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -117,8 +117,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -414,7 +413,7 @@
   ],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "embeddings"
   ],
   "regions": null,
@@ -469,6 +468,9 @@
    "image",
    "video",
    "audio",
+   "image-input",
+   "audio-input",
+   "video-input",
    "embeddings"
   ],
   "regions": "['Singapore']",
@@ -530,7 +532,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -641,7 +643,7 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -763,8 +765,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
-   "video"
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -823,7 +825,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -880,7 +882,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -1039,7 +1041,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -1199,7 +1201,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "code"
   ],
   "regions": null,
@@ -1360,7 +1362,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -1514,7 +1516,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -1678,7 +1681,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -1724,7 +1727,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -1881,7 +1884,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -1986,7 +1990,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -2107,8 +2111,8 @@
   "models": [],
   "modalities": [
    "text",
-   "audio",
-   "image"
+   "audio-input",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -2228,7 +2232,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -2344,7 +2348,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -2621,7 +2626,8 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -2669,7 +2675,8 @@
    "FLUX"
   ],
   "modalities": [
-   "image"
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -2727,6 +2734,9 @@
   ],
   "modalities": [
    "text",
+   "image-input"
+  ],
+  "paid_modalities": [
    "image",
    "audio",
    "video"
@@ -2738,7 +2748,7 @@
   "signup": false,
   "free_gpu": null,
   "status": "active",
-  "note": "All other models are billed per request in USDC. No free rate limit was found.",
+  "note": "All other models are billed per request in USDC. No free rate limit was found. Models that create images, sound or video are all paid.",
   "tags": [
    "GATEWAY",
    "NO_SIGNUP"
@@ -3178,7 +3188,8 @@
   "models": [],
   "modalities": [
    "audio",
-   "video"
+   "video-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -3234,7 +3245,8 @@
    "Sonic-3.6"
   ],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -3301,7 +3313,7 @@
   ],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -3406,7 +3418,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -3454,7 +3466,8 @@
    "text",
    "image",
    "audio",
-   "video"
+   "video",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -3621,7 +3634,9 @@
   "modalities": [
    "text",
    "image",
-   "video"
+   "video",
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -3630,7 +3645,7 @@
   "signup": true,
   "free_gpu": null,
   "status": "active",
-  "note": "CLōD says it keeps no data and does not train on it.",
+  "note": "CLōD says it keeps no data and does not train on it. Speech and music models are not in the daily allowance.",
   "tags": [
    "OPENAI_COMPATIBLE",
    "GATEWAY"
@@ -3670,7 +3685,11 @@
   "modalities": [
    "text",
    "embeddings",
-   "audio"
+   "image-input"
+  ],
+  "paid_modalities": [
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -3679,7 +3698,7 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": "The free price is for a preview and may change.",
+  "note": "The free price is for a preview and may change. Speech models are paid.",
   "tags": [
    "RUSSIA"
   ],
@@ -3750,6 +3769,8 @@
    "text",
    "image",
    "audio",
+   "image-input",
+   "audio-input",
    "embeddings",
    "code"
   ],
@@ -3827,8 +3848,8 @@
   ],
   "modalities": [
    "text",
-   "image",
-   "audio",
+   "image-input",
+   "audio-input",
    "embeddings",
    "rerank"
   ],
@@ -4082,7 +4103,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -4283,7 +4304,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -4391,7 +4412,8 @@
    "Nova-3"
   ],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -4710,7 +4732,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -4780,7 +4803,8 @@
    "Scribe"
   ],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -4827,7 +4851,7 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -4873,8 +4897,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "text",
-   "audio"
+   "text"
   ],
   "regions": null,
   "india": null,
@@ -4932,8 +4955,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio",
-   "video"
+   "audio-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -4991,7 +5014,9 @@
   "modalities": [
    "image",
    "video",
-   "audio"
+   "audio",
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -5112,7 +5137,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "embeddings",
    "rerank"
   ],
@@ -5228,7 +5253,8 @@
   "modalities": [
    "text",
    "audio",
-   "image"
+   "image",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -5284,7 +5310,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -5457,7 +5483,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -5560,7 +5587,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -5819,7 +5847,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -5877,7 +5905,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -6107,7 +6136,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -6237,11 +6266,16 @@
   ],
   "modalities": [
    "text",
-   "image",
    "audio",
-   "video",
+   "image-input",
+   "audio-input",
+   "video-input",
    "embeddings",
    "code"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": "Listed countries only, including India, the EU, the UK and Switzerland",
   "india": true,
@@ -6250,7 +6284,7 @@
   "signup": true,
   "free_gpu": null,
   "status": "active",
-  "note": "Free-tier content can be used to improve Google products and read by reviewers. Apps offered to users in the EEA, UK or Switzerland must use the paid tier.",
+  "note": "Free-tier content can be used to improve Google products and read by reviewers. Apps offered to users in the EEA, UK or Switzerland must use the paid tier. Creating video also needs the paid tier.",
   "tags": [
    "NO_CARD",
    "GEMINI",
@@ -6348,7 +6382,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -6465,7 +6499,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "video"
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -6524,7 +6558,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -6607,7 +6642,8 @@
   ],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -6717,6 +6753,7 @@
   "modalities": [
    "text",
    "image",
+   "image-input",
    "embeddings",
    "search"
   ],
@@ -6880,6 +6917,9 @@
    "text",
    "image",
    "audio",
+   "video",
+   "image-input",
+   "audio-input",
    "embeddings",
    "rerank"
   ],
@@ -6946,6 +6986,8 @@
    "image",
    "audio",
    "video",
+   "image-input",
+   "audio-input",
    "embeddings"
   ],
   "regions": null,
@@ -7010,7 +7052,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -7062,7 +7105,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -7211,8 +7254,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -7263,7 +7307,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -7465,7 +7509,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -7514,7 +7558,7 @@
   ],
   "modalities": [
    "text",
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -7564,7 +7608,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -7863,7 +7907,7 @@
   ],
   "modalities": [
    "text",
-   "audio",
+   "audio-input",
    "image"
   ],
   "regions": null,
@@ -7969,6 +8013,7 @@
   "models": [],
   "modalities": [
    "audio",
+   "audio-input",
    "text"
   ],
   "regions": null,
@@ -8071,7 +8116,8 @@
   "modalities": [
    "text",
    "image",
-   "audio",
+   "audio-input",
+   "image-input",
    "search"
   ],
   "regions": null,
@@ -8248,7 +8294,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -8414,7 +8460,8 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -8529,8 +8576,13 @@
   ],
   "modalities": [
    "text",
-   "image",
+   "image-input",
+   "audio-input",
+   "video-input",
    "code"
+  ],
+  "paid_modalities": [
+   "image"
   ],
   "regions": null,
   "india": null,
@@ -8539,7 +8591,7 @@
   "signup": false,
   "free_gpu": null,
   "status": "active",
-  "note": "Free routes may go to providers that log and train on prompts. Kilo does not publish the request limit.",
+  "note": "Free routes may go to providers that log and train on prompts. Kilo does not publish the request limit. Creating images needs a paid model; none of the free models does it.",
   "tags": [
    "OPENAI_COMPATIBLE",
    "GATEWAY",
@@ -8737,7 +8789,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -8794,7 +8847,7 @@
    "DPT-3"
   ],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -9019,7 +9072,7 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -9278,7 +9331,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -9381,8 +9434,9 @@
   "modalities": [
    "text",
    "image",
-   "audio",
-   "video"
+   "audio-input",
+   "video",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -9612,7 +9666,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -9664,7 +9718,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -9782,7 +9836,13 @@
   ],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "video",
+   "image-input",
+   "audio-input"
+  ],
+  "paid_modalities": [
+   "image"
   ],
   "regions": null,
   "india": null,
@@ -9791,7 +9851,7 @@
   "signup": true,
   "free_gpu": null,
   "status": "active",
-  "note": "If automatic charging is switched on, use past the free quota is billed.",
+  "note": "If automatic charging is switched on, use past the free quota is billed. The free quota does not cover models that create images, video or speech.",
   "tags": [
    "OPENAI_COMPATIBLE",
    "NO_CARD"
@@ -9799,7 +9859,8 @@
   "sources": [
    "https://docs.meganova.ai/free-model-quota.md",
    "https://docs.meganova.ai/tiers.md",
-   "https://www.meganova.ai/pricing"
+   "https://www.meganova.ai/pricing",
+   "https://api.meganova.ai/v1/models"
   ],
   "verified": true,
   "checked_at": "2026-12-25"
@@ -9841,7 +9902,10 @@
    "text",
    "image",
    "audio",
-   "video"
+   "video",
+   "image-input",
+   "audio-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -9934,7 +9998,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -9984,7 +10048,9 @@
    "text",
    "audio",
    "video",
-   "image"
+   "image",
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -10121,7 +10187,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -10236,7 +10302,7 @@
   ],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -10304,6 +10370,7 @@
   "modalities": [
    "text",
    "image",
+   "image-input",
    "embeddings"
   ],
   "regions": null,
@@ -10362,7 +10429,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -10555,7 +10623,7 @@
    "Moondream 3.1 9B A2B"
   ],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -10716,7 +10784,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -10817,7 +10886,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -10872,7 +10941,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -11052,7 +11121,9 @@
    "embeddings",
    "rerank",
    "audio",
-   "image"
+   "image",
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -11277,8 +11348,8 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -11525,8 +11596,8 @@
   ],
   "modalities": [
    "text",
-   "image",
-   "audio",
+   "image-input",
+   "audio-input",
    "embeddings"
   ],
   "regions": null,
@@ -11583,7 +11654,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -11638,8 +11709,10 @@
   "modalities": [
    "text",
    "image",
-   "audio",
+   "audio-input",
    "video",
+   "image-input",
+   "video-input",
    "embeddings",
    "code"
   ],
@@ -11703,7 +11776,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -11769,7 +11842,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -11986,7 +12059,7 @@
   ],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12220,10 +12293,15 @@
   ],
   "modalities": [
    "text",
-   "image",
    "audio",
-   "video",
+   "image-input",
+   "audio-input",
+   "video-input",
    "code"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -12232,7 +12310,7 @@
   "signup": true,
   "free_gpu": null,
   "status": "active",
-  "note": "The free list changes often, and each upstream provider sets its own data policy.",
+  "note": "The free list changes often, and each upstream provider sets its own data policy. Creating images, video or music needs a paid model; the free ones include a few for speech.",
   "tags": [
    "OPENAI_COMPATIBLE",
    "GATEWAY",
@@ -12293,8 +12371,8 @@
   ],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -12419,6 +12497,8 @@
    "text",
    "image",
    "audio",
+   "image-input",
+   "audio-input",
    "embeddings",
    "code"
   ],
@@ -12530,7 +12610,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12579,7 +12659,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12642,7 +12722,8 @@
   "models": [],
   "modalities": [
    "audio",
-   "image"
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -12698,7 +12779,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12757,7 +12838,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12852,7 +12933,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -12918,6 +13000,7 @@
   "models": [],
   "modalities": [
    "audio",
+   "audio-input",
    "text"
   ],
   "regions": null,
@@ -13269,8 +13352,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
-   "video"
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -13370,7 +13453,11 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image",
+   "video",
+   "audio",
+   "image-input",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -13470,7 +13557,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -13576,7 +13663,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -13734,9 +13821,9 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio",
-   "image",
-   "video"
+   "audio-input",
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -13840,7 +13927,7 @@
    "Reverb"
   ],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -13914,6 +14001,7 @@
   "models": [],
   "modalities": [
    "audio",
+   "audio-input",
    "text"
   ],
   "regions": null,
@@ -13969,7 +14057,8 @@
    "Prism"
   ],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -14079,8 +14168,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
-   "video"
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -14184,7 +14273,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -14281,7 +14370,8 @@
   "models": [],
   "modalities": [
    "video",
-   "image"
+   "image",
+   "audio"
   ],
   "regions": null,
   "india": null,
@@ -14374,7 +14464,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -14489,7 +14580,8 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -14549,8 +14641,8 @@
   ],
   "modalities": [
    "text",
-   "image",
-   "audio",
+   "image-input",
+   "audio-input",
    "embeddings",
    "code"
   ],
@@ -14709,8 +14801,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "text",
-   "image"
+   "text"
   ],
   "regions": null,
   "india": null,
@@ -15390,7 +15481,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15444,8 +15536,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
-   "video",
+   "image-input",
+   "video-input",
    "text"
   ],
   "regions": null,
@@ -15500,6 +15592,8 @@
    "image",
    "video",
    "audio",
+   "image-input",
+   "audio-input",
    "embeddings",
    "rerank"
   ],
@@ -15557,7 +15651,12 @@
    "embeddings",
    "rerank",
    "image",
-   "audio"
+   "image-input",
+   "audio-input"
+  ],
+  "paid_modalities": [
+   "audio",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -15566,7 +15665,7 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": null,
+  "note": "Creating speech or video is paid.",
   "tags": [
    "CHINA",
    "RERANK",
@@ -15603,7 +15702,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15769,7 +15869,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15823,7 +15924,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15880,7 +15982,8 @@
    "Homer 1.0"
   ],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15938,7 +16041,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -15989,7 +16093,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -16139,6 +16244,7 @@
   "models": [],
   "modalities": [
    "audio",
+   "audio-input",
    "text"
   ],
   "regions": null,
@@ -16166,7 +16272,7 @@
   "name": "Stability AI Platform",
   "provider": "Stability AI",
   "hub": "api",
-  "summary": "Audio and image generation API.",
+  "summary": "Audio generation API for music and sound.",
   "official_url": "https://platform.stability.ai",
   "docs_url": null,
   "pricing_url": "https://docs.stability.ai/pricing",
@@ -16193,8 +16299,7 @@
    "Stable Audio 3.0"
   ],
   "modalities": [
-   "audio",
-   "image"
+   "audio"
   ],
   "regions": null,
   "india": null,
@@ -16210,7 +16315,8 @@
   ],
   "sources": [
    "https://docs.stability.ai/pricing",
-   "https://platform.stability.ai"
+   "https://platform.stability.ai",
+   "https://docs.stability.ai/llms.txt"
   ],
   "verified": true,
   "checked_at": "2026-12-25"
@@ -16274,7 +16380,7 @@
   "name": "StepFun API",
   "provider": "StepFun",
   "hub": "api",
-  "summary": "API for Step text, image and audio models.",
+  "summary": "API for Step text, vision and audio models.",
   "official_url": "https://platform.stepfun.com",
   "docs_url": null,
   "pricing_url": "https://platform.stepfun.com/docs/zh/guides/pricing/details",
@@ -16295,8 +16401,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -16305,12 +16412,13 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": null,
+  "note": "Image generation was shut down on 10 October 2026.",
   "tags": [
    "CHINA"
   ],
   "sources": [
-   "https://platform.stepfun.com/docs/zh/guides/pricing/details"
+   "https://platform.stepfun.com/docs/zh/guides/pricing/details",
+   "https://platform.stepfun.com/docs/zh/announcements/image-model-retirement.md"
   ],
   "verified": true,
   "checked_at": "2026-12-25"
@@ -16412,7 +16520,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -16462,7 +16570,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -16523,6 +16631,7 @@
   "modalities": [
    "text",
    "image",
+   "image-input",
    "embeddings"
   ],
   "regions": null,
@@ -16532,7 +16641,7 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": "The Hunyuan platform is moving to TokenHub and sells no new packages. The offer runs to 31 December 2026.",
+  "note": "The Hunyuan platform is moving to TokenHub and sells no new packages. The offer runs to 31 December 2026. The free package page lists no amount for creating images.",
   "tags": [
    "CHINA"
   ],
@@ -16786,7 +16895,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "code"
   ],
   "regions": null,
@@ -17013,7 +17122,7 @@
    "Marengo 3.5"
   ],
   "modalities": [
-   "video",
+   "video-input",
    "embeddings"
   ],
   "regions": null,
@@ -17124,8 +17233,8 @@
    "YOLO26"
   ],
   "modalities": [
-   "image",
-   "video"
+   "image-input",
+   "video-input"
   ],
   "regions": null,
   "india": null,
@@ -17226,7 +17335,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -17277,7 +17386,7 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "embeddings"
   ],
   "regions": null,
@@ -17408,8 +17517,9 @@
   ],
   "modalities": [
    "text",
-   "image",
+   "image-input",
    "audio",
+   "audio-input",
    "embeddings"
   ],
   "regions": "Not available in mainland China",
@@ -17516,7 +17626,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -17572,7 +17683,13 @@
   ],
   "modalities": [
    "text",
-   "audio"
+   "audio",
+   "image-input",
+   "audio-input"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -17581,7 +17698,7 @@
   "signup": true,
   "free_gpu": null,
   "status": "active",
-  "note": "Buying any credit moves the team to the paid tier and ends the monthly free credit. Free requests have lower, unpublished rate limits.",
+  "note": "Buying any credit moves the team to the paid tier and ends the monthly free credit. Free requests have lower, unpublished rate limits. None of the models listed at no cost creates images or video.",
   "tags": [
    "OPENAI_COMPATIBLE",
    "GATEWAY",
@@ -17590,7 +17707,8 @@
   "sources": [
    "https://vercel.com/docs/ai-gateway/pricing",
    "https://vercel.com/docs/ai-gateway/rate-limits",
-   "https://vercel.com/ai-gateway/models?freeTier=true"
+   "https://vercel.com/ai-gateway/models?freeTier=true",
+   "https://vercel.com/docs/ai-gateway/modalities/image-generation"
   ],
   "verified": true,
   "checked_at": "2026-12-25"
@@ -17636,7 +17754,8 @@
   ],
   "modalities": [
    "text",
-   "image"
+   "image",
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -17687,7 +17806,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image",
+   "image-input",
    "text"
   ],
   "regions": null,
@@ -17754,6 +17873,7 @@
   "modalities": [
    "text",
    "image",
+   "image-input",
    "embeddings"
   ],
   "regions": null,
@@ -17819,9 +17939,10 @@
    "qwen/qwen3.5-0.8b"
   ],
   "modalities": [
-   "image",
+   "image-input",
    "text",
-   "audio",
+   "audio-input",
+   "video-input",
    "embeddings"
   ],
   "regions": null,
@@ -17879,7 +18000,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -17958,7 +18080,7 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": "A free-only mode can stop charges when the quota ends.",
+  "note": "A free-only mode can stop charges when the quota ends. We found no free amount for creating video.",
   "tags": [
    "CHINA",
    "IMAGE_GENERATION"
@@ -18008,7 +18130,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18079,7 +18202,7 @@
   "modalities": [
    "embeddings",
    "rerank",
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -18233,6 +18356,7 @@
   "models": [],
   "modalities": [
    "audio",
+   "audio-input",
    "text"
   ],
   "regions": null,
@@ -18287,7 +18411,7 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "image"
+   "image-input"
   ],
   "regions": null,
   "india": null,
@@ -18397,7 +18521,7 @@
   "models": [],
   "modalities": [
    "text",
-   "audio"
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18457,7 +18581,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18561,8 +18686,9 @@
   "models": [],
   "modalities": [
    "text",
-   "image",
-   "audio"
+   "image-input",
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18617,7 +18743,8 @@
   "frameworks": [],
   "models": [],
   "modalities": [
-   "audio"
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -18668,6 +18795,10 @@
   ],
   "modalities": [
    "text",
+   "image-input",
+   "audio-input"
+  ],
+  "paid_modalities": [
    "image",
    "video"
   ],
@@ -18678,7 +18809,7 @@
   "signup": null,
   "free_gpu": null,
   "status": "active",
-  "note": null,
+  "note": "Creating images or video is not part of the free offer.",
   "tags": [
    "CHINA"
   ],
@@ -18820,7 +18951,8 @@
   "modalities": [
    "text",
    "image",
-   "video"
+   "video",
+   "image-input"
   ],
   "regions": null,
   "india": null,

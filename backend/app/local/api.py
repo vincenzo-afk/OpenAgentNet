@@ -34,6 +34,7 @@ from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
 from app.core.rate_limit import SecurityHeadersMiddleware
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
 from app.profiles.stores import FileStore
+from app.local.accounts import AccountFile, make_router
 from app.local.store import Row, Store, default_path, now
 
 EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
@@ -59,6 +60,7 @@ app.include_router(free_router, prefix="/v1")
 app.include_router(profiles_router, prefix="/v1")
 profile_file = FileStore(default_path().with_name("profiles.json"))
 app.dependency_overrides[get_profile_store] = lambda: profile_file
+app.include_router(make_router(AccountFile(default_path().with_name("accounts.json")), lambda: store))
 relay = MemoryRelay()
 app.dependency_overrides[get_relay] = lambda: relay
 card = service.card
@@ -1028,5 +1030,5 @@ async def agents() -> dict[str, Any]:
 async def unsupported(path: str, request: Request) -> JSONResponse:
     if request.method == "GET" and not path.startswith(("v1/intel/account", "v1/tasks")):
         return JSONResponse({"detail": "not found"}, 404)
-    return JSONResponse({"detail": "This local preview is read-only. Run the full backend for submissions, email accounts "
+    return JSONResponse({"detail": "This local preview is read-only. Run the full backend for submissions "
                                    "and network agents."}, 503)

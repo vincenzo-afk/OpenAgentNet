@@ -2,7 +2,7 @@
 
 /** Turn browser notifications for this account on or off in this browser. */
 import { useEffect, useState } from "react";
-import { API_BASE_URL } from "@/lib/hub";
+import { authed } from "@/lib/session";
 
 function keyBytes(b64: string): Uint8Array {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -10,7 +10,7 @@ function keyBytes(b64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-export function PushToggle({ token, publicKey }: { token: string; publicKey: string | null }) {
+export function PushToggle({ publicKey }: { publicKey: string | null }) {
   const [state, setState] = useState<"unsupported" | "off" | "on" | "blocked" | "busy">("off");
   const [msg, setMsg] = useState("");
 
@@ -35,11 +35,7 @@ export function PushToggle({ token, publicKey }: { token: string; publicKey: str
     return <p className="s-note">Notifications are blocked for this site in your browser settings.</p>;
 
   const post = (path: string, body: unknown) =>
-    fetch(`${API_BASE_URL}/intel${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Account-Token": token },
-      body: JSON.stringify(body),
-    });
+    authed("account", `/intel${path}`, { method: "POST", body: JSON.stringify(body) });
 
   async function enable() {
     setState("busy");

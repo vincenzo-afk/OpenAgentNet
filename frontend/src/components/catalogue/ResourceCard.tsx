@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KindIcon } from "@/components/site/KindIcon";
 import { SaveButton } from "@/components/intel/Tracking";
 import { CARD_FACTS, oneOf, plainValue } from "@/lib/plain";
 import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
@@ -72,6 +73,14 @@ export function popularityText(r: Card): string | null {
     flathub: "installs last month",
     "epoch-ai": "citations",
     datacite: "citations",
+    "show-hn": "points",
+    "papers-with-code": "papers",
+    elg: "views",
+    "modelscope-agents": "downloads",
+    "modelscope-skills": "downloads",
+    "modelscope-studios": "likes",
+    codabench: "participants",
+    unraid: "pulls",
   };
   if (unit[r.source] && r.popularity > 0) return `${formatCount(r.popularity)} ${unit[r.source]}`;
   if (stars > 0) return `${formatCount(stars)} GitHub stars`;
@@ -166,6 +175,23 @@ const SOURCES: Record<string, string> = {
   "epoch-hardware": "Epoch AI",
   physionet: "PhysioNet",
   datacite: "DataCite",
+  "show-hn": "Hacker News",
+  "papers-with-code": "Papers with Code",
+  elg: "European Language Grid",
+  "modelscope-agents": "ModelScope",
+  "modelscope-skills": "ModelScope",
+  "modelscope-studios": "ModelScope",
+  litellm: "LiteLLM",
+  "models-dev-models": "models.dev",
+  localai: "LocalAI",
+  openmodeldb: "OpenModelDB",
+  "piper-voices": "Piper",
+  vosk: "Vosk",
+  codabench: "Codabench",
+  unraid: "Unraid Community Apps",
+  joss: "Journal of Open Source Software",
+  "research-software": "Research Software Directory",
+  skypilot: "SkyPilot",
   editorial: "Our editors",
   community: "Community",
 };
@@ -181,9 +207,9 @@ export function ResourceCard({ r }: { r: Card }) {
     <div className="s-res-wrap">
     <Link href={`/r/${r.slug}`} prefetch={false} className="s-res" data-hover>
       <div className="s-res-title">
-        {/* The initial shows until the logo arrives, and stays if it never does. */}
+        {/* The drawing of its kind shows until the logo arrives, and stays if it never does. */}
         <span className="s-res-logo" aria-hidden>
-          {(r.name.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase()}
+          <KindIcon kind={r.resource_type} />
           {r.logo_url && (
             // eslint-disable-next-line @next/next/no-img-element -- served by GitHub, never mirrored
             <img src={r.logo_url} alt="" width={40} height={40} loading="lazy" />

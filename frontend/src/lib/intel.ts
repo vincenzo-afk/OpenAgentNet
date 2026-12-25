@@ -434,6 +434,8 @@ export interface FreeEntry {
   frameworks: string[];
   models: string[];
   modality_labels: string[];
+  /** What the same service does only for money. */
+  paid_labels: string[];
   regions: string | null;
   india: boolean | null;
   eligibility: string | null;

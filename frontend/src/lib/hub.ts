@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Browser-side helpers for the public Agent Hub: token storage, discovery,
+ * Browser-side helpers for the public Agent Hub: signing in, discovery,
  * and self-service registration with an Ed25519 key generated in the browser.
  */
 
+import { authed, signIn, signOut } from "@/lib/session";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8000/v1";
-
-const TOKEN_KEY = "oan_token";
 
 export interface HubAgent {
   agent_id: string;
@@ -46,16 +46,8 @@ export interface HubTask {
   duration_ms?: number | null;
 }
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string | null): void {
-  if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else window.localStorage.removeItem(TOKEN_KEY);
-  window.dispatchEvent(new Event("oan-token"));
-}
+/** Sign in with an access token, or out with none. The token goes into a cookie no script can read. */
+export const setToken = (token: string | null) => (token ? signIn("hub", token) : signOut("hub"));
 
 export class HubError extends Error {
   constructor(
@@ -66,12 +58,10 @@ export class HubError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, token = getToken()): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
+async function request<T>(path: string, init: RequestInit = {}, asAgent = false): Promise<T> {
   let resp: Response;
   try {
-    resp = await fetch(`${API_BASE_URL}${path}`, { ...init, headers: { ...headers, ...init.headers } });
+    resp = asAgent ? await authed("hub", path, init) : await fetch(`${API_BASE_URL}${path}`, { ...init, headers: { "Content-Type": "application/json" } });
   } catch {
     throw new HubError(0, `Could not reach the OpenAgentNet API at ${API_BASE_URL}.`);
   }
@@ -92,7 +82,7 @@ async function request<T>(path: string, init: RequestInit = {}, token = getToken
 export async function discoverAgents(params: { capability?: string; sort?: string } = {}): Promise<HubAgent[]> {
   const query = new URLSearchParams({ limit: "100", sort: params.sort || "trust_score:desc" });
   if (params.capability) query.set("capability", params.capability);
-  const data = await request<{ agents?: HubAgent[] }>(`/public/agents?${query.toString()}`, {}, null);
+  const data = await request<{ agents?: HubAgent[] }>(`/public/agents?${query.toString()}`);
   return data.agents || [];
 }
 
@@ -102,7 +92,7 @@ const detailCache = new Map<string, Promise<HubAgentDetail>>();
 export function getAgentDetail(agentId: string): Promise<HubAgentDetail> {
   let pending = detailCache.get(agentId);
   if (!pending) {
-    pending = request<HubAgentDetail>(`/public/agents/${encodeURIComponent(agentId)}`, {}, null);
+    pending = request<HubAgentDetail>(`/public/agents/${encodeURIComponent(agentId)}`);
     pending.catch(() => detailCache.delete(agentId));
     detailCache.set(agentId, pending);
   }
@@ -114,11 +104,11 @@ export function sendTask(executorId: string, capability: string, payload: Record
   return request<HubTask>("/tasks", {
     method: "POST",
     body: JSON.stringify({ executor_id: executorId, capability_slug: capability, payload, ttl_seconds: 300 }),
-  });
+  }, true);
 }
 
 export function getTask(taskId: string): Promise<HubTask> {
-  return request<HubTask>(`/tasks/${encodeURIComponent(taskId)}`);
+  return request<HubTask>(`/tasks/${encodeURIComponent(taskId)}`, {}, true);
 }
 
 const FINAL = new Set(["success", "partial", "failed", "declined", "cancelled", "timeout"]);
@@ -274,9 +264,8 @@ export async function signInWithKeyFile(fileText: string): Promise<{ agent_id: s
       method: "POST",
       body: JSON.stringify({ agent_id: file.agent_id, timestamp, signature: `base64url:${toBase64Url(sig)}` }),
     },
-    null,
   );
-  setToken(data.api_token);
+  await setToken(data.api_token);
   return data;
 }
 
@@ -331,7 +320,6 @@ export async function shareAgent(input: ShareInput): Promise<ShareResult> {
       method: "POST",
       body: JSON.stringify({ identity, proof: { timestamp, signature: `base64url:${toBase64Url(signature)}` } }),
     },
-    null,
   );
 
   const pkcs8 = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);

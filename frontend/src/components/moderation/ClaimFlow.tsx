@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { call, parseAttributes, PUB_TOKEN, readToken, saveToken } from "@/lib/moderation";
+import { call, parseAttributes } from "@/lib/moderation";
+import { moveOldSignIns, signedIn, signIn, signOut } from "@/lib/session";
 
 interface Started {
   claim_id: string;
@@ -11,16 +12,7 @@ interface Started {
   put_code_in_one_of: string[];
 }
 
-function tokenSlug(token: string | null): string | null {
-  if (!token) return null;
-  try {
-    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).resource_slug ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function PublisherEditor({ slug, token, onSignOut }: { slug: string; token: string; onSignOut: () => void }) {
+function PublisherEditor({ slug, onSignOut }: { slug: string; onSignOut: () => void }) {
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [original, setOriginal] = useState<Record<string, unknown>>({});
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
@@ -59,7 +51,7 @@ function PublisherEditor({ slug, token, onSignOut }: { slug: string; token: stri
           tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
           attributes: parseAttributes(form.attributes, original),
         }),
-      }, token);
+      }, "publisher");
       setMsg({ ok: "Saved. The listing now shows this as official information." });
     } catch (err) {
       setMsg({ error: (err as Error).message });
@@ -119,19 +111,14 @@ export function ClaimFlow() {
   const [started, setStarted] = useState<Started | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => setToken(readToken(PUB_TOKEN)), []);
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => void moveOldSignIns().then(() => setMine(signedIn("publisher"))), []);
 
-  const signedSlug = tokenSlug(token);
-  if (token && signedSlug)
+  if (mine)
     return (
       <PublisherEditor
-        slug={signedSlug}
-        token={token}
-        onSignOut={() => {
-          saveToken(PUB_TOKEN, null);
-          setToken(null);
-        }}
+        slug={mine}
+        onSignOut={() => void signOut("publisher").then(() => setMine(null), (e: Error) => setError(e.message))}
       />
     );
 
@@ -156,8 +143,8 @@ export function ClaimFlow() {
         method: "POST",
         body: JSON.stringify({ code: started.code }),
       });
-      saveToken(PUB_TOKEN, r.publisher_token);
-      setToken(r.publisher_token);
+      await signIn("publisher", r.publisher_token);
+      setMine(signedIn("publisher"));
     } catch (err) {
       setError((err as Error).message);
     }

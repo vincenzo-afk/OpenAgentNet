@@ -14,6 +14,7 @@ import hashlib
 import re
 import secrets
 import smtplib
+import ssl
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from typing import Any
@@ -80,9 +81,12 @@ def _send_sync(to: str, subject: str, body: str) -> None:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, to, subject
     msg.set_content(body)
-    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=30) as smtp:
-        if s.smtp_starttls:
-            smtp.starttls()
+    secure = ssl.create_default_context()  # checks who the mail server is before the password goes out
+    direct = s.smtp_port == 465  # encrypted from the first byte, where 587 starts in the clear and switches
+    with (smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=30, context=secure) if direct
+          else smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=30)) as smtp:
+        if s.smtp_starttls and not direct:
+            smtp.starttls(context=secure)
         if s.smtp_user:
             smtp.login(s.smtp_user, s.smtp_password)
         smtp.send_message(msg)
@@ -114,6 +118,10 @@ async def request_link(db: AsyncSession, email: str, follows: Any = None, freque
     else:
         row.token_hash = hash_token(token)  # follows of an existing account are only changed once signed in
     await db.commit()
+    await send_link(email, token)
+
+
+async def send_link(email: str, token: str) -> None:
     await send_email(email, "Your OpenAgentNet sign-in link", (
         "Open this link to confirm your email and manage what you follow:\n\n"
         f"{account_link(token)}\n\n"

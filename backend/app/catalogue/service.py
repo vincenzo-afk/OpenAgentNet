@@ -6,6 +6,7 @@ import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import Float, Numeric, and_, case, cast, func, literal, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,10 +53,44 @@ def _now() -> datetime:
 # --------------------------------------------------------------------------- #
 
 
+# Where a listing lives, and the GitHub account of whoever runs that place.
+_HOST_LOGOS = {
+    "n8n.io": "n8n-io", "apify.com": "apify", "virtuals.io": "Virtual-Protocol", "agentverse.ai": "fetchai", "lobehub.com": "lobehub",
+    "clawhub.ai": "openclaw", "smithery.ai": "smithery-ai", "docker.com": "docker", "jetbrains.com": "JetBrains", "wordpress.org": "WordPress",
+    "mozilla.org": "mozilla", "thunderbird.net": "thunderbird", "modelscope.cn": "modelscope", "openrouter.ai": "OpenRouterTeam",
+    "zenodo.org": "zenodo", "npmjs.com": "npm", "pypi.org": "pypi", "crates.io": "rust-lang", "nuget.org": "NuGet", "packagist.org": "composer",
+    "rubygems.org": "rubygems", "hex.pm": "hexpm", "artifacthub.io": "artifacthub", "gitlab.com": "gitlabhq", "open-vsx.org": "EclipseFdn",
+    "activepieces.com": "activepieces", "terraform.io": "hashicorp", "comfy.org": "Comfy-Org", "dify.ai": "langgenius", "zed.dev": "zed-industries",
+    "openml.org": "openml", "composio.dev": "ComposioHQ", "nodered.org": "node-red", "cursor.com": "cursor", "brew.sh": "Homebrew",
+    "flathub.org": "flathub", "epoch.ai": "epoch-research", "physionet.org": "MIT-LCP", "doi.org": "datacite", "anaconda.org": "conda-forge",
+    "r-universe.dev": "r-universe-org", "obsidian.md": "obsidianmd", "gnome.org": "GNOME", "kestra.io": "kestra-io", "bio.tools": "bio-tools",
+}
+
+
 def logo_url(r: CatalogueResource) -> str | None:
-    """A representative image: the GitHub owner's avatar, served by GitHub itself (never mirrored)."""
-    repo = github_repo(r.repo_url)
-    return f"https://github.com/{repo.split('/')[0]}.png?size=96" if repo else None
+    """The maker's own picture: its GitHub or Hugging Face avatar, else the logo of the place it is published.
+    The browser loads it from there; nothing is mirrored."""
+    if repo := github_repo(r.repo_url) or github_repo(r.website_url):
+        return f"https://github.com/{repo.split('/')[0]}.png?size=96"
+    for url in (r.website_url, r.source_url, r.repo_url):
+        try:
+            parts = urlsplit(url or "")
+            host = (parts.hostname or "").lower()
+        except ValueError:
+            continue
+        path = [p for p in parts.path.split("/") if p]
+        if host == "github.com" and path and re.fullmatch(r"[A-Za-z0-9-]{1,39}", path[0]):
+            return f"https://github.com/{path[0]}.png?size=96"
+        if host == "huggingface.co":
+            path = path[1:] if path[:1] in (["spaces"], ["datasets"]) else path
+            if len(path) >= 2 and re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}", path[0], re.ASCII):
+                return f"https://huggingface.co/api/avatars/{path[0]}"
+            return "https://github.com/huggingface.png?size=96"
+        labels = host.split(".")
+        for i in range(len(labels) - 1):
+            if owner := _HOST_LOGOS.get(".".join(labels[i:])):
+                return f"https://github.com/{owner}.png?size=96"
+    return None
 
 
 def card(r: CatalogueResource) -> dict[str, Any]:

@@ -3,10 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.API_BASE_URL ||
-  "http://localhost:8000/v1";
+import { authed, moveOldSignIns, signedIn } from "@/lib/session";
 
 interface WorkflowStep {
   id: string;
@@ -69,15 +66,8 @@ function statusStyle(status: string): React.CSSProperties {
   };
 }
 
-function token(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("oan_token");
-}
-
 async function listWorkflows(): Promise<Workflow[]> {
-  const res = await fetch(`${BASE_URL}/workflows?limit=50`, {
-    headers: { Authorization: `Bearer ${token() ?? ""}` },
-  });
+  const res = await authed("hub", "/workflows?limit=50");
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   const items: Workflow[] = Array.isArray(data.items) ? data.items : data.agents ?? [];
@@ -90,11 +80,14 @@ async function listWorkflows(): Promise<Workflow[]> {
 export default function WorkflowsPage() {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [missingAuth, setMissingAuth] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
-      if (!token()) return;
+      await moveOldSignIns();
+      if (!cancelled) setMissingAuth(!signedIn("hub"));
+      if (!signedIn("hub")) return;
       try {
         const items = await listWorkflows();
         if (cancelled) return;
@@ -111,8 +104,6 @@ export default function WorkflowsPage() {
       window.clearInterval(timer);
     };
   }, []);
-
-  const missingAuth = useMemo(() => typeof window !== "undefined" && !token(), []);
 
   return (
     <div className="container">
@@ -144,9 +135,7 @@ export default function WorkflowsPage() {
         </p>
         {missingAuth && (
           <p className="note" style={{ color: "var(--danger, #9b1c1c)" }}>
-            No agent token found in localStorage. Set{" "}
-            <code>localStorage.setItem(&quot;oan_token&quot;, token)</code> or register an
-            agent to authenticate.
+            Sign in with your key file on the <Link href="/hub">Agents</Link> page first.
           </p>
         )}
         {error && <p className="note" style={{ color: "var(--danger, #9b1c1c)" }}>{error}</p>}

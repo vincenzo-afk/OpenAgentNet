@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { CopyButton, Reveal } from "@/components/site/Effects";
-import { profileCall, profileKey } from "@/components/profiles/MyProfile";
+import { profileCall } from "@/components/profiles/MyProfile";
+import { signedIn } from "@/lib/session";
 import { buildKeyFile, HubError, setToken, shareAgent, ShareResult, supportsEd25519 } from "@/lib/hub";
 
 interface Cap {
@@ -56,7 +57,7 @@ const TEMPLATES: {
     caps: [{ name: "review-code", description: "Review a diff and report issues" }],
   },
 ];
-const STEPS = ["Describe it", "What it can do", "Check and share"];
+const STEPS = ["Describe", "Abilities", "Publish"];
 
 /** Shell steps to run a device agent: install, scaffold agent.py, start the worker. */
 function workerCommands(agentId: string, capabilities: string[]) {
@@ -138,16 +139,16 @@ export default function SharePage() {
           .filter(Boolean),
         capabilities: caps,
       });
-      setToken(res.api_token);
-      setResult(res);
-      if (profileKey())
-        profileCall("/me/network-agent", "POST", undefined, undefined, { Authorization: `Bearer ${res.api_token}` }).then(
+      setResult(res); // first of all: the key file can only be saved from here
+      await setToken(res.api_token).catch(() => undefined);
+      if (signedIn("profile"))
+        profileCall("/me/network-agent", "POST", undefined, "profile and agent").then(
           () => setOnProfile("yes"),
           () => setOnProfile("failed"),
         );
     } catch (err) {
       const e2 = err as HubError | Error;
-      if (e2 instanceof HubError && e2.status === 409) setError("This one is shared already. Press the button again to share it as a new one.");
+      if (e2 instanceof HubError && e2.status === 409) setError("This one is published already. Press the button again to publish it as a new one.");
       else if (e2.name === "NotSupportedError")
         setError("Your browser is too old for this step. Try a recent Chrome, Firefox, Edge or Safari.");
       else setError(e2.message);
@@ -166,7 +167,7 @@ export default function SharePage() {
             ))}
           </div>
           <Reveal>
-            <span className="s-eyebrow">Shared</span>
+            <span className="s-eyebrow">Published</span>
             <h1>
               {displayName || name}
               <br />
@@ -223,7 +224,7 @@ export default function SharePage() {
                 </div>
                 <div className="s-online-actions">
                   <Link href="/collaborate" className="s-link">
-                    See how two computers work together →
+                    Use more computers →
                   </Link>
                 </div>
               </div>
@@ -280,7 +281,7 @@ export default function SharePage() {
                   setCaps([{ name: "", description: "" }]);
                 }}
               >
-                Share another
+                Publish another
               </button>
             </div>
           </Reveal>
@@ -293,42 +294,38 @@ export default function SharePage() {
     <div className="s-page s-share">
       <section className="s-page-head">
         <Reveal>
-                    <h1>
-            Share what you made.
-          </h1>
-          <p className="s-lead">
-            An app, an automation, a prompt or an agent of your own. Choose how you want to share it.
-          </p>
+          <h1>Publish.</h1>
+          <p className="s-lead">Show other people anything you made. Choose a way.</p>
         </Reveal>
       </section>
 
       {step === 0 && (
         <>
           <div className="s-ways">
-            <Link href="/profile" className="s-action" data-hover>
-              <h2>Show it on my page</h2>
-              <p>For anything that has a link. Takes a minute, and people can follow you.</p>
+            <Link href="/profile#publish" className="s-action" data-hover>
+              <h2>Anything</h2>
+              <p>A project, app, website, prompt, article or video. It gets a page of its own, and people can follow you.</p>
               <span>
-                Go to my page <i aria-hidden>→</i>
+                Add it <i aria-hidden>→</i>
               </span>
             </Link>
             <a href="#connect" className="s-action" data-hover>
-              <h2>Let people use it here</h2>
-              <p>For an agent that can answer tasks. You run it, we pass the work to it.</p>
+              <h2>Agent</h2>
+              <p>One that people can use right here. It runs on your computer, and we pass the work to it.</p>
               <span>
                 Fill in the form below <i aria-hidden>↓</i>
               </span>
             </a>
             <Link href="/connect" className="s-action" data-hover>
-              <h2>Let my AI app do it</h2>
-              <p>Connect Claude, Cursor or another AI app once, then just ask it to share.</p>
+              <h2>By AI</h2>
+              <p>Paste one message into Claude, Cursor or another AI app. It writes and publishes for you.</p>
               <span>
-                Connect an app <i aria-hidden>→</i>
+                Connect it <i aria-hidden>→</i>
               </span>
             </Link>
           </div>
           <section className="s-share-intro" id="connect">
-            <h2>Let people use it here</h2>
+            <h2>Agent</h2>
             <p className="s-hint">Three short steps. Start from an example if you like:</p>
             <div className="s-chips">
               {TEMPLATES.map((t) => (
@@ -513,7 +510,7 @@ export default function SharePage() {
 
         {step === 2 && (
           <fieldset key="review" className="s-step-panel">
-            <legend className="sr-only">Check and share</legend>
+            <legend className="sr-only">Check and publish</legend>
             <div className="s-preview s-span-2">
               <div className="s-agent-top">
                 <span className="s-avatar">
@@ -547,7 +544,7 @@ export default function SharePage() {
                 ← Back
               </button>
               <button type="submit" className={`s-btn ${busy ? "is-busy" : ""}`} disabled={busy}>
-                {busy ? "Sharing…" : "Share it"}
+                {busy ? "Publishing…" : "Publish"}
               </button>
             </div>
           </fieldset>

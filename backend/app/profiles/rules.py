@@ -14,14 +14,15 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric import ec
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, model_validator
 
 from app.catalogue.taxonomy import BY_SLUG
 
-MAX_ENTRIES = 50
+MAX_ENTRIES = 200
 MAX_REPORTS = 50
-KINDS = {"agents": "Agent", "mcp-servers": "MCP server", "tools": "Tool", "skills": "Skill", "workflows": "Workflow",
-         "models": "Model", "datasets": "Dataset"}
+KINDS = {"projects": "Project", "agents": "Agent", "tools": "App", "websites": "Website", "mcp-servers": "Connector", "skills": "Skill",
+         "workflows": "Automation", "prompts": "Prompt", "models": "Model", "datasets": "Dataset", "articles": "Article", "videos": "Video",
+         "other": "Other"}
 NETWORK = "network-agent"  # not something a person can pick: it needs proof
 HANDLE = re.compile(r"[a-z0-9](?:-?[a-z0-9]){2,29}")
 # Names that would look like the site speaking, and words the site uses in its own addresses.
@@ -35,6 +36,12 @@ def _text(value: str) -> str:
     value = "".join(" " if c.isspace() else c for c in value if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Co", "Cs", "Cn")
                     or c == "\u200d")  # joins emoji
     return re.sub(r" {2,}", " ", value).strip()
+
+
+def _lines(value: str) -> str:
+    """Several lines of plain text, with at most one empty line between them."""
+    lines = [_text(line) for line in value.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _filled(value: str) -> str:
@@ -115,9 +122,16 @@ class Entry(BaseModel):
     kind: Annotated[str, Field(max_length=40), AfterValidator(_kind)] = "agents"
     name: Name
     summary: Annotated[str, Clean, Field(min_length=10, max_length=300), AfterValidator(_filled)]
-    url: Url
+    details: Annotated[str, BeforeValidator(lambda v: _lines(v) if isinstance(v, str) else v), Field(max_length=8000)] = ""
+    url: Url | None = None
     repo: Url | None = None
     tags: Annotated[list[Tag], Field(max_length=8), AfterValidator(_distinct)] = []
+
+    @model_validator(mode="after")
+    def _something_to_see(self) -> Entry:
+        if not (self.url or self.repo or self.details):
+            raise ValueError("add a link, or write the details")
+        return self
 
 
 class Report(BaseModel):

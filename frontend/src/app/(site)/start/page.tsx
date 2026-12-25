@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 const NEXT = [
-  ["/free-apis", "Use AI for free", "Services with a free plan, and what the limits are."],
-  ["/collections", "Ready-made picks", "Good sets for common jobs, chosen by people."],
-  ["/news", "See what is new", "Headlines from AI makers and the press."],
-  ["/share", "Share what you made", "Get your own page and let people follow you."],
+  ["/free-apis", "Free", "Services with a free plan, and what the limits are."],
+  ["/collections", "Collections", "Good sets for common jobs, chosen by people."],
+  ["/news", "News", "Headlines from AI makers and the press."],
+  ["/share", "Publish", "Show what you made: get your own page and let people follow you."],
 ];
 
 export default function StartPage() {

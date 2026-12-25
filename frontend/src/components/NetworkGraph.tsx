@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchMessages, Message } from "@/lib/api";
+import type { Message } from "@/lib/api";
+import { fetchMessages } from "@/lib/messages";
 import type { AgentSummary } from "@/lib/api";
+import { signedIn } from "@/lib/session";
 
 type NodePosition = { x: number; y: number };
 type FlowEdge = { source: string; target: string; count: number; latest: string | null };
-
-function browserToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem("oan_token");
-}
 
 function nodeColor(agent: AgentSummary): string {
   if (agent.status === "active") return agent.trust_score >= 0.7 ? "#2d6a4f" : "#1f5fa3";
@@ -36,11 +33,10 @@ export default function NetworkGraph({ agents }: { agents: AgentSummary[] }) {
   });
 
   useEffect(() => {
-    const token = browserToken();
-    if (!token || agents.length === 0) return;
+    if (!signedIn("hub") || agents.length === 0) return;
     let cancelled = false;
     const agentIds = new Set(agents.map((agent) => agent.agent_id));
-    void Promise.all(agents.map((agent) => fetchMessages(agent.agent_id, token)))
+    void Promise.all(agents.map((agent) => fetchMessages(agent.agent_id)))
       .then((responses) => {
         if (cancelled) return;
         const aggregated = new Map<string, FlowEdge>();

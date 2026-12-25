@@ -16,6 +16,8 @@ kubectl -n openagentnet create secret generic openagentnet-jwt-keys \
 
 Agents that run inside the cluster have private addresses: set `ALLOW_PRIVATE_ENDPOINTS: "true"` in `openagentnet-config` if the server should push tasks to them, and `METRICS_TOKEN` if `/metrics` is reachable from outside.
 
+The bundle does not include the website. Wherever you run it, set `API_BASE_URL` to the API as its server reaches it and `NEXT_PUBLIC_API_BASE_URL` to the public address. Signed-in requests pass through that server, so also set `FORWARDED_ALLOW_IPS` on the API to the addresses of the website server and ingress; see [docs/SECURITY.md](../../docs/SECURITY.md#signing-in-on-the-website).
+
 Apply the baseline with:
 
 ```bash

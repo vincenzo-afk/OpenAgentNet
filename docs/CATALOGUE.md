@@ -120,15 +120,19 @@ public APIs and saves what is new:
 | Listings | Sources |
 |---|---|
 | Code and projects | GitHub, GitLab |
-| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY) |
-| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU) |
-| Agents | GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
-| Agent skills | ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
+| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY), models.dev (only what OpenRouter lacks), LiteLLM's price list (image, video, embedding, reranking and OCR models), LocalAI gallery (one entry per model), OpenModelDB (image upscalers) |
+| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU), Papers with Code (its archive, CC BY-SA, entries with a home page), European Language Grid (corpora and lexicons) |
+| Voice | Hugging Face's speech models, Piper voices, Vosk, LocalAI gallery, LiteLLM's price list, European Language Grid (speech tools) |
+| Benchmarks | Codabench (20 or more participants, no coursework) |
+| Shown by their makers | Show HN posts on Hacker News since December 2022 with five or more points, sorted by the words of their title |
+| Agents | ModelScope, GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
+| Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
 | Prompts and rules (listed as skills) | prompts.chat (CC0, text prompts and skills), Fabric patterns, Awesome Cursor Rules, Awesome Copilot instructions |
 | Workflow templates | ComfyUI templates, Activepieces templates, Kestra blueprints tagged AI, Azure app templates |
-| Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps (each only what says it is about AI) |
-| Science tools | bio.tools (its machine learning topic) |
+| Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps, Unraid Community Apps (each only what says it is about AI) |
+| Science tools | bio.tools (its machine learning topic), Journal of Open Source Software, Research Software Directory, European Language Grid (language tools) |
 | Chips | Epoch AI's machine learning hardware list (CC BY) |
+| GPUs to rent | SkyPilot's catalog, one entry per chip and cloud, without prices because they change daily |
 | Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings |
 | Model providers | models.dev, Dify Marketplace |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
@@ -137,12 +141,17 @@ public APIs and saves what is new:
 | Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
 | Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME |
-| Apps | Hugging Face Spaces |
+| Apps | Hugging Face Spaces, ModelScope studios (running, with two or more likes) |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
 key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity. MeshKore offers only a
 1,000-entry sample of a list copied from the sources above. The terms of Raycast, fal.ai and NVIDIA (NGC) forbid automated
 reading, and the robots.txt of Apple's search API, Snapcraft, data.europa.eu, skills.sh and PyPI's JSON pages excludes it.
+
+Also left out: the terms of Devpost, Open WebUI's community, HOL's agent registry, Railway and Y Combinator forbid automated
+collection. The robots.txt of Atlassian Marketplace, Grand Challenge and Zeabur excludes their APIs. OpenCSG's MCP list and
+Modelers hold mostly copies of other sites, Modelers without descriptions. ModelScope shows only the first 100 entries of its
+MCP list, 2,400 skills and 3,000 studios; reading stops there. fal.ai and Replicate entries in LiteLLM's file are skipped.
 
 **General stores.** Homebrew, Flathub, Node-RED and similar lists hold mostly other things. `about_ai` in
 `app/catalogue/live_more.py` keeps an entry only when its name or description says that it has to do with AI, and leaves
@@ -159,7 +168,7 @@ their categories and hides those that fit no other.
 the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py` and `live_more.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py` and `live_wide.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -330,7 +339,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Saved | `/saved` | browser localStorage only; can be downloaded and added to another browser | — |
 | Updates | `/updates` | the public lists behind each followed thing, compared in the browser | — |
 | Messages | `/chat` | the two browsers (see *Messages*) | — |
-| Profiles | `/profile`, `/people`, `/u/{handle}` | what members publish (see *Profiles*) | — |
+| Profiles | `/profile`, `/u/{handle}`, `/published`, `/p/{id}` | what members publish (see *Profiles*) | — |
 
 Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
 template folders those projects publish in their own GitHub repositories and linked, never copied. Hugging Face
@@ -371,6 +380,9 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
   browser and the account in either direction. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
   `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`; without SMTP, sign-up answers 503 instead of pretending to send.
+  Mail servers are checked by certificate; port 465 uses TLS from the start. `GET /v1/intel/account-options` tells the website what is possible.
+  The local preview (`python -m app.local`) has accounts too. They are kept in `backend/.local-data/accounts.json`, and without SMTP a
+  visitor on the same computer is signed in directly, because there is nobody else to prove anything to.
 - **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails confirmed accounts
   whose daily or weekly period is due: releases of followed resources and publishers, new listings from followed
   publishers, papers on followed topics or by followed authors, and hackathons from followed organisers. Only

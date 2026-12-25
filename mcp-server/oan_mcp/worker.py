@@ -9,6 +9,11 @@ example one running on a friend's laptop) and waits for its answer.
     oan-agent init agent.py summarize          # write a starter file
     oan-agent run agent.py --key agent.json    # bring the agent online
     oan-agent ask <agent-id> summarize '{"text": "..."}'
+
+Many computers and many agents work together the same way. ``ctx.share(...)`` splits a list of jobs between
+several agents and passes a job on when one of them fails; ``oan-agent run a.py b.py`` runs several agents on
+one computer; and the same key file on several computers makes them share one agent's work, because the
+network hands every task out once.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import importlib.util
 import inspect
 import json
 import os
+import queue
 import signal
 import sys
 import threading
@@ -36,6 +42,7 @@ from .identity import KeyStore, StoredAgent, login_proof
 DEFAULT_BASE_URL = "http://localhost:8000/v1"
 FINAL_STATUSES = {"success", "partial", "failed", "declined", "cancelled", "timeout"}
 INBOX_WAIT_SECONDS = 25
+MAX_PARALLEL = 16  # questions one computer has open at a time
 
 Handler = Callable[..., Any]
 _REGISTRY: dict[str, Handler] = {}
@@ -138,6 +145,84 @@ class Client:
             return result["value"]
         return result
 
+    def ask_many(self, jobs: list[tuple[str, str, dict[str, Any]]], timeout: float = 600) -> list[Any]:
+        """Ask several agents at once: ``[(agent_id, capability, payload), ...]``. Answers come in the same order;
+        a job that failed has its exception in place of an answer, so one agent cannot spoil the rest."""
+
+        def one(job: tuple[str, str, dict[str, Any]]) -> Any:
+            try:
+                return self.ask(*job, timeout=timeout)
+            except Exception as exc:  # noqa: BLE001 - handed to the caller
+                return exc
+
+        if not jobs:
+            return []
+        with ThreadPoolExecutor(max_workers=min(len(jobs), MAX_PARALLEL), thread_name_prefix="oan-ask") as pool:
+            return list(pool.map(one, jobs))
+
+    def share(self, agent_ids: list[str], capability_name: str, payloads: list[dict[str, Any]], timeout: float = 600) -> list[Any]:
+        """Split jobs between agents that can all do them. Whoever is free takes the next one, so a fast computer does
+        more. A job that fails is given to another agent; an agent that did not answer in time gets no more.
+        Answers come in the order of ``payloads``. Raises when a job failed everywhere."""
+        agent_ids = list(dict.fromkeys(agent_ids))
+        if not agent_ids:
+            raise ValueError("Name at least one agent")
+        todo: queue.Queue[int] = queue.Queue()
+        for i in range(len(payloads)):
+            todo.put(i)
+        lock = threading.Lock()
+        done: dict[int, Any] = {}
+        tried: dict[int, set[str]] = {i: set() for i in range(len(payloads))}
+        errors: dict[int, Exception] = {}
+        alive = set(agent_ids)
+
+        def finished() -> bool:
+            with lock:
+                # A job is over when it is done, or when nobody is left who has not tried it.
+                return all(i in done or not (alive - tried[i]) for i in tried)
+
+        def work(agent_id: str) -> None:
+            while not finished():
+                with lock:
+                    if agent_id not in alive:
+                        return
+                try:
+                    i = todo.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                with lock:
+                    if agent_id in tried[i]:
+                        mine = False
+                    else:
+                        mine = True
+                        tried[i].add(agent_id)
+                if not mine:  # leave it for someone else
+                    todo.put(i)
+                    time.sleep(0.05)
+                    continue
+                try:
+                    answer = self.ask(agent_id, capability_name, payloads[i], timeout=timeout)
+                    with lock:
+                        done[i] = answer
+                except Exception as exc:  # noqa: BLE001 - kept, and the job goes to the next agent
+                    with lock:
+                        errors[i] = exc
+                        if not isinstance(exc, TaskFailed) or exc.task.get("status") == "timeout":
+                            alive.discard(agent_id)
+                    todo.put(i)
+
+        with ThreadPoolExecutor(max_workers=len(agent_ids), thread_name_prefix="oan-share") as pool:
+            for f in [pool.submit(work, a) for a in agent_ids]:
+                f.result()
+        if missing := [i for i in range(len(payloads)) if i not in done]:
+            raise RuntimeError(f"{len(missing)} of {len(payloads)} jobs failed on every agent. The first: {errors.get(missing[0])}")
+        return [done[i] for i in range(len(payloads))]
+
+    def team(self, team_id: str) -> list[str]:
+        """The members of a team, without the agent that asks."""
+        members = self.call("GET", f"/teams/{team_id}")["members"]
+        return [m["agent_id"] for m in members if m["agent_id"] != self.agent.agent_id]
+
     # Executor side ------------------------------------------------------- #
 
     def inbox(self, limit: int, wait: int = INBOX_WAIT_SECONDS) -> list[dict[str, Any]]:
@@ -178,6 +263,17 @@ class TaskContext:
     def ask(self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600) -> Any:
         """Delegate a sub-task to another agent (on any computer) and wait for its result."""
         return self.client.ask(agent_id, capability_name, payload, timeout)
+
+    def ask_many(self, jobs: list[tuple[str, str, dict[str, Any]]], timeout: float = 600) -> list[Any]:
+        """Ask different agents different things at the same time. See :meth:`Client.ask_many`."""
+        return self.client.ask_many(jobs, timeout)
+
+    def share(self, agent_ids: list[str], capability_name: str, payloads: list[dict[str, Any]], timeout: float = 600) -> list[Any]:
+        """Split a list of jobs between several agents. See :meth:`Client.share`."""
+        return self.client.share(agent_ids, capability_name, payloads, timeout)
+
+    def team(self, team_id: str) -> list[str]:
+        return self.client.team(team_id)
 
 
 def task_input(task: dict[str, Any]) -> dict[str, Any]:
@@ -286,7 +382,8 @@ from oan_mcp.worker import Decline, capability
 
 # Collaborate with an agent on another computer: inside any handler,
 #     answer = ctx.ask("<their-agent-id>", "<capability>", {{"text": "..."}})
-# sends them a sub-task and waits for their result.
+# sends them a sub-task and waits for their result. Split a list between several agents with
+#     answers = ctx.share(["<agent-id>", "<agent-id>"], "<capability>", [{{"text": "one"}}, {{"text": "two"}}])
 '''
 
 HANDLER = '''
@@ -342,20 +439,50 @@ def _cmd_init(args: argparse.Namespace) -> None:
     print(f"Wrote {path} with: {', '.join(caps)}. Edit it, then: oan-agent run {path}")
 
 
+def _pairs(files: list[str], as_agent: str | None, key: str | None) -> list[tuple[str, str | None]]:
+    """Which saved agent runs which file: ``writer.py=my-writer``, or the agent named like the file when there are several."""
+    pairs = [(f, None) if Path(f).exists() or "=" not in f else tuple(f.rsplit("=", 1)) for f in files]
+    if len(pairs) == 1:
+        return [(pairs[0][0], pairs[0][1] or as_agent)]
+    if key or as_agent:
+        raise SystemExit("--key and --as are for one file. With several, write file.py=agent-name for each.")
+    return [(f, who or Path(f).stem.replace("_", "-")) for f, who in pairs]
+
+
 def _cmd_run(args: argparse.Namespace) -> None:
-    handlers = load_handlers(Path(args.file))
-    agent = resolve_agent(args.key, args.as_agent)
-    client = Client(agent, os.environ.get("OAN_BASE_URL"))
-    client.token()  # fail fast on a wrong key or unreachable network
+    ready: list[tuple[Client, dict[str, Handler]]] = []
+    for file, who in _pairs(args.file, args.as_agent, args.key):
+        try:
+            agent = resolve_agent(args.key, who)
+        except SystemExit:
+            if len(args.file) == 1:
+                raise
+            raise SystemExit(f"No saved agent called '{who}' for {file}. Write {file}=<agent name> to pick one.") from None
+        if any(c.agent.agent_id == agent.agent_id for c, _ in ready):
+            raise SystemExit(f"{agent.name} is listed twice. Give each file its own agent.")
+        client = Client(agent, os.environ.get("OAN_BASE_URL"))
+        ready.append((client, load_handlers(Path(file))))
+        client.token()  # fail fast on a wrong key or unreachable network
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             signal.signal(sig, lambda *_: stop.set())
         except (ValueError, OSError):
             pass
-    print(f"{agent.display_name or agent.name} is online ({agent.agent_id})")
-    print(f"network {client.base_url} · capabilities {', '.join(sorted(handlers))} · Ctrl+C to stop")
-    serve(client, handlers, concurrency=args.concurrency, stop=stop, log=lambda m: print(m, flush=True))
+    threads = []
+    for client, handlers in ready:
+        name = client.agent.display_name or client.agent.name
+        print(f"{name} is online ({client.agent.agent_id})")
+        print(f"  network {client.base_url} · capabilities {', '.join(sorted(handlers))}")
+        prefix = f"{name}: " if len(ready) > 1 else ""
+        threads.append(threading.Thread(target=serve, args=(client, handlers), daemon=True, kwargs={
+            "concurrency": args.concurrency, "stop": stop, "log": lambda m, p=prefix: print(f"{p}{m}", flush=True)}))
+    print("Ctrl+C to stop", flush=True)
+    for t in threads:
+        t.start()
+    while any(t.is_alive() for t in threads):
+        for t in threads:
+            t.join(timeout=0.5)  # short, so that Ctrl+C is heard on Windows
     print("stopped")
 
 
@@ -371,6 +498,37 @@ def _cmd_ask(args: argparse.Namespace) -> None:
     print(json.dumps(task.get("result") if task["status"] == "success" else task, indent=2))
     if task["status"] not in ("success", "partial"):
         raise SystemExit(1)
+
+
+def _cmd_share(args: argparse.Namespace) -> None:
+    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("OAN_BASE_URL"))
+    jobs = json.loads(Path(args.jobs).read_text(encoding="utf-8"))
+    if not isinstance(jobs, list) or not jobs:
+        raise SystemExit(f"{args.jobs} must hold a JSON list of jobs")
+    jobs = [j if isinstance(j, dict) else {"text": j} for j in jobs]
+    agents = [*args.to, *(client.team(args.team) if args.team else [])]
+    if not agents:
+        raise SystemExit("Say who does the work: --to <agent id> (repeat it for more), or --team <team id>")
+    print(f"{len(jobs)} jobs for {len(agents)} agents...", file=sys.stderr)
+    print(json.dumps(client.share(agents, args.capability, jobs, timeout=args.timeout), indent=2, ensure_ascii=False))
+
+
+def _cmd_team(args: argparse.Namespace) -> None:
+    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("OAN_BASE_URL"))
+    if args.action == "create":
+        team = client.call("POST", "/teams", json={"name": args.name, "member_agent_ids": args.agents})
+    elif args.action == "show":
+        team = client.call("GET", f"/teams/{args.name}")
+    else:
+        team = None
+        for agent_id in args.agents:
+            team = (client.call("POST", f"/teams/{args.name}/members", json={"agent_id": agent_id}) if args.action == "add"
+                    else client.call("DELETE", f"/teams/{args.name}/members/{agent_id}"))
+        if team is None:
+            raise SystemExit("Name at least one agent")
+    print(f"{team['name']}  {team['id']}")
+    for m in team["members"]:
+        print(f"  {m['agent_id']}  {m['role']}")
 
 
 def _cmd_search(args: argparse.Namespace) -> None:
@@ -411,7 +569,8 @@ def main(argv: list[str] | None = None) -> None:
     for name, fn, helptext in (("run", _cmd_run, "bring an agent online"), ("ask", _cmd_ask, "send one task and print the result")):
         p = sub.add_parser(name, help=helptext)
         if name == "run":
-            p.add_argument("file", help="Python file with @capability functions")
+            p.add_argument("file", nargs="+", help="Python file with @capability functions; several files run several agents "
+                                                   "(file.py=agent-name, or the agent named like the file)")
             p.add_argument("--concurrency", type=int, default=4)
         else:
             p.add_argument("agent_id")
@@ -421,6 +580,24 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--key", help="key file downloaded when you published the agent")
         p.add_argument("--as", dest="as_agent", help="saved agent id, DID or name (default: most recent)")
         p.set_defaults(fn=fn)
+
+    p = sub.add_parser("share", help="split a list of jobs between agents on several computers")
+    p.add_argument("capability")
+    p.add_argument("jobs", help="file with a JSON list; each item is one job")
+    p.add_argument("--to", action="append", default=[], metavar="AGENT_ID", help="an agent that takes part; repeat for more")
+    p.add_argument("--team", help="team id: all its members take part")
+    p.add_argument("--timeout", type=float, default=600, help="seconds for each job")
+    p.add_argument("--key")
+    p.add_argument("--as", dest="as_agent")
+    p.set_defaults(fn=_cmd_share)
+
+    p = sub.add_parser("team", help="keep agents together under one id")
+    p.add_argument("action", choices=("create", "show", "add", "remove"))
+    p.add_argument("name", help="a name for a new team, otherwise the team id")
+    p.add_argument("agents", nargs="*", metavar="AGENT_ID")
+    p.add_argument("--key")
+    p.add_argument("--as", dest="as_agent")
+    p.set_defaults(fn=_cmd_team)
 
     p = sub.add_parser("search", help="search the universal AI catalogue")
     p.add_argument("query", nargs="+")

@@ -5,7 +5,7 @@ import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Face
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { ForYouStrip } from "@/components/intel/ForYou";
 import { FreeMatches } from "@/components/intel/FreeHub";
-import { PeopleMatches } from "@/components/profiles/PeopleMatches";
+import { PublishedMatches } from "@/components/profiles/PublishedMatches";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { endlessPaths, getCategories, searchResources, type CategorySummary, type Params } from "@/lib/catalogue";
@@ -53,7 +53,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <section aria-label="Search results">
           <Interpretation result={results} base="/explore" q={q} />
           {q && (!results.page || results.page === 1) && <FreeMatches q={q} />}
-          {q && (!results.page || results.page === 1) && <PeopleMatches q={q} />}
+          {q && (!results.page || results.page === 1) && <PublishedMatches q={q} />}
           <FollowList />
           <SortBar base="/explore" params={params} total={results.total} />
           <ClickTracker q={q}>

@@ -116,22 +116,6 @@ export async function fetchTrustEvents(agentId: string, token: string | null): P
   return data.events || [];
 }
 
-export async function fetchMessages(agentId: string, token: string | null): Promise<Message[]> {
-  const query = new URLSearchParams({ limit: "50", agent_id: agentId });
-  const resp = await fetch(`${BASE_URL}/messages?${query.toString()}`, {
-    headers: authHeaders(token),
-    next: { revalidate: 5 },
-  });
-  if (!resp.ok) return [];
-  const data = (await resp.json()) as { messages: Message[] } | { items: Message[] };
-  const items = (data as { messages?: Message[] }).messages || (data as { items?: Message[] }).items || [];
-  return items.map((item) => ({
-    ...item,
-    id: item.id || item.message_id,
-    capability_name: item.capability_name || item.capability || null,
-  }));
-}
-
 export async function fetchListings(
   token: string | null,
   filters: MarketplaceSearchFilters = {},

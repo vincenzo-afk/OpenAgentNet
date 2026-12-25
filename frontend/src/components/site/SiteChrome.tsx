@@ -3,127 +3,127 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { moveOldSignIns } from "@/lib/session";
 import { Signs } from "@/components/site/Live";
 import { RouteProgress } from "@/components/site/Loader";
 
 type Item = { href: string; label: string; also?: string[] };
 
 const LINKS: Item[] = [
-  { href: "/start", label: "Start here" },
-  { href: "/explore", label: "Find AI", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
-  { href: "/free-apis", label: "Free AI", also: ["/free-compute"] },
+  { href: "/start", label: "Start" },
+  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/free-apis", label: "Free", also: ["/free-compute"] },
   { href: "/news", label: "News", also: ["/announcements"] },
-  { href: "/people", label: "People", also: ["/u/"] },
+  { href: "/connect", label: "Connect" },
 ];
 
-/** Everything else, grouped by what someone wants to do. */
+/** Everything else, grouped by what someone wants to do. One word each; the line below says the rest. */
 const MORE: { title: string; links: [string, string, string][] }[] = [
   {
-    title: "Keep up",
+    title: "Fresh",
     links: [
-      ["/new", "New this week", "The latest apps, models and helpers"],
-      ["/trends", "What is growing", "What more people started using"],
-      ["/releases", "Software updates", "New versions, as they come out"],
-      ["/research", "Research papers", "What scientists just published"],
-      ["/reports", "The week in AI", "One page, once a week"],
+      ["/new", "New", "What appeared this week"],
+      ["/trends", "Trends", "What more people started using"],
+      ["/releases", "Releases", "New versions, as they come out"],
+      ["/research", "Research", "What scientists just published"],
+      ["/reports", "Weekly", "The week in AI on one page"],
     ],
   },
   {
-    title: "Useful tools",
+    title: "Tools",
     links: [
-      ["/hardware", "Will it run on my computer?", "Find AI that fits your machine"],
-      ["/collections", "Ready-made picks", "Good sets for common jobs"],
+      ["/hardware", "Hardware", "Which AI runs on your computer"],
+      ["/collections", "Collections", "Good sets for common jobs"],
       ["/compare", "Compare", "Up to four, side by side"],
-      ["/prompts", "Prompt library", "Instructions you can copy"],
+      ["/prompts", "Prompts", "Instructions you can copy"],
       ["/hackathons", "Hackathons", "Events to build something at"],
     ],
   },
   {
-    title: "Share and connect",
+    title: "Network",
     links: [
-      ["/share", "Share what you made", "Show it to everyone here"],
-      ["/hub", "Try shared agents", "Send one a task and see"],
-      ["/connect", "Use it from your AI app", "Claude, Cursor and others"],
-      ["/collaborate", "Work with a friend", "Two computers, one task"],
+      ["/share", "Publish", "Show what you made"],
+      ["/hub", "Agents", "Send one a task and see"],
+      ["/connect", "Connect", "Use all this from your AI app"],
+      ["/collaborate", "Teamwork", "Many computers, many agents, one task"],
     ],
   },
 ];
 
-const YOU = ["/following", "/saved", "/profile", "/account"];
+const YOU = ["/following", "/updates", "/chat", "/saved", "/profile", "/account"];
 
 const FOOTER: { title: string; links: [string, string][] }[] = [
   {
-    title: "Find AI",
+    title: "Explore",
     links: [
-      ["/start", "Start here"],
-      ["/explore", "Search everything"],
-      ["/collections", "Ready-made picks"],
-      ["/hardware", "Will it run on my computer?"],
+      ["/start", "Start"],
+      ["/explore", "Search"],
+      ["/collections", "Collections"],
+      ["/hardware", "Hardware"],
       ["/compare", "Compare"],
-      ["/stack", "Plan a project"],
-      ["/publishers", "Who makes it"],
-      ["/explore/submit", "Suggest something"],
-      ["/explore/claim", "Claim your listing"],
+      ["/stack", "Planner"],
+      ["/publishers", "Makers"],
+      ["/explore/submit", "Suggest"],
+      ["/explore/claim", "Claim"],
     ],
   },
   {
-    title: "Free AI",
+    title: "Free",
     links: [
-      ["/free-apis", "Free AI services"],
-      ["/free-apis?want=no-card", "Without a credit card"],
-      ["/free-compute", "Free computing power"],
-      ["/free-compute?want=free-gpu", "Free graphics cards (GPUs)"],
-      ["/free-compute?want=notebooks", "Free online notebooks"],
-      ["/free-compute?want=students", "For students"],
+      ["/free-apis", "Services"],
+      ["/free-apis?want=no-card", "Cardless"],
+      ["/free-compute", "Computing"],
+      ["/free-compute?want=free-gpu", "GPUs"],
+      ["/free-compute?want=notebooks", "Notebooks"],
+      ["/free-compute?want=students", "Students"],
     ],
   },
   {
-    title: "Keep up",
+    title: "Fresh",
     links: [
-      ["/news", "AI news"],
+      ["/news", "News"],
       ["/announcements", "Announcements"],
-      ["/new", "New this week"],
-      ["/trends", "What is growing"],
-      ["/reports", "The week in AI"],
-      ["/releases", "Software updates"],
-      ["/research", "Research papers"],
+      ["/new", "New"],
+      ["/trends", "Trends"],
+      ["/reports", "Weekly"],
+      ["/releases", "Releases"],
+      ["/research", "Research"],
       ["/hackathons", "Hackathons"],
-      ["/conferences", "Conference deadlines"],
+      ["/conferences", "Conferences"],
     ],
   },
   {
     title: "You",
     links: [
-      ["/following", "For you"],
+      ["/following", "Following"],
       ["/updates", "Updates"],
       ["/chat", "Messages"],
       ["/saved", "Saved"],
-      ["/profile", "Your profile"],
-      ["/people", "People"],
-      ["/account", "Email updates"],
+      ["/profile", "Profile"],
+      ["/account", "Email"],
     ],
   },
   {
-    title: "Share and connect",
+    title: "Network",
     links: [
-      ["/share", "Share what you made"],
-      ["/hub", "Try shared agents"],
-      ["/connect", "Use it from your AI app"],
-      ["/collaborate", "Work with a friend"],
-      ["/dashboard", "Network dashboard"],
+      ["/share", "Publish"],
+      ["/hub", "Agents"],
+      ["/connect", "Connect"],
+      ["/collaborate", "Teamwork"],
+      ["/dashboard", "Dashboard"],
     ],
   },
   {
-    title: "For the curious",
+    title: "Data",
     links: [
-      ["/prompts", "Prompt library"],
-      ["/datasets", "Data collections"],
-      ["/model-history", "Model family trees"],
-      ["/pricing", "What AI models cost"],
-      ["/security", "Safety checks"],
-      ["/explore/quality", "How good is our data?"],
-      ["/feed.xml", "Updates feed"],
-      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/API.md", "Developer docs"],
+      ["/prompts", "Prompts"],
+      ["/datasets", "Datasets"],
+      ["/model-history", "Families"],
+      ["/pricing", "Prices"],
+      ["/security", "Safety"],
+      ["/explore/quality", "Quality"],
+      ["/feed.xml", "Feed"],
+      ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/API.md", "Developers"],
       ["https://github.com/vincenzo-afk/OpenAgentNet", "GitHub"],
     ],
   },
@@ -196,6 +196,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => void moveOldSignIns(), []);
 
   return (
     <div className="s-root">
@@ -223,7 +224,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
           ))}
           <More path={path} />
           <Signs />
-          <Link href="/following" className={`s-you ${YOU.some((p) => path.startsWith(p)) ? "is-active" : ""}`} aria-label="For you, saved and profile" title="For you, saved and profile">
+          <Link href="/following" className={`s-you ${YOU.some((p) => path.startsWith(p)) ? "is-active" : ""}`} aria-label="Your pages" title="Following, saved and profile">
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <circle cx="10" cy="6.75" r="3.5" />
               <path d="M3.25 17.25c.6-3.6 3.3-5.25 6.75-5.25s6.15 1.65 6.75 5.25" strokeLinecap="round" />
@@ -231,7 +232,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
             <span>For you</span>
           </Link>
           <Link href="/share" className="s-btn s-btn-sm">
-            Share yours
+            Publish
           </Link>
         </nav>
       </header>

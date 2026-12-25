@@ -7,29 +7,21 @@ import { EntryRow } from "@/components/profiles/Rows";
 import { heading } from "@/lib/catalogue";
 import { topicName } from "@/lib/plain";
 import { readJson } from "@/lib/clean";
+import { authed, moveOldSignIns, signedIn, signIn, signOut } from "@/lib/session";
 import { API_BASE_URL } from "@/lib/hub";
 import { KINDS, type Entry, type Profile } from "@/lib/profiles";
 
-const STORE = "oan.profile.v1";
 const TOPICS = ["agents", "models", "mcp-servers", "tools", "skills", "workflows", "coding-agents", "frameworks", "rag", "local-inference", "voice", "datasets"];
 
-export function profileKey(): string | null {
-  try {
-    return localStorage.getItem(STORE);
-  } catch {
-    return null;
-  }
-}
-
-/** Calls the profile endpoints with this browser's key and turns a refusal into words. */
-export async function profileCall<T>(path: string, method = "GET", body?: unknown, key = profileKey(), extra: Record<string, string> = {}): Promise<T> {
+/** Calls the profile endpoints, as this browser's profile unless told otherwise, and turns a refusal into words. */
+export async function profileCall<T>(path: string, method = "GET", body?: unknown, as: "profile" | "nobody" | "profile and agent" = "profile"): Promise<T> {
   let r: Response;
+  const init = { method, body: body ? JSON.stringify(body) : undefined };
   try {
-    r = await fetch(`${API_BASE_URL}/profiles${path}`, {
-      method,
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(key ? { "X-Profile-Key": key } : {}), ...extra },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    r =
+      as === "nobody"
+        ? await fetch(`${API_BASE_URL}/profiles${path}`, { ...init, headers: body ? { "Content-Type": "application/json" } : {} })
+        : await authed(as === "profile" ? "profile" : ["profile", "hub"], `/profiles${path}`, init);
   } catch {
     throw new Error("Could not reach OpenAgentNet. Try again in a moment.");
   }
@@ -91,7 +83,7 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
     setMsg("");
     try {
       const body = {
-        kind: text(f, "kind"), name: text(f, "name"), summary: text(f, "summary"), url: text(f, "url"),
+        kind: text(f, "kind"), name: text(f, "name"), summary: text(f, "summary"), details: text(f, "details"), url: text(f, "url") || null,
         repo: text(f, "repo") || null, tags: list(text(f, "tags"), /,/),
       };
       await profileCall(e ? `/me/entries/${e.id}` : "/me/entries", e ? "PUT" : "POST", body);
@@ -107,7 +99,7 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
       <div className="s-pform-row">
         <label>
           What it is
-          <select name="kind" defaultValue={e?.kind || "agents"}>
+          <select name="kind" defaultValue={e?.kind || "projects"}>
             {Object.entries(KINDS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -121,13 +113,21 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
         </label>
       </div>
       <label>
-        What it does <small>10 to 300 characters</small>
+        In short <small>10 to 300 characters</small>
         <textarea name="summary" required minLength={10} maxLength={300} rows={2} defaultValue={e?.summary} />
+      </label>
+      <label>
+        <span>
+          The whole story <small>Optional if you add a link: how it works, how to start, or the text itself</small>
+        </span>
+        <textarea name="details" maxLength={8000} rows={6} defaultValue={e?.details} />
       </label>
       <div className="s-pform-row">
         <label>
-          Where people can use it
-          <input name="url" type="url" required maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={e?.url || ""} />
+          <span>
+            Link <small>Optional if you wrote the text</small>
+          </span>
+          <input name="url" type="url" maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={e?.url || ""} />
         </label>
         <label>
           <span>
@@ -169,21 +169,24 @@ export function MyProfile() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const open = useCallback(async (k: string | null) => {
-    if (!k) return setState("none");
+  const open = useCallback(async () => {
+    await moveOldSignIns();
+    if (!signedIn("profile")) return setState("none");
     try {
-      setMe(await profileCall<Profile>("/me", "GET", undefined, k));
-      setKey(k);
-      localStorage.setItem(STORE, k);
+      setMe(await profileCall<Profile>("/me"));
       setState("ready");
     } catch (err) {
       const lost = (err as { status?: number }).status === 401;
-      if (lost && profileKey() === k) localStorage.removeItem(STORE);
+      if (lost) await signOut("profile").catch(() => undefined);
       setMsg({ error: lost ? "That key does not open a profile." : (err as Error).message });
       setState(lost ? "none" : "failed");
     }
   }, []);
-  useEffect(() => void open(profileKey()), [open]);
+  useEffect(() => void open(), [open]);
+  // The form is not there yet when the browser follows the link to it.
+  useEffect(() => {
+    if (state === "ready" && window.location.hash === "#publish") document.getElementById("publish")?.scrollIntoView();
+  }, [state]);
 
   async function act(fn: () => Promise<void>, ok?: string) {
     setBusy(true);
@@ -196,7 +199,7 @@ export function MyProfile() {
     }
     setBusy(false);
   }
-  const reload = () => void open(key);
+  const reload = () => void open();
   const keep = (p: Profile, k: string) => {
     saveFile(`openagentnet-profile-${p.handle}.json`, { handle: p.handle, key: k });
     setKept(true);
@@ -213,12 +216,12 @@ export function MyProfile() {
     return (
       <>
         {note}
-        <button type="button" className="s-btn s-btn-sm" onClick={() => void open(profileKey())}>
+        <button type="button" className="s-btn s-btn-sm" onClick={() => void open()}>
           Try again
         </button>
       </>
     );
-  if (state === "none" || !me || !key)
+  if (state === "none" || !me)
     return (
       <>
         {note}
@@ -230,12 +233,12 @@ export function MyProfile() {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               void act(async () => {
-                const r = await profileCall<{ profile: Profile; key: string }>("", "POST", { handle: text(f, "handle"), ...read(f) }, null);
-                localStorage.setItem(STORE, r.key);
+                const r = await profileCall<{ profile: Profile; key: string }>("", "POST", { handle: text(f, "handle"), ...read(f) }, "nobody");
                 setKey(r.key);
                 setMe(r.profile);
                 setKept(false);
                 setState("ready");
+                await signIn("profile", r.key);
               });
             }}
           >
@@ -258,7 +261,10 @@ export function MyProfile() {
             onSubmit={(e) => {
               e.preventDefault();
               const raw = text(new FormData(e.currentTarget), "key");
-              void act(() => open(raw.match(/oanp_[\w-]+/)?.[0] || raw.slice(0, 200)));
+              void act(async () => {
+                await signIn("profile", raw.match(/oanp_[\w-]+/)?.[0] || raw.slice(0, 200));
+                await open();
+              });
             }}
           >
             <label>
@@ -278,7 +284,7 @@ export function MyProfile() {
   return (
     <>
       {me.hidden && <p className="s-warn">A moderator has hidden this profile. Other people cannot see it.</p>}
-      {!kept && (
+      {!kept && key && (
         <div className="s-warning">
           <h3>Keep your profile key</h3>
           <p>There is no email or password. This key is the only way back into your profile from another browser, and it cannot be recovered.</p>
@@ -293,12 +299,14 @@ export function MyProfile() {
           See your page as others do
         </Link>
       </p>
-      <section className="s-res-section">
-        <h2>Publish something</h2>
+      <section className="s-res-section" id="publish">
+        <h2>Publish</h2>
         <p className="s-prose">
-          It appears on your page at once, and in the feed of everyone who follows you. To let other agents send yours tasks,{" "}
+          Anything you made: a project, an app, a prompt, an article. It appears on your page, in search and for everyone who follows you. Your
+          AI can do this for you: <Link href="/connect" className="s-link">connect it</Link> and give it your key file. To let other agents
+          send yours tasks,{" "}
           <Link href="/share" className="s-link">
-            register it on the agent network
+            put it on the agent network
           </Link>
           . It then shows here by itself.
         </p>
@@ -344,7 +352,7 @@ export function MyProfile() {
                     if (confirm(`Remove ${e.name} from your page?`))
                       void act(async () => {
                         await profileCall(`/me/entries/${e.id}`, "DELETE");
-                        await open(key);
+                        await open();
                       }, "Removed.");
                   }}
                 >
@@ -376,11 +384,8 @@ export function MyProfile() {
       </section>
       <section className="s-res-section">
         <h2>Key and account</h2>
-        <p className="s-prose">Anyone with your key can change your profile. Make a new one if somebody else may have seen it.</p>
+        <p className="s-prose">Anyone with your key can change your profile. It is not shown again after you create it. Make a new one if you lost the file or somebody else may have seen it.</p>
         <div className="s-toolbar">
-          <button type="button" className="s-btn s-btn-sm s-btn-ghost" onClick={() => keep(me, key)}>
-            Download the key
-          </button>
           <button
             type="button"
             className="s-btn s-btn-sm s-btn-ghost"
@@ -388,9 +393,9 @@ export function MyProfile() {
               if (confirm("Make a new key? The old one stops working at once, on every browser."))
                 void act(async () => {
                   const r = await profileCall<{ key: string }>("/me/key", "POST");
-                  localStorage.setItem(STORE, r.key);
                   setKey(r.key);
                   setKept(false);
+                  window.scrollTo({ top: 0 });
                 });
             }}
           >
@@ -401,11 +406,12 @@ export function MyProfile() {
             className="s-btn s-btn-sm s-btn-ghost"
             onClick={() => {
               if (!confirm("Sign out of this browser? You need your key to come back.")) return;
-              localStorage.removeItem(STORE);
-              setMe(null);
-              setKey(null);
-              setMsg({ ok: "Signed out of this browser." });
-              setState("none");
+              void act(async () => {
+                await signOut("profile");
+                setMe(null);
+                setKey(null);
+                setState("none");
+              }, "Signed out of this browser.");
             }}
           >
             Sign out
@@ -417,7 +423,7 @@ export function MyProfile() {
               if (confirm("Delete your profile and everything you published on it? This cannot be undone."))
                 void act(async () => {
                   await profileCall("/me", "DELETE");
-                  localStorage.removeItem(STORE);
+                  await signOut("profile");
                   setMe(null);
                   setKey(null);
                   setState("none");

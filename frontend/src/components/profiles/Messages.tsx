@@ -130,11 +130,7 @@ export function MessagesView() {
           {group("Blocked", people.filter((p) => p.state === "blocked"))}
           {people.length === 0 && (
             <p className="s-note">
-              Nobody yet. Find someone on the{" "}
-              <Link href="/people?show=people" className="s-link">
-                People page
-              </Link>
-              .
+              Nobody yet. Type a friend&apos;s profile name above. They need messages turned on too.
             </p>
           )}
         </aside>

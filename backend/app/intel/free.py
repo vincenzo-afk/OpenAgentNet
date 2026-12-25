@@ -39,8 +39,11 @@ ACCESS = {
 LASTING = ("PERMANENT_FREE", "RECURRING_FREE_QUOTA")
 STATUS = {"active": "Active", "closed_to_new": "Closed to new users", "discontinued": "Discontinued", "renamed": "Renamed",
           "unknown": "Not confirmed"}
-MODALITIES = {"text": "Text", "image": "Image", "audio": "Audio", "video": "Video", "embeddings": "Embeddings", "code": "Code",
-              "rerank": "Reranking", "search": "Search"}
+# Making a picture and reading one are different services, so each has its own word. "modalities" is what the free offer
+# can do; what the same service does only for money goes in "paid_modalities", which no filter counts.
+MODALITIES = {"text": "Text", "image": "Creates images", "audio": "Creates sound", "video": "Creates video",
+              "image-input": "Reads images", "audio-input": "Understands sound", "video-input": "Understands video",
+              "embeddings": "Embeddings", "code": "Code", "rerank": "Reranking", "search": "Search"}
 HARDWARE = ("GPU", "CPU", "TPU", "NPU", "LPU", "QPU")
 LISTS = ("types", "hardware", "gpus", "frameworks", "models", "modalities", "tags", "sources")
 TEXTS = ("docs_url", "pricing_url", "signup_url", "free", "cpu", "memory", "storage", "runtime", "regions", "eligibility", "note")
@@ -105,8 +108,10 @@ def problems(e: Any) -> list[str]:
     for k, allowed in (("access", ACCESS), ("status", STATUS)):
         if e.get(k) not in allowed:
             out.append(f"{k} is not one of the known values")
-    for k, known in (("types", TYPES), ("modalities", MODALITIES), ("hardware", HARDWARE)):
+    for k, known in (("types", TYPES), ("modalities", MODALITIES), ("paid_modalities", MODALITIES), ("hardware", HARDWARE)):
         out += [f"{k}: {v} is not known" for v in e.get(k) or [] if v not in known]
+    if set(e.get("modalities") or []) & set(e.get("paid_modalities") or []):
+        out.append("the same ability cannot be both free and paid")
     if not e.get("types"):
         out.append("types is empty")
     links = [e.get(k) for k in ("official_url", "docs_url", "pricing_url", "signup_url") if e.get(k)] + list(e.get("sources") or [])
@@ -181,6 +186,7 @@ def _show(e: dict[str, Any]) -> dict[str, Any]:
     return {**{k: v for k, v in e.items() if not k.startswith("_")},
             "access_label": ACCESS[e["access"]], "status_label": STATUS[e["status"]], "is_free": _lasting(e),
             "type_labels": [TYPES[t] for t in e["types"]], "modality_labels": [MODALITIES[m] for m in e["modalities"]],
+            "paid_labels": [MODALITIES[m] for m in e.get("paid_modalities", ())],
             "young": "YOUNG_SERVICE" in e["tags"],  # new and little known: nobody but the maker vouches for the offer
             "check_due": age > RECHECK_DAYS}
 
@@ -268,16 +274,21 @@ _FILLER = set("a an and any are can do find for get give have how i in is me my 
 
 def search(q: str, limit: int = 3) -> dict[str, Any]:
     """The hub entries that fit a site-wide search. "free" and "free gpu" are taken at their word."""
+    from app.catalogue.query import wish
+
+    makes, q = wish(q)  # "image generating models" asks for services that create images
     words = [w for w in dict.fromkeys(re.split(r"[^\w.+-]+", q.lower())) if w and w not in _FILLER]
+    if makes:
+        words = [w for w in words if w not in ("model", "models", "ai", "generator", "generators")] + [makes]
     free_only = "free" in words
-    rest = [w for w in words if w != "free"]
+    rest = [w for w in words if w not in ("free", makes)]
     free_gpu = free_only and bool({"gpu", "gpus"} & set(rest))
     if free_gpu:
         rest = [w for w in rest if w not in ("gpu", "gpus")]
     if not words:
         return {"items": [], "hubs": []}
     found = [e for e in entries() if e["status"] == "active" and all(w in e["_text"] or w.removesuffix("s") in e["_text"] for w in rest)
-             and (not free_only or _lasting(e)) and (not free_gpu or e["free_gpu"] is True)]
+             and (not makes or makes in e["modalities"]) and (not free_only or _lasting(e)) and (not free_gpu or e["free_gpu"] is True)]
     found.sort(key=lambda e: (0 if rest and all(w in e["_name"] for w in rest) else 1, _worth(e)))
     return {"items": [_show(e) for e in found[:limit]],
             "hubs": [{"hub": h, "count": n} for h in HUBS if (n := sum(e["hub"] == h for e in found))]}

@@ -9,8 +9,9 @@
  * re-addressed or replayed under another id. The private key cannot be exported from this browser.
  * There is no forward secrecy: whoever got hold of a browser's key could open its older boxes.
  */
-import { profileCall, profileKey } from "@/components/profiles/MyProfile";
+import { profileCall } from "@/components/profiles/MyProfile";
 import { API_BASE_URL } from "@/lib/hub";
+import { authed, moveOldSignIns, signedIn } from "@/lib/session";
 import { readJson } from "@/lib/clean";
 import type { Profile } from "@/lib/profiles";
 
@@ -164,7 +165,8 @@ export interface Me {
   key?: string;
 }
 export async function whoAmI(): Promise<Me | null> {
-  if (!profileKey()) return null;
+  await moveOldSignIns();
+  if (!signedIn("profile")) return null;
   const p = await profileCall<Profile>("/me");
   const own = await getOne<Keys>(p.handle, "keys", "me").catch(() => undefined);
   const state = !p.chat_key ? "off" : p.chat_key === own?.publicKey ? "on" : "elsewhere";
@@ -175,7 +177,7 @@ export async function whoAmI(): Promise<Me | null> {
 /** The profile this browser receives messages for, without asking the server. */
 export const receivingAs = () => {
   try {
-    return profileKey() ? localStorage.getItem(WHO) : null;
+    return signedIn("profile") ? localStorage.getItem(WHO) : null;
   } catch {
     return null;
   }
@@ -355,10 +357,9 @@ export async function receive(me: string, stop: AbortSignal, arrived: (m: { from
     let fails = 0;
     try {
       while (!stop.aborted) {
-        const key = profileKey();
-        if (!key || receivingAs() !== me) return;
+        if (!signedIn("profile") || receivingAs() !== me) return;
         try {
-          const r = await fetch(`${API_BASE_URL}/profiles/messages/stream`, { headers: { "X-Profile-Key": key }, signal: stop, cache: "no-store" });
+          const r = await authed("profile", "/profiles/messages/stream", { signal: stop });
           if (r.status === 401) return;
           if (!r.ok || !r.body) throw new Error(String(r.status));
           const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();

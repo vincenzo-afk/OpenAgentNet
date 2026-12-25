@@ -1,7 +1,7 @@
 """Where profiles are kept: PostgreSQL for the full server, one file for the local preview.
 
 Both speak in plain dicts. A profile has handle, name, bio, links, interests, chat_key, hidden, reports
-and created_at; an entry has id, handle, kind, name, summary, url, repo, tags, agent_id and created_at.
+and created_at; an entry has id, handle, kind, name, summary, details, url, repo, tags, agent_id and created_at.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ class SqlStore:
 
     @staticmethod
     def _e(r: ProfileEntry) -> Doc:
-        return {"id": str(r.id), "handle": r.handle, "kind": r.kind, "name": r.name, "summary": r.summary, "url": r.url, "repo": r.repo,
+        return {"id": str(r.id), "handle": r.handle, "kind": r.kind, "name": r.name, "summary": r.summary, "details": r.details, "url": r.url, "repo": r.repo,
                 "tags": r.tags, "agent_id": str(r.agent_id) if r.agent_id else None, "created_at": r.created_at.isoformat()}
 
     async def _row(self, handle: str, lock: bool = False) -> Profile | None:
@@ -128,6 +128,10 @@ class SqlStore:
         rows = await self.db.execute(self._visible(select(ProfileEntry, Profile.name)).where(*conds)
                                      .order_by(ProfileEntry.created_at.desc(), ProfileEntry.id).limit(limit).offset(offset))
         return [{**self._e(e), "by": by} for e, by in rows], n
+
+    async def entry(self, entry_id: str) -> Doc | None:
+        row = (await self.db.execute(self._visible(select(ProfileEntry, Profile.name)).where(ProfileEntry.id == uuid.UUID(entry_id)))).first()
+        return {**self._e(row[0]), "by": row[1]} if row else None
 
     async def own(self, handle: str) -> list[Doc]:
         q = select(ProfileEntry).where(ProfileEntry.handle == handle).order_by(ProfileEntry.created_at.desc(), ProfileEntry.id)
@@ -252,10 +256,15 @@ class FileStore:
                  if not people[e["handle"]]["hidden"] and (handles is None or e["handle"] in handles) and (not kind or e["kind"] == kind)
                  and all(w in e["name"].lower() or w in e["summary"].lower() for w in words)]
         found.sort(key=lambda e: e["created_at"], reverse=True)
-        return [{**e, "by": people[e["handle"]]["name"]} for e in found[offset:offset + limit]], len(found)
+        return [{"details": "", **e, "by": people[e["handle"]]["name"]} for e in found[offset:offset + limit]], len(found)
+
+    async def entry(self, entry_id: str) -> Doc | None:
+        e = next((e for e in self.data["entries"] if e["id"] == entry_id), None)
+        who = self.data["profiles"][e["handle"]] if e else None
+        return {"details": "", **e, "by": who["name"]} if who and not who["hidden"] else None
 
     async def own(self, handle: str) -> list[Doc]:
-        return sorted((e for e in self.data["entries"] if e["handle"] == handle), key=lambda e: e["created_at"], reverse=True)
+        return sorted(({"details": "", **e} for e in self.data["entries"] if e["handle"] == handle), key=lambda e: e["created_at"], reverse=True)
 
     async def add(self, handle: str, entry: Doc) -> Doc:
         _check_new(await self.own(handle), entry)

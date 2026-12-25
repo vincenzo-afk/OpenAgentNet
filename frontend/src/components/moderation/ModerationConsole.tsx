@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { call, MOD_TOKEN, parseAttributes, readToken, saveToken } from "@/lib/moderation";
+import { call, parseAttributes } from "@/lib/moderation";
+import { moveOldSignIns, signedIn, signIn, signOut } from "@/lib/session";
 import { IntelQueue } from "@/components/moderation/IntelQueue";
 import { ProfileQueue } from "@/components/moderation/ProfileQueue";
 
@@ -60,18 +61,18 @@ function SignIn({ onToken }: { onToken: (t: string) => void }) {
   );
 }
 
-function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => void }) {
+function Queue({ onEdit }: { onEdit: (slug: string) => void }) {
   const [status, setStatus] = useState("pending");
   const [items, setItems] = useState<Submission[] | null>(null);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const load = useCallback(async () => {
     try {
-      const data = await call<{ submissions: Submission[] }>(`/moderation/submissions?status=${status}`, {}, token);
+      const data = await call<{ submissions: Submission[] }>(`/moderation/submissions?status=${status}`, {}, "moderator");
       setItems(data.submissions);
     } catch (err) {
       setMsg({ error: (err as Error).message });
     }
-  }, [status, token]);
+  }, [status]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -82,7 +83,7 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
       const r = await call<{ status: string; resource_slug?: string; action?: string; collection_slug?: string }>(
         `/moderation/submissions/${id}`,
         { method: "POST", body: JSON.stringify({ decision }) },
-        token,
+        "moderator",
       );
       setMsg({
         ok: r.resource_slug
@@ -193,7 +194,7 @@ const SELECTS: Record<string, string[]> = {
   information_status: ["", "official", "extracted", "community", "verified", "unverified"],
 };
 
-function EditListing({ token, slug: initial }: { token: string; slug: string }) {
+function EditListing({ slug: initial }: { slug: string }) {
   const [slug, setSlug] = useState(initial);
   const [form, setForm] = useState<Record<string, string>>({});
   const [original, setOriginal] = useState<Record<string, unknown>>({});
@@ -229,7 +230,7 @@ function EditListing({ token, slug: initial }: { token: string; slug: string }) 
     if (form.tags !== undefined) body.tags = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
     if (form.attributes !== undefined) body.attributes = parseAttributes(form.attributes, original);
     try {
-      const r = await call<{ changed: string[] }>(`/moderation/resources/${encodeURIComponent(slug)}`, { method: "PATCH", body: JSON.stringify(body) }, token);
+      const r = await call<{ changed: string[] }>(`/moderation/resources/${encodeURIComponent(slug)}`, { method: "PATCH", body: JSON.stringify(body) }, "moderator");
       setMsg({ ok: `Saved: ${r.changed.join(", ") || "nothing changed"}.` });
     } catch (err) {
       setMsg({ error: (err as Error).message });
@@ -294,7 +295,7 @@ function EditListing({ token, slug: initial }: { token: string; slug: string }) 
   );
 }
 
-function Verification({ token }: { token: string }) {
+function Verification() {
   const [form, setForm] = useState({ slug: "", check: CHECKS[0][0], passed: "true", note: "" });
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
@@ -305,7 +306,7 @@ function Verification({ token }: { token: string }) {
       await call(`/moderation/resources/${encodeURIComponent(form.slug)}/verification`, {
         method: "POST",
         body: JSON.stringify({ check: form.check, passed: form.passed === "true", note: form.note }),
-      }, token);
+      }, "moderator");
       setMsg({ ok: "Recorded. It now shows on the listing." });
       setForm({ ...form, note: "" });
     } catch (err) {
@@ -348,7 +349,7 @@ function Verification({ token }: { token: string }) {
   );
 }
 
-function Relations({ token }: { token: string }) {
+function Relations() {
   const [form, setForm] = useState({ from: "", relation: "integrates_with", to: "", evidence: "" });
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
@@ -359,7 +360,7 @@ function Relations({ token }: { token: string }) {
       await call(`/moderation/resources/${encodeURIComponent(form.from)}/relations`, {
         method: "POST",
         body: JSON.stringify({ relation: form.relation, to_slug: form.to, evidence_url: form.evidence || null }),
-      }, token);
+      }, "moderator");
       setMsg({ ok: `Linked ${form.from} → ${form.to}.` });
     } catch (err) {
       setMsg({ error: (err as Error).message });
@@ -399,19 +400,18 @@ function Relations({ token }: { token: string }) {
 }
 
 export function ModerationConsole() {
-  const [token, setToken] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("Queue");
   const [editSlug, setEditSlug] = useState("");
-  useEffect(() => setToken(readToken(MOD_TOKEN)), []);
+  useEffect(() => void moveOldSignIns().then(() => setOpen(!!signedIn("moderator"))), []);
 
-  if (!token)
+  if (!open)
     return (
-      <SignIn
-        onToken={(t) => {
-          saveToken(MOD_TOKEN, t);
-          setToken(t);
-        }}
-      />
+      <>
+        <SignIn onToken={(t) => void signIn("moderator", t).then(() => setOpen(true), (e: Error) => setError(e.message))} />
+        {error && <p className="s-error" role="alert">{error}</p>}
+      </>
     );
 
   return (
@@ -427,10 +427,7 @@ export function ModerationConsole() {
         <button
           type="button"
           className="s-btn s-btn-sm s-btn-ghost"
-          onClick={() => {
-            saveToken(MOD_TOKEN, null);
-            setToken(null);
-          }}
+          onClick={() => void signOut("moderator").then(() => setOpen(false), () => undefined)}
         >
           Sign out
         </button>
@@ -438,18 +435,18 @@ export function ModerationConsole() {
       <div role="tabpanel" aria-label={tab}>
         {tab === "Queue" && (
           <Queue
-            token={token}
+           
             onEdit={(slug) => {
               setEditSlug(slug);
               setTab("Edit listing");
             }}
           />
         )}
-        {tab === "Edit listing" && <EditListing token={token} slug={editSlug} />}
-        {tab === "Verification" && <Verification token={token} />}
-        {tab === "Relations" && <Relations token={token} />}
-        {tab === "Prompts & events" && <IntelQueue token={token} />}
-        {tab === "Profiles" && <ProfileQueue token={token} />}
+        {tab === "Edit listing" && <EditListing slug={editSlug} />}
+        {tab === "Verification" && <Verification />}
+        {tab === "Relations" && <Relations />}
+        {tab === "Prompts & events" && <IntelQueue />}
+        {tab === "Profiles" && <ProfileQueue />}
       </div>
     </div>
   );
