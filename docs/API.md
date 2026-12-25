@@ -536,7 +536,7 @@ more live under `/v1/catalogue`. See [CATALOGUE.md](CATALOGUE.md#api).
 Read-only endpoints for papers, releases, trends, prompts, hackathons, prices and announcements are under `/v1/intel`.
 `GET /v1/intel/releases?latest=true` returns only the newest release of each project.
 Community submissions are under `/v1/intel/submit/...` and are rate-limited per IP. They include prompts, events,
-reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in links. Account endpoints
+reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in links. `GET /v1/intel/account-options` says whether this server can send email. Account endpoints
 (`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
 Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
 
@@ -549,7 +549,8 @@ Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{
 Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, `want` (one of the `questions` in the answer), `type`,
 `access`, `hardware`, `gpu`, `framework`, `modality`, `card=needed|not-needed|unknown`, `status`, `sort=fit|checked|name|type`, `page` and
 `per_page`. `GET /v1/intel/free/entry/{slug}` returns one entry with similar ones. Details no official page states are `null`.
-`modality` tells making from reading: `image`, `audio` and `video` are services that create them (not always for free: see `note`);
+`modality` tells making from reading: `image`, `audio` and `video` are services that create them as part of the free offer. What only paying customers can create is in
+`paid_modalities` and is not matched by the filter;
 `image-input`, `audio-input` and `video-input` are services that read or understand them.
 
 Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
@@ -564,13 +565,14 @@ A profile is opened with a key, sent as `X-Profile-Key`. The key is returned onc
 
 | Method and path | What it does |
 | --- | --- |
-| `GET /v1/profiles` | People, newest first (`q`, `page`) |
-| `GET /v1/profiles/entries` | What people published (`q`, `kind`, `handles`, `page`) |
+| `GET /v1/profiles` | Profiles, newest first (`q`, `page`) |
+| `GET /v1/profiles/entries` | What people published (`q`, `kind`, `handles`, `page`). `more: true` means there are `details` on the entry itself |
+| `GET /v1/profiles/entries/{id}` | One published thing with its `details` |
 | `GET /v1/profiles/{handle}` | One profile with what it published |
 | `POST /v1/profiles` | Create one: `handle`, `name`, optional `bio`, `links`, `interests`. Returns the key |
 | `GET`, `PUT`, `DELETE /v1/profiles/me` | Read, change or delete your own |
 | `POST /v1/profiles/me/key` | Replace the key. The old one stops working at once |
-| `POST /v1/profiles/me/entries` | Publish: `kind`, `name`, `summary`, `url`, optional `repo`, `tags` |
+| `POST /v1/profiles/me/entries` | Publish: `kind`, `name`, `summary`, and at least one of `url`, `repo` and `details` (plain text, up to 8,000 characters); optional `tags` |
 | `PUT`, `DELETE /v1/profiles/me/entries/{id}` | Change or remove an entry |
 | `POST /v1/profiles/me/network-agent` | Show a network agent. Also needs that agent's own bearer token |
 | `PUT /v1/profiles/me/chat-key` | Turn messages on with a P-256 public key (`key`, base64url), or off with `null` |
@@ -579,5 +581,13 @@ A profile is opened with a key, sent as `X-Profile-Key`. The key is returned onc
 | `POST /v1/profiles/{handle}/report` | Tell the moderators, with a `reason` |
 
 Moderators use `GET /v1/profiles/moderation/queue` and `POST /v1/profiles/moderation/{handle}` with `{"hidden": true}`.
+`kind` is `projects`, `agents`, `tools`, `websites`, `mcp-servers`, `skills`, `workflows`, `prompts`, `models`, `datasets`, `articles`, `videos` or `other`.
+A profile holds up to 200 entries. An AI or a script can publish with nothing but the key:
+
+```bash
+curl -X POST http://localhost:8000/v1/profiles/me/entries -H "X-Profile-Key: $OAN_PROFILE_KEY" -H "Content-Type: application/json" \
+  -d '{"kind": "projects", "name": "Robot arm", "summary": "Picks up cups by itself.", "url": "https://example.com"}'
+```
+
 Limits: 5 new profiles an hour and 60 other writes an hour from one address. Messages have their own limit of 120 a minute and 24,000 characters each.
 A public profile includes `chat_key` when the person receives messages. With `reached: 0` the message is gone: the server keeps none.

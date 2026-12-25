@@ -111,7 +111,7 @@ async function one(path: string): Promise<Row | null> {
 const listing = (r: Row): Found => ({ id: s(r.slug), title: s(r.name), href: `/r/${s(r.slug)}` });
 const paper = (r: Row): Found => ({ id: s(r.slug), title: s(r.title), href: `/research/${s(r.slug)}` });
 const news = (r: Row): Found => ({ id: s(r.url), title: s(r.title), href: s(r.url) });
-const entry = (r: Row): Found => ({ id: s(r.id), title: `${s(r.by) || s(r.handle)} shared ${s(r.name)}`, href: `/u/${s(r.handle)}` });
+const entry = (r: Row): Found => ({ id: s(r.id), title: `${s(r.by) || s(r.handle)} published ${s(r.name)}`, href: `/p/${s(r.id)}` });
 const release = (r: Row): Found => ({ id: s(r.id), title: `${s((r.resource as Row | undefined)?.name)} ${s(r.tag)} is out`, href: `/releases/${s(r.id)}` });
 const event = (r: Row): Found => ({ id: s(r.slug), title: s(r.name), href: `/hackathons/${s(r.slug)}` });
 const prompt = (r: Row): Found => ({ id: s(r.slug), title: s(r.title), href: `/prompts/${s(r.slug)}` });
@@ -125,7 +125,7 @@ const PAGES: [RegExp, (rest: string) => string, (r: Row) => Found, string][] = [
   [/^\/releases$/, () => "/intel/releases?days=30", release, "Software updates"],
   [/^\/hackathons$/, () => "/intel/hackathons?view=upcoming", event, "Hackathons"],
   [/^\/prompts$/, () => "/intel/prompts?", prompt, "Prompts"],
-  [/^\/people$/, () => "/profiles/entries?", entry, "People"],
+  [/^\/published$/, () => "/profiles/entries?", entry, "Published"],
   [/^\/free-apis$/, () => "/intel/free/api?", (r) => ({ id: s(r.slug), title: s(r.name), href: `/free-apis/${s(r.slug)}` }), "Free AI services"],
   [/^\/free-compute$/, () => "/intel/free/compute?", (r) => ({ id: s(r.slug), title: s(r.name), href: `/free-compute/${s(r.slug)}` }), "Free computing power"],
 ];

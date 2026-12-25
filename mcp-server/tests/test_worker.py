@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 
 import httpx
@@ -224,3 +225,60 @@ def test_search_command_prints_results(monkeypatch, capsys):
     worker.main(["search", "vector", "db"])
     out = capsys.readouterr().out
     assert "category=vector-databases" in out and "qdrant" in out
+
+
+# ------------------------------------------------ many computers, many agents --
+def test_one_agent_on_three_computers_shares_its_work():
+    net = FakeNetwork()
+    first = make_client(net, "translator")
+    computers = [first] + [worker.Client(first.agent, http=httpx.Client(transport=httpx.MockTransport(net.handler))) for _ in range(2)]
+    ran: list[tuple[int, int]] = []
+
+    def on(computer: int):
+        def handler(payload):
+            ran.append((computer, payload["n"]))
+            time.sleep(0.05)
+            return payload["n"] * 2
+        return handler
+
+    stops = [start(c, {"double": on(i)}) for i, c in enumerate(computers)]
+    try:
+        asker = make_client(net, "asker")
+        answers = asker.ask_many([(first.agent.agent_id, "double", {"n": n}) for n in range(12)], timeout=20)
+    finally:
+        for s in stops:
+            s.set()
+    assert answers == [n * 2 for n in range(12)]
+    assert sorted(n for _, n in ran) == list(range(12))  # every task ran exactly once
+
+
+def test_jobs_are_shared_and_move_on_when_an_agent_fails():
+    net = FakeNetwork()
+    good, other, broken = (make_client(net, n) for n in ("good", "other", "broken"))
+
+    def fail(payload):
+        raise ValueError("no")
+
+    stops = [start(good, {"up": lambda p: p["t"].upper()}), start(other, {"up": lambda p: p["t"].upper()}), start(broken, {"up": fail})]
+    try:
+        asker = make_client(net, "asker")
+        ids = [c.agent.agent_id for c in (broken, good, other)]
+        assert asker.share(ids, "up", [{"t": c} for c in "abcdefgh"], timeout=20) == list("ABCDEFGH")
+        assert asker.share(ids, "up", [], timeout=5) == []
+        with pytest.raises(RuntimeError, match="1 of 1 jobs failed on every agent"):
+            asker.share([broken.agent.agent_id], "up", [{"t": "x"}], timeout=20)
+        mixed = asker.ask_many([(broken.agent.agent_id, "up", {"t": "a"}), (good.agent.agent_id, "up", {"t": "b"})], timeout=20)
+        assert isinstance(mixed[0], worker.TaskFailed) and mixed[1] == "B"
+    finally:
+        for s in stops:
+            s.set()
+
+
+def test_files_find_their_agents(tmp_path):
+    a = tmp_path / "a=b.py"
+    a.write_text("")
+    assert worker._pairs([str(a)], None, None) == [(str(a), None)]  # a real file name is not split
+    assert worker._pairs(["one.py"], "me", None) == [("one.py", "me")]
+    assert worker._pairs(["my_writer.py", "x.py=translator"], None, None) == [("my_writer.py", "my-writer"), ("x.py", "translator")]
+    with pytest.raises(SystemExit, match="for one file"):
+        worker._pairs(["a.py", "b.py"], None, "key.json")

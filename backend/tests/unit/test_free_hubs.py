@@ -92,13 +92,17 @@ def test_reading_an_image_is_not_creating_one():
     assert makes["ai-horde"]["modality_labels"] == ["Text", "Creates images"]
 
 
-def test_kilo_gateway_is_not_shown_as_free_image_generation():
-    # Its official model list (api.kilo.ai/api/gateway/models, 2026-12-25) has image output on paid models only.
+def test_what_only_paying_users_get_is_not_offered_as_free():
+    # Kilo's official model list (api.kilo.ai/api/gateway/models, 2026-12-25) has image output on paid models only.
     kilo = free.detail("kilo-gateway")
-    assert "image-input" in kilo["modalities"]
-    if "kilo-gateway" in by_modality("image"):
-        assert "https://api.kilo.ai/api/gateway/models" in kilo["sources"]
-        assert "Creating images needs a paid model" in kilo["note"]
+    assert kilo["paid_labels"] == ["Creates images"] and "image-input" in kilo["modalities"]
+    assert not {"kilo-gateway", "openrouter", "google-gemini-api"} & by_modality("image").keys()
+
+
+def test_asking_for_image_models_in_any_words_finds_services_that_create_them():
+    for q in ("image generation", "image generating models", "free image genrating models", "models that create pictures"):
+        found = free.search(q, limit=50)["items"]
+        assert found and all("image" in e["modalities"] for e in found), q
 
 
 def test_a_trial_is_never_called_free(shelf):

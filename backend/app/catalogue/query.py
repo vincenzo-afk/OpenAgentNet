@@ -83,6 +83,23 @@ _SYNONYMS: dict[str, tuple[str, Any]] = {
 }
 _SYNONYM_PHRASES = sorted(_SYNONYMS, key=len, reverse=True)
 
+# The many ways to ask for the same thing, rewritten to the one phrase the tables below know.
+_MAKE = r"generat(?:e|es|ing|or|ors|ion)|creat(?:e|es|ing|or|ors|ion)|mak(?:e|es|ing|er|ers)|synthesis"
+_PICTURE = r"(?:images?|pictures?|photos?|artworks?|illustrations?)"
+_CLIP = r"(?:videos?|movies?|animations?)"
+_ARTICLE = r"(?:(?:an?|some|new|my|realistic)\s+)*"
+
+
+def _asks_for(thing: str, before: str) -> re.Pattern[str]:
+    return re.compile(rf"\b(?:{before}[- ]?(?:to|2)[- ]?{thing}|{thing}[- ](?:{_MAKE})|(?:{_MAKE}|draw|drawing)\s+{_ARTICLE}{thing})\b")
+
+
+_REWRITES = [(_asks_for(_PICTURE, "(?:text|image|prompt)"), " image generation "),
+             (_asks_for(_CLIP, "(?:text|image|prompt)"), " video generation "),
+             (re.compile(r"\b(?:ai )?art generat(?:or|ors|ion)\b"), " image generation "),
+             (re.compile(r"\b(?:text|txt)[- ]?(?:to|2)[- ]?(?:speech|voice|audio)\b|\b(?:speech|voice) (?:synthesis|generat(?:ion|or|ing))\b"), " text to speech "),
+             (re.compile(r"\b(?:speech|voice|audio)[- ]?(?:to|2)[- ]?text\b|\bspeech recognition\b|\btranscrib(?:e|er|ing)\b"), " speech to text ")]
+
 # Which facets make sense for which categories; filters outside the chosen
 # category are dropped rather than producing empty results.
 _FACET_CATEGORIES: dict[str, set[str]] = {}
@@ -146,6 +163,47 @@ def typed_words(raw: str) -> str:
     return " ".join(w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", (raw or "").lower()) if w not in _STOP)
 
 
+def _tidy(text: str) -> str:
+    """Mend small slips in words this parser knows ("genrating modles")."""
+    def mend(m: re.Match[str]) -> str:
+        w = m.group(0)
+        return w if w in _KNOWN else next((k for k in _KNOWN_LIST if _slip(w, k)), w)
+
+    return " ".join(re.sub(r"\b[a-z]{5,}\b", mend, text).split())
+
+
+def _settle(text: str) -> str:
+    """One phrase per wish: "generate images", "text to image" and "image generator" all ask for image generation."""
+    for pattern, phrase in _REWRITES:
+        text = pattern.sub(phrase, text)
+    return " ".join(text.split())
+
+
+def wish(q: str) -> tuple[str | None, str]:
+    """Whether the words ask for something that makes images or videos ("image", "video"), and the words that are left."""
+    text = _settle(_tidy(q.lower()))
+    for kind in ("image", "video"):
+        if f"{kind} generation" in text:
+            return kind, " ".join(text.replace(f"{kind} generation", " ").split())
+    return None, q
+
+
+def _slip(typed: str, known: str) -> bool:
+    """The same first and last letter, and either the letters in another order or one of them missing or doubled."""
+    if typed[0] != known[0] or typed[-1] != known[-1] or abs(len(typed) - len(known)) > 1:
+        return False
+    if len(typed) == len(known):
+        return sorted(typed) == sorted(known)
+    short, long = sorted((typed, known), key=len)
+    return any(long[:i] + long[i + 1:] == short for i in range(1, len(long) - 1))
+
+
+_KNOWN = {w for p in (*_SYNONYMS, *(kw for kw, _ in _CATEGORY_PHRASES)) for w in re.findall(r"[a-z]{5,}", p)} | {
+    "image", "images", "picture", "pictures", "photo", "photos", "video", "videos", "speech", "voice", "audio", "music", "generate", "generating",
+    "generator", "generation", "create", "creating", "creator", "making", "model", "models", "agent", "agents", "server", "servers"}
+_KNOWN_LIST = sorted(_KNOWN)
+
+
 def _read_machine(text: str, parsed: ParsedQuery) -> str:
     """"80 GB GPU and 248 GB RAM", "2x 4090": the memory a model may need. A graphics card's memory
     decides when there is one; without a card, three quarters of the RAM is free for a model."""
@@ -174,7 +232,8 @@ def _remove_models_word(text: str) -> str:
 
 
 def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
-    text = " ".join((raw or "").lower().split())
+    typed = _tidy((raw or "").lower())
+    text = _settle(typed)
     parsed = ParsedQuery(text="", category=category)
     extra_terms: list[str] = []
 
@@ -191,7 +250,15 @@ def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
             parsed.category, parsed.filters, parsed.ranges = "models", machine.filters, machine.ranges
             text = _remove_models_word(rest)
     if parsed.category is None:
-        parsed.category, text = find_category(text)
+        if (spoken := next((p for p in ("text to speech", "speech to text") if p in text), None)):
+            # "speech" alone is the voice category; with "model" the models that do it are meant.
+            wants_model = re.search(r"\bmodels?\b", text)
+            parsed.category = "models" if wants_model else "voice"
+            text = _remove_models_word(text) if wants_model else text.replace(spoken, " ")
+        else:
+            parsed.category, text = find_category(text)
+            if parsed.category is None:
+                text = typed  # apps, skills and connectors make images too: search all of them by the words
     m = _SIZE.search(text)
     if m and (parsed.category in (None, "models")):
         value = float(m.group(3)) * {"m": 0.001, "b": 1, "t": 1000}[m.group(4)]
@@ -219,6 +286,11 @@ def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
         if value not in values:
             values.append(value)
 
+    if parsed.category == "tools":  # apps say what they do under another name than models
+        does = {"image-generation": "image", "video-generation": "video", "stt": "stt", "tts": "tts", "ocr": "ocr", "translation": "translation"}
+        if found := [does[t] for t in parsed.filters.get("tasks", ()) if t in does]:
+            parsed.filters.pop("tasks")
+            parsed.filters["functions"] = found
     # "coding agents" is a category; "coding" then must not also become tasks=coding.
     if parsed.category == "coding-agents":
         parsed.filters.pop("tasks", None)

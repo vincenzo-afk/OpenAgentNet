@@ -330,7 +330,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Saved | `/saved` | browser localStorage only; can be downloaded and added to another browser | — |
 | Updates | `/updates` | the public lists behind each followed thing, compared in the browser | — |
 | Messages | `/chat` | the two browsers (see *Messages*) | — |
-| Profiles | `/profile`, `/people`, `/u/{handle}` | what members publish (see *Profiles*) | — |
+| Profiles | `/profile`, `/u/{handle}`, `/published`, `/p/{id}` | what members publish (see *Profiles*) | — |
 
 Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
 template folders those projects publish in their own GitHub repositories and linked, never copied. Hugging Face
@@ -371,6 +371,9 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
   browser and the account in either direction. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
   `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`; without SMTP, sign-up answers 503 instead of pretending to send.
+  Mail servers are checked by certificate; port 465 uses TLS from the start. `GET /v1/intel/account-options` tells the website what is possible.
+  The local preview (`python -m app.local`) has accounts too. They are kept in `backend/.local-data/accounts.json`, and without SMTP a
+  visitor on the same computer is signed in directly, because there is nobody else to prove anything to.
 - **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails confirmed accounts
   whose daily or weekly period is due: releases of followed resources and publishers, new listings from followed
   publishers, papers on followed topics or by followed authors, and hackathons from followed organisers. Only

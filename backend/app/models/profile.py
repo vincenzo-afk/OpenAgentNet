@@ -37,6 +37,7 @@ class ProfileEntry(Base):
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     url: Mapped[str | None] = mapped_column(Text)
     repo: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)

@@ -7,23 +7,23 @@ import type { Profile } from "@/lib/profiles";
 type Row = Profile & { reports: string[] };
 
 /** Profiles somebody reported, and those already hidden. */
-export function ProfileQueue({ token }: { token: string }) {
+export function ProfileQueue() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const load = useCallback(async () => {
     try {
-      setRows((await call<{ items: Row[] }>("/profiles/moderation/queue", {}, token)).items);
+      setRows((await call<{ items: Row[] }>("/profiles/moderation/queue", {}, "moderator")).items);
     } catch (err) {
       setMsg({ error: (err as Error).message });
     }
-  }, [token]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
   const decide = async (handle: string, hidden: boolean) => {
     setMsg({});
     try {
-      await call(`/profiles/moderation/${handle}`, { method: "POST", body: JSON.stringify({ hidden }) }, token);
+      await call(`/profiles/moderation/${handle}`, { method: "POST", body: JSON.stringify({ hidden }) }, "moderator");
       setMsg({ ok: `@${handle} is ${hidden ? "hidden" : "visible"} now.` });
       await load();
     } catch (err) {

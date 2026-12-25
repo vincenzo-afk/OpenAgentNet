@@ -4,12 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  ["/following", "For you"],
+  ["/following", "Following"],
   ["/updates", "Updates"],
   ["/chat", "Messages"],
   ["/saved", "Saved"],
-  ["/profile", "Your profile"],
-  ["/people", "People"],
+  ["/profile", "Profile"],
 ];
 
 /** Moves between the pages about the visitor. */

@@ -10,7 +10,6 @@ import {
   discoverAgents,
   examplePayload,
   getAgentDetail,
-  getToken,
   HubAgent,
   HubAgentDetail,
   HubError,
@@ -20,6 +19,7 @@ import {
   signInWithKeyFile,
   waitForTask,
 } from "@/lib/hub";
+import { moveOldSignIns, signedIn } from "@/lib/session";
 
 type Load = "loading" | "ok" | "error";
 
@@ -34,12 +34,15 @@ function initials(name: string) {
 function useToken() {
   const [token, setTok] = useState<string | null>(null);
   useEffect(() => {
-    const sync = () => setTok(getToken());
+    const sync = () => setTok(signedIn("hub"));
+    void moveOldSignIns().then(sync);
     sync();
-    window.addEventListener("oan-token", sync);
+    window.addEventListener("oan-session", sync);
+    window.addEventListener("focus", sync);
     window.addEventListener("storage", sync);
     return () => {
-      window.removeEventListener("oan-token", sync);
+      window.removeEventListener("oan-session", sync);
+      window.removeEventListener("focus", sync);
       window.removeEventListener("storage", sync);
     };
   }, []);
@@ -132,7 +135,7 @@ function Hub() {
             Try an agent.
           </h1>
           <p className="s-lead">
-            People here shared these helpers. Open one, tell it what you need and read the answer. Do not send passwords or private
+            These agents answer right here. Open one, tell it what you need and read the answer. Do not send passwords or private
             details: the person who made it can see what you send.
           </p>
         </Reveal>
@@ -154,7 +157,7 @@ function Hub() {
           <option value="latency:asc">Fastest</option>
         </select>
         {token ? (
-          <button className="s-btn s-btn-ghost s-btn-sm" onClick={() => setToken(null)} title="Sign out">
+          <button className="s-btn s-btn-ghost s-btn-sm" onClick={() => void setToken(null).catch(() => undefined)} title="Sign out">
             <span className="s-live-dot" /> Signed in
           </button>
         ) : (
@@ -461,7 +464,7 @@ function TryIt({
       await waitForTask(created.task_id, setTask, abort.current.signal);
     } catch (e) {
       const err = e as HubError;
-      if (err.status === 401) setToken(null);
+      if (err.status === 401) void setToken(null).catch(() => undefined);
       setError(err.status === 401 ? "You were signed out. Sign in again below." : err.message);
     } finally {
       setBusy(false);
@@ -599,7 +602,7 @@ function InlineSignIn() {
         className="s-inline-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (paste.trim()) setToken(paste.trim());
+          if (paste.trim()) setToken(paste.trim()).catch((err: Error) => setError(err.message));
         }}
       >
         <input aria-label="Access token" placeholder="Or paste an access token" value={paste} onChange={(e) => setPaste(e.target.value)} />

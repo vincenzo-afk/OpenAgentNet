@@ -36,6 +36,11 @@ def _public(p: Doc) -> Doc:
     return {k: v for k, v in p.items() if k not in ("reports", "hidden")}
 
 
+def _brief(e: Doc) -> Doc:
+    """An entry in a list: whether there is more to read, but not the text."""
+    return {**{k: v for k, v in e.items() if k != "details"}, "more": bool(e.get("details"))}
+
+
 async def _me(store: Store, x_profile_key: Annotated[str | None, Header(max_length=200)] = None) -> Doc:
     me = await store.by_key(rules.key_hash(x_profile_key)) if x_profile_key else None
     if me is None:
@@ -78,7 +83,16 @@ async def entries(store: Store, q: Annotated[str, Query(max_length=80)] = "", ki
     """What people published, newest first."""
     chosen = None if handles is None else [h for h in handles.lower().split(",") if h][:200]
     rows, total = await store.entries(handles=chosen, q=q, kind=kind, limit=24, offset=(page - 1) * 24)
-    return {"items": rows, "total": total, "page": page, "per_page": 24, "kinds": {**rules.KINDS, rules.NETWORK: "Network agent"}}
+    return {"items": [_brief(e) for e in rows], "total": total, "page": page, "per_page": 24, "kinds": {**rules.KINDS, rules.NETWORK: "Network agent"}}
+
+
+@router.get("/entries/{entry_id}")
+async def entry(entry_id: uuid.UUID, store: Store) -> Doc:
+    """One published thing with its full text."""
+    e = await store.entry(str(entry_id))
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This is no longer published")
+    return e
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -220,4 +234,4 @@ async def decide(handle: str, body: Decision, _: Moderator, store: Store) -> Doc
 async def one(handle: str, store: Store) -> dict[str, Any]:
     p = await _shown(store, handle)
     items, total = await store.entries(handles=[p["handle"]], limit=rules.MAX_ENTRIES)
-    return {**_public(p), "items": items, "total": total}
+    return {**_public(p), "items": [_brief(e) for e in items], "total": total}

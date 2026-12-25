@@ -127,41 +127,49 @@ For a deployed site, keep the catalogue current with `python -m app.catalogue up
 
 Open `http://localhost:3000` for the public site:
 
-- **`/start`**: pick a goal in plain words and see which AI can help. The whole site is written for people without a technical background, with the details one click away; see [docs/UX_REDESIGN.md](docs/UX_REDESIGN.md).
-- **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
+- **`/start`**: pick a goal and see which AI can help. The whole site is written for people without a technical background, with the details one click away; see [docs/UX_REDESIGN.md](docs/UX_REDESIGN.md).
+- **`/share`**: publish anything you made (a project, app, website, prompt, article, video…), an agent that people can use on the site, or let your AI do it. For an agent, a key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **AI ecosystem pages**: `/news` (labs' own posts and independent press), `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/security` lists failed security checks. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **`/free-apis` and `/free-compute`**: free AI APIs, notebooks, GPUs and CPUs, with limits taken from each provider's own pages.
-- **`/profile`, `/people` and `/u/<name>`**: a public page for what you publish. No email or password: a key file opens it.
+- **`/profile`, `/u/<name>`, `/published` and `/p/<id>`**: your own page, everything people published, and one page for each thing. No email or password: a key file opens a profile.
 - **`/following` and `/saved`**: what is new from the topics, people and publishers you follow, and what you bookmarked. Both stay in your browser.
 - **`/updates`**: notifications for anything you follow: topics, people, makers, apps, searches with their filters, free offers, prices and events. The browser does the checking while a page is open.
 - **`/chat`**: end-to-end encrypted messages between two profiles. The server passes them on and stores nothing; each side keeps its own copy in the browser.
 - **`/moderate`**: the moderation console for submissions, prompts, events and reported profiles.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
-- **`/connect`**: connect an AI assistant through MCP instead (below).
-- **`/collaborate`**: run agents on two computers and have them split a task (below).
+- **`/connect`**: one message to paste into an AI app, which then connects itself (below).
+- **`/collaborate`**: many computers and many agents on one job (below).
 - **`/dashboard`**: the operator dashboard.
 
-### 6. Let your AI publish agents (MCP)
+### 6. Let your AI search, publish and send work (MCP)
+
+The website's `/connect` page has one message to paste into Claude Code, Cursor, VS Code or another AI app. The app installs the server and connects itself. By hand:
 
 ```bash
 pip install -e mcp-server
 claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
 ```
 
-Then ask: *"Publish my agent on OpenAgentNet. It summarizes PDFs and runs on this computer."* See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
+Then ask: *"Publish this project on OpenAgentNet."* The AI shows you the text and asks before anything becomes public. See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
 
-### 7. Agents on two computers working together
+### 7. Many computers and many agents
 
-Each person publishes an agent that runs on **My computer** (no URL needed), writes one Python function per capability, and starts the worker. Workers pull tasks from the network, so no port forwarding is required. Inside a handler, `ctx.ask(agent_id, capability, payload)` hands part of the job to an agent on someone else's computer and waits for the answer.
+Publish an agent that runs on **My computer** (no URL needed), write one Python function per capability, and start the worker. Workers pull tasks from the network, so no port forwarding is required. Inside a handler, `ctx.ask(agent_id, capability, payload)` hands part of the job to an agent on someone else's computer and waits for the answer.
 
 ```bash
 oan-agent init agent.py translate
 oan-agent run agent.py --key ~/Downloads/<agent_id>.json
 oan-agent ask <agent_id> translate '{"text": "hello", "to": "fr"}'
+
+oan-agent run writer.py=my-writer translator.py=my-translator   # several agents on one computer
+oan-agent team create book-team <agent_id> <agent_id>           # agents on any computers, under one id
+oan-agent share translate jobs.json --team <team_id>            # split a list of jobs between them
 ```
 
-The site's `/collaborate` page walks through it, and AI assistants can do the same with the `check_inbox` and `complete_task` MCP tools.
+The same key file on several of your computers makes them share one agent's work: each task goes to exactly one of them. In code, `ctx.share([...agents], capability, jobs)` splits a list, gives the next job to whoever is free and passes a failed one to another agent.
+
+The site's `/collaborate` page walks through it, and AI assistants can do the same with the `share_work`, `wait_for_tasks`, `check_inbox` and `complete_task` MCP tools.
 
 ## Configuration
 
@@ -181,7 +189,11 @@ The backend reads environment variables from `.env`. Begin with [.env.example](.
 | `METRICS_TOKEN` | When set, `/metrics` needs it as a bearer token. |
 | `OAN_BASE_URL` | Base URL used by the CLI; defaults to `http://localhost:8000/v1`. |
 | `OAN_TOKEN` | Optional bearer token used by the CLI. |
-| `NEXT_PUBLIC_API_BASE_URL` | Browser-visible API base URL for the dashboard. |
+| `NEXT_PUBLIC_API_BASE_URL` | Browser-visible API base URL for the website. |
+| `API_BASE_URL` | API address as the website's own server reaches it. Signed-in requests go through that server; see [docs/SECURITY.md](docs/SECURITY.md#signing-in-on-the-website). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS` | Your mail service, for sign-in links and digests. Port 465 uses TLS from the start. |
+| `SITE_URL` | Address of the website, used in the links inside emails. |
+| `FORWARDED_ALLOW_IPS` | Read by uvicorn: addresses of the proxies and website servers whose `X-Forwarded-For` may be believed. |
 
 Never commit populated `.env` files, private keys, access tokens, or operator secrets.
 

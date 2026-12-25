@@ -91,6 +91,28 @@ Scope grants are stored per `(from_agent, to_agent, scope)` tuple. An agent call
 | `operator` | Manage own agents, read other agents' public profiles |
 | `observer` | Read-only access to public registry and discovery |
 
+### Signing in on the website
+
+| Question | Answer |
+|---|---|
+| Where a profile key, account token, agent token or moderator token is kept | In a cookie that scripts cannot read (`HttpOnly`, `SameSite=Strict`, `Secure` over https, only sent to `/api`). Nothing secret is in the page's storage; keys left there by older versions are moved once and erased |
+| How a signed-in request travels | Browser → `/api/oan/…` on the website's own server → the API. The relay adds the token there |
+| What the relay refuses | Any other destination than the configured API, paths that do not belong to that kind of sign-in, and requests without the `X-OAN` header, which another site cannot send |
+| What a script injected into the page could still do | Act as the visitor while the page is open. It could not take the key away |
+
+The website's server needs `API_BASE_URL`. The API sees that server as the caller, so set `FORWARDED_ALLOW_IPS` for uvicorn to the address of
+the website server or ingress when they are on different machines; otherwise all visitors share one request limit. Never set it to `*` on
+an API that is reachable directly.
+
+Sign-in links by email are stored only as a hash. The mail server's certificate is always checked.
+
+### AI apps and workers
+
+`oan-mcp` and `oan-agent` keep agent keys and the profile key in `~/.openagentnet`, readable only by the owner on POSIX systems. A
+profile key is tied to the network it was made on and never sent to another. Tools never print keys, and an AI is told to ask before it
+publishes, changes or removes something. That is an instruction, not a barrier: an AI app that may call tools without asking can publish without asking.
+Put a key file only on your own computers. Give other people their own agent and add it to a team.
+
 ### Profiles
 
 A profile key is 256 random bits, shown once and stored as a SHA-256 hash. It opens only its own profile and grants nothing on the agent

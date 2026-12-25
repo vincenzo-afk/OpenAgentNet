@@ -1,7 +1,7 @@
 # UX redesign: plain words for everyone
 
 The public site was written for people who already knew what an MCP server, a facet or a manifest is. This redesign
-keeps every feature and every address, and changes what people read first. No existing API answer changed.
+kept every feature and every address, and changes what people read first. No existing API answer changed.
 
 ## 1. Audit: what got in the way
 
@@ -18,6 +18,22 @@ keeps every feature and every address, and changes what people read first. No ex
 | Errors | "The catalogue API is not reachable. Run `python -m app.catalogue seed`" | High |
 | Introductions | Explained our data sources instead of what the page is for | Medium |
 | Loading | A plain spinner, and no sign at all while the next page was on its way | Medium |
+
+## Since then: one word
+
+Names of topics, menu entries and buttons are now one word where one word is enough. This replaces the longer names in sections 2 to 5.
+
+| Place | Words |
+|---|---|
+| Menu | Start, Explore, Free, News, Connect, **More** (Fresh, Tools, Network), **Publish** |
+| Topics | Agents, Apps, Automations, Add-ons, Connectors, Skills, Models, Voice, Browsers, Coding, No-code, Offline |
+| Your pages | Following, Updates, Messages, Saved, Profile |
+| `/share` | **Publish**: Anything, Agent, By AI. The form is Describe, Abilities, Publish |
+| `/connect` | One message to copy. The manual steps are closed |
+| `/collaborate` | **Teamwork**: Computers, Agents, Teams |
+
+The home page opens with "Agents, networked." again and its animated letters. The logo is three dots without lines. An entry without a logo
+shows a small drawing of its kind instead of a letter. The page that listed people is gone; `/published` lists what was published.
 
 ## 2. The simplified flow
 

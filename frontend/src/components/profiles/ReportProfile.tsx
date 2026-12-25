@@ -15,7 +15,7 @@ export function ReportProfile({ handle }: { handle: string }) {
         onSubmit={(e) => {
           e.preventDefault();
           const reason = String(new FormData(e.currentTarget).get("reason"));
-          profileCall(`/${handle}/report`, "POST", { reason }, null).then(() => setSent(true), (err) => setMsg((err as Error).message));
+          profileCall(`/${handle}/report`, "POST", { reason }, "nobody").then(() => setSent(true), (err) => setMsg((err as Error).message));
         }}
       >
         <label>

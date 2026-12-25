@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from mcp.server.mcpserver.exceptions import ToolError
 
 from oan_mcp import server
-from oan_mcp.identity import KeyStore
+from oan_mcp.identity import KeyStore, ProfileStore
 
 
 def _jwt(exp: float) -> str:
@@ -67,6 +67,7 @@ def api(monkeypatch, tmp_path):
     fake = FakeAPI()
     monkeypatch.setattr(server, "_api", fake)
     monkeypatch.setattr(server, "store", KeyStore(tmp_path))
+    monkeypatch.setattr(server, "profiles", ProfileStore(tmp_path))
     monkeypatch.delenv("OAN_TOKEN", raising=False)
     return fake
 
@@ -171,3 +172,89 @@ async def test_intel_tools_are_public(api):
     assert api.calls[-1][3]["params"] == {"days": 14, "flag": "breaking"}
     await server.new_this_week(view="listed")
     assert api.calls[-1][1] == "/intel/new"
+
+
+# ---------------------------------------------------- publishing and teamwork --
+class FakeSite(FakeAPI):
+    """Profiles and tasks, as far as the tools need them."""
+
+    def __init__(self):
+        super().__init__()
+        self.items: dict[str, dict] = {}
+        self.tasks: dict[str, dict] = {}
+
+    async def __call__(self, method, path, token=None, **kwargs):
+        if not path.startswith(("/profiles", "/tasks", "/teams")):
+            return await super().__call__(method, path, token, **kwargs)
+        self.calls.append((method, path, token, kwargs))
+        body = kwargs.get("json")
+        if path == "/profiles":
+            return {"profile": {"handle": body["handle"]}, "key": "oanp_secret"}
+        if path == "/profiles/entries":
+            return {"total": len(self.items), "items": list(self.items.values())}
+        if path.startswith("/profiles/me"):
+            assert kwargs["headers"] == {"X-Profile-Key": "oanp_secret"}
+            if path == "/profiles/me":
+                return {"handle": "ada", "name": "Ada", "bio": "", "items": list(self.items.values())}
+            if method == "DELETE":
+                del self.items[path.rsplit("/", 1)[1]]
+                return None
+            entry_id = "e1" if method == "POST" else path.rsplit("/", 1)[1]
+            self.items[entry_id] = {**body, "id": entry_id, "handle": "ada", "created_at": "2026-12-25"}
+            return self.items[entry_id]
+        if path == "/teams/t1":
+            return {"id": "t1", "members": [{"agent_id": "11111111-2222-3333-4444-555555555555"}, {"agent_id": "a1"}, {"agent_id": "a2"}]}
+        if path == "/tasks":
+            if body["executor_id"] == "gone":
+                raise ToolError("not found")
+            task_id = f"t{len(self.tasks)}"
+            self.tasks[task_id] = {"status": "success", "result": {"by": body["executor_id"], **body["payload"]}}
+            return {"task_id": task_id}
+        return self.tasks[path.rsplit("/", 1)[1]]
+
+
+@pytest.fixture
+def site(api, monkeypatch):
+    fake = FakeSite()
+    monkeypatch.setattr(server, "_api", fake)
+    return fake
+
+
+async def test_an_ai_publishes_changes_and_removes_a_project(site, tmp_path):
+    with pytest.raises(ToolError, match="create_profile"):
+        await server.publish_project(name="Robot arm", summary="Picks up cups by itself.", url="https://example.com")
+    made = await server.create_profile(handle="ada", name="Ada")
+    assert made["page"].endswith("/u/ada") and "oanp_secret" not in json.dumps(made)
+    out = await server.publish_project(name="Robot arm", summary="Picks up cups by itself.", url="https://example.com", tags=["robots"])
+    assert out["published"] and out["page"].endswith("/p/e1") and out["kind"] == "projects"
+    changed = await server.update_published(entry_id="e1", summary="Picks up cups and plates.")
+    assert changed["summary"] == "Picks up cups and plates." and changed["name"] == "Robot arm" and changed["tags"] == ["robots"]
+    assert (await server.my_profile())["published"][0]["id"] == "e1"
+    assert (await server.browse_published(query="robot"))["total"] == 1
+    await server.remove_published(entry_id="e1")
+    assert not site.items
+    with pytest.raises(ToolError, match="already has"):
+        await server.create_profile(handle="ada2", name="Ada")
+
+
+async def test_a_profile_from_the_website_is_opened_with_its_key_file(site, tmp_path):
+    good, bad = tmp_path / "key.json", tmp_path / "other.json"
+    good.write_text(json.dumps({"handle": "ada", "key": "oanp_secret"}))
+    bad.write_text(json.dumps({"key": "something else"}))
+    with pytest.raises(ToolError, match="not a profile key"):
+        await server.use_profile(key_file=str(bad))
+    assert (await server.use_profile(key_file=str(good)))["page"].endswith("/u/ada")
+    assert server.profiles.get(server.base_url())["key"] == "oanp_secret"
+    assert server.profiles.get("https://elsewhere.example/v1") is None  # a key is only sent to the network it is for
+
+
+async def test_work_is_split_between_agents_and_collected(site):
+    await _publish()
+    sent = await server.share_work(capability="translate", payloads=[{"n": i} for i in range(4)], team_id="t1")
+    assert [t["agent_id"] for t in sent["tasks"]] == ["a1", "a2", "a1", "a2"]  # the team without the agent that asks
+    got = await server.wait_for_tasks([t["task_id"] for t in sent["tasks"]], wait_seconds=0)
+    assert [r["result"]["n"] for r in got["finished"]] == [0, 1, 2, 3] and got["still_running"] == []
+    both = await server.share_work(capability="translate", payloads=[{"n": 1}], agent_ids=["a1", "gone"], everyone=True)
+    assert "task_id" in both["tasks"][0] and "error" in both["tasks"][1] and both["tasks"][1]["job"] == 0
+    with pytest.raises(ToolError, match="who does the work"):
+        await server.share_work(capability="translate", payloads=[{}])

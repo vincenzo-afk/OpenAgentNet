@@ -1,16 +1,17 @@
 "use client";
 
 /**
- * Optional email account. Signing in emails a link; its token is kept in this
- * browser's localStorage and sent as X-Account-Token. Follows can be copied
- * between this browser and the account in either direction.
+ * Optional email account. Signing in emails a link; opening it puts the sign-in
+ * in a cookie that scripts cannot read. Follows can be copied between this
+ * browser and the account in either direction.
  */
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/hub";
+import { authed, moveOldSignIns, signedIn, signIn, signOut } from "@/lib/session";
 import { PushToggle } from "@/components/intel/PushToggle";
 import { useTracking, type FollowKind } from "@/components/intel/Tracking";
 
-const TOKEN_KEY = "oan.account.v1";
 type Follows = Partial<Record<FollowKind, string[]>>;
 interface Acct {
   email: string;
@@ -41,7 +42,8 @@ function merge(a: Follows, b: Follows): Follows {
 }
 
 export function AccountView() {
-  const [token, setToken] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [ways, setWays] = useState<{ email: boolean; direct: boolean } | null>(null);
   const [acct, setAcct] = useState<Acct | null>(null);
   const [msg, setMsg] = useState("");
   const [email, setEmail] = useState("");
@@ -49,37 +51,35 @@ export function AccountView() {
   const [digest, setDigest] = useState<Digest | null>(null);
   const [t, update] = useTracking();
 
-  const call = useCallback(
-    async (path: string, init: RequestInit = {}, tok = token) => {
-      return fetch(`${API_BASE_URL}/intel${path}`, {
-        ...init,
-        headers: { "Content-Type": "application/json", "X-Account-Token": tok || "", ...(init.headers || {}) },
-      });
-    },
-    [token],
-  );
+  const call = useCallback((path: string, init: RequestInit = {}) => authed("account", `/intel${path}`, init), []);
 
   useEffect(() => {
-    const read = () => {
+    const read = async () => {
       const m = window.location.hash.match(/token=([A-Za-z0-9_-]+)/);
       if (m) {
-        localStorage.setItem(TOKEN_KEY, m[1]);
         history.replaceState(null, "", window.location.pathname);
+        await signIn("account", m[1]).catch((e: Error) => setMsg(e.message));
+        setAcct(null);
+        setOpen(false);
       }
-      setToken(localStorage.getItem(TOKEN_KEY));
+      await moveOldSignIns();
+      setOpen(!!signedIn("account"));
     };
-    read();
+    void read();
+    fetch(`${API_BASE_URL}/intel/account-options`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setWays, () => undefined);
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
   useEffect(() => {
-    if (!token) return;
-    call("/account", {}, token)
+    if (!open) return;
+    call("/account")
       .then(async (r) => {
         if (r.status === 401) {
-          localStorage.removeItem(TOKEN_KEY);
-          setToken(null);
+          await signOut("account").catch(() => undefined);
+          setOpen(false);
           setMsg("That sign-in link is no longer valid. Ask for a new one below.");
           return;
         }
@@ -87,9 +87,9 @@ export function AccountView() {
         else setMsg("Could not load your account. Try again later.");
       })
       .catch(() => setMsg("Could not reach OpenAgentNet."));
-  }, [token, call]);
+  }, [open, call]);
 
-  async function signIn(e: FormEvent) {
+  async function askForLink(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMsg("");
@@ -100,7 +100,12 @@ export function AccountView() {
         body: JSON.stringify({ email, follows: t.follows }),
       });
       const body = await r.json().catch(() => ({}));
-      if (r.ok) setMsg("Check your inbox for a sign-in link. It may take a minute.");
+      if (r.ok && body.token) {
+        // No mail server, and this is the visitor's own computer: the link is used right away.
+        await signIn("account", body.token);
+        setOpen(true);
+        setMsg("You are signed in. This copy has no mail server, so it opened your link itself instead of emailing it.");
+      } else if (r.ok) setMsg("Check your inbox for a sign-in link. It may take a minute.");
       else if (r.status === 503) setMsg("Email sign-in is not set up on this server yet.");
       else if (r.status === 429) setMsg("Too many requests. Try again in an hour.");
       else setMsg(typeof body.detail === "string" ? body.detail : "That did not work. Check the address.");
@@ -118,16 +123,26 @@ export function AccountView() {
     } else setMsg("Could not save. Try again.");
   }
 
-  if (!token || !acct)
+  if (!acct && ways && !ways.email && !ways.direct)
     return (
       <div className="s-acct">
-        <form className="s-form" onSubmit={signIn}>
+        <p className="s-note">
+          Email is not set up on this server, so it cannot send you a sign-in link. Following and saving work without it, and{" "}
+          <Link className="s-link" href="/profile">a profile</Link> needs no email at all.
+        </p>
+        {msg && <p className="s-note" role="status">{msg}</p>}
+      </div>
+    );
+  if (!open || !acct)
+    return (
+      <div className="s-acct">
+        <form className="s-form" onSubmit={askForLink}>
           <label className="s-ifield">
             <span>Email</span>
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </label>
           <button className="s-btn" disabled={busy}>
-            {busy ? "Sending…" : "Email me a sign-in link"}
+            {busy ? "One moment…" : ways?.direct ? "Sign in" : "Email me a sign-in link"}
           </button>
         </form>
         <p className="s-note">
@@ -159,7 +174,7 @@ export function AccountView() {
           <option value="off">Off</option>
         </select>
       </label>
-      <PushToggle token={token} publicKey={acct.push_key || null} />
+      <PushToggle publicKey={acct.push_key || null} />
       <fieldset className="s-acct-notify">
         <legend>What the email includes</legend>
         {Object.entries(acct.notify_options || {}).map(([key, text]) => (
@@ -256,11 +271,15 @@ export function AccountView() {
         <button
           type="button"
           className="s-btn s-btn-sm s-btn-ghost"
-          onClick={() => {
-            localStorage.removeItem(TOKEN_KEY);
-            setToken(null);
-            setAcct(null);
-            setMsg("Signed out of this browser.");
+          onClick={async () => {
+            try {
+              await signOut("account");
+              setOpen(false);
+              setAcct(null);
+              setMsg("Signed out of this browser.");
+            } catch (e) {
+              setMsg((e as Error).message);
+            }
           }}
         >
           Sign out
@@ -272,8 +291,8 @@ export function AccountView() {
             if (!confirm("Delete your account and stop all emails? This cannot be undone.")) return;
             const r = await call("/account", { method: "DELETE" });
             if (r.ok || r.status === 204) {
-              localStorage.removeItem(TOKEN_KEY);
-              setToken(null);
+              await signOut("account").catch(() => undefined);
+              setOpen(false);
               setAcct(null);
               setMsg("Account deleted.");
             }

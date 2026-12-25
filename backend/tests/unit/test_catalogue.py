@@ -195,7 +195,7 @@ def _resource(**kw):
         id=uuid.uuid4(), slug="x", name="X", resource_type="models", categories=["models"], subcategories=[],
         summary="", publisher=None, license=None, license_class="unknown", pricing="free",
         maintenance_status="unknown", information_status="unverified", source="editorial", tags=[],
-        attributes={}, website_url=None, repo_url=None, popularity=0, verification={}, network_agent_id=None,
+        attributes={}, website_url=None, source_url=None, repo_url=None, popularity=0, verification={}, network_agent_id=None,
         updated_at=datetime.now(UTC),
     )
     base.update(kw)

@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { fetchMessages, Message } from "@/lib/api";
-
-function token(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("oan_token");
-}
+import type { Message } from "@/lib/api";
+import { fetchMessages } from "@/lib/messages";
+import { moveOldSignIns, signedIn } from "@/lib/session";
 
 function statusColor(status: string): string {
   if (["success", "acked", "running"].includes(status)) return "#2d6a4f";
@@ -25,8 +22,8 @@ export default function MessagesPage() {
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
-      const currentToken = token();
-      if (!currentToken) {
+      await moveOldSignIns();
+      if (!signedIn("hub")) {
         if (!cancelled) {
           setAuthenticated(false);
           setLoading(false);
@@ -34,7 +31,7 @@ export default function MessagesPage() {
         return;
       }
       try {
-        const items = await fetchMessages("", currentToken);
+        const items = await fetchMessages("");
         if (!cancelled) {
           setMessages(items);
           setError(null);
@@ -99,7 +96,7 @@ export default function MessagesPage() {
 
         {!authenticated && (
           <p className="note" style={{ color: "var(--danger, #9b1c1c)" }}>
-            No agent token found in localStorage. Set <code>localStorage.setItem(&quot;oan_token&quot;, token)</code> to inspect messages.
+            Sign in with your key file on the <Link href="/hub">Agents</Link> page first.
           </p>
         )}
         {error && <p className="note" style={{ color: "var(--danger, #9b1c1c)" }}>{error}</p>}

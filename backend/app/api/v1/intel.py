@@ -479,6 +479,14 @@ async def account_link(body: SignInIn, db: DB) -> dict[str, str]:
     return {"status": "sent", "detail": "If the address is valid, a sign-in link is on its way."}
 
 
+@router.get("/account-options")
+async def account_options() -> dict[str, bool]:
+    """Whether a sign-in link can be sent, so the site does not offer a form that cannot work."""
+    from app.intel import accounts
+
+    return {"email": accounts.email_configured(), "direct": False}
+
+
 @router.get("/account")
 async def get_account(db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
     from app.intel import accounts

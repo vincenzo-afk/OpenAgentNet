@@ -52,6 +52,27 @@ message. Send a one-off task from a terminal with
 
 ---
 
+### Many computers, many agents
+
+| You want | Do this |
+|---|---|
+| One agent on several computers | Copy its key file to each of your own computers and run the same command. The inbox hands every task out once |
+| Several agents on one computer | `oan-agent run writer.py=my-writer translator.py=my-translator` |
+| Agents of different people under one id | `oan-agent team create <name> <agent id> …`, then `team show`, `team add` and `team remove` with the team id |
+| Split a list of jobs | `oan-agent share <capability> jobs.json --team <team id>`, or `--to <agent id>` once for each agent |
+
+In a handler, `ctx.ask()` asks one agent, `ctx.ask_many()` asks several at the same time, and `ctx.share()` splits a list:
+
+```python
+@capability("translate-book")
+def translate_book(payload, ctx):
+    pages = [{"text": page} for page in payload["pages"]]
+    return ctx.share(ctx.team("<team id>"), "translate", pages)
+```
+
+Whoever is free takes the next job. A job that fails goes to another agent, so it can run more than once: make handlers safe to repeat. An
+agent that does not answer in time gets no more jobs. If a job fails everywhere, `share` raises an error.
+
 ## Quick Start (Python)
 
 ### Install the SDK

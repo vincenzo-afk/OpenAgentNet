@@ -2734,10 +2734,12 @@
   ],
   "modalities": [
    "text",
+   "image-input"
+  ],
+  "paid_modalities": [
    "image",
    "audio",
-   "video",
-   "image-input"
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -3683,9 +3685,11 @@
   "modalities": [
    "text",
    "embeddings",
-   "audio",
-   "audio-input",
    "image-input"
+  ],
+  "paid_modalities": [
+   "audio",
+   "audio-input"
   ],
   "regions": null,
   "india": null,
@@ -6262,14 +6266,16 @@
   ],
   "modalities": [
    "text",
-   "image",
    "audio",
-   "video",
    "image-input",
    "audio-input",
    "video-input",
    "embeddings",
    "code"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": "Listed countries only, including India, the EU, the UK and Switzerland",
   "india": true,
@@ -8570,11 +8576,13 @@
   ],
   "modalities": [
    "text",
-   "image",
    "image-input",
    "audio-input",
    "video-input",
    "code"
+  ],
+  "paid_modalities": [
+   "image"
   ],
   "regions": null,
   "india": null,
@@ -9829,10 +9837,12 @@
   "modalities": [
    "text",
    "audio",
-   "image",
    "video",
    "image-input",
    "audio-input"
+  ],
+  "paid_modalities": [
+   "image"
   ],
   "regions": null,
   "india": null,
@@ -12283,13 +12293,15 @@
   ],
   "modalities": [
    "text",
-   "image",
    "audio",
-   "video",
    "image-input",
    "audio-input",
    "video-input",
    "code"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -15639,10 +15651,12 @@
    "embeddings",
    "rerank",
    "image",
-   "audio",
-   "video",
    "image-input",
    "audio-input"
+  ],
+  "paid_modalities": [
+   "audio",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -17670,10 +17684,12 @@
   "modalities": [
    "text",
    "audio",
-   "image",
-   "video",
    "image-input",
    "audio-input"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,
@@ -18779,10 +18795,12 @@
   ],
   "modalities": [
    "text",
-   "image",
-   "video",
    "image-input",
    "audio-input"
+  ],
+  "paid_modalities": [
+   "image",
+   "video"
   ],
   "regions": null,
   "india": null,

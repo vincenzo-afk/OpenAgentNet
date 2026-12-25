@@ -2,29 +2,20 @@
 
 import { API_BASE_URL } from "@/lib/hub";
 
-/** Session-only storage: operator and publisher tokens disappear when the tab closes. */
-export const MOD_TOKEN = "oan_moderator_token";
-export const PUB_TOKEN = "oan_publisher_token";
+import { authed } from "@/lib/session";
 
-export const readToken = (key: string) => (typeof window === "undefined" ? null : sessionStorage.getItem(key));
-export function saveToken(key: string, token: string | null) {
-  if (token) sessionStorage.setItem(key, token);
-  else sessionStorage.removeItem(key);
-}
-
-export async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
+export async function call<T>(path: string, init: RequestInit = {}, as?: "moderator" | "publisher"): Promise<T> {
+  const full = `${/^\/(intel|profiles)\//.test(path) ? "" : "/catalogue"}${path}`;
   let resp: Response;
   try {
-    resp = await fetch(`${API_BASE_URL}${/^\/(intel|profiles)\//.test(path) ? "" : "/catalogue"}${path}`, { ...init, headers });
+    resp = as ? await authed(as, full, init) : await fetch(`${API_BASE_URL}${full}`, { ...init, headers: { "Content-Type": "application/json" } });
   } catch {
     throw new Error(`Could not reach the API at ${API_BASE_URL}.`);
   }
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const d = (data as { detail?: unknown }).detail;
-    throw new Error(typeof d === "string" ? d : resp.status === 401 ? "Token is invalid or expired." : `Error ${resp.status}`);
+    throw new Error(typeof d === "string" ? d : resp.status === 401 ? "Your sign-in is invalid or has ended. Sign out and in again." : `Error ${resp.status}`);
   }
   return data as T;
 }

@@ -144,13 +144,6 @@ body:has(.s-root) {
 .s-logo-mark i:nth-child(1) { left: 7.5px; top: 0; }
 .s-logo-mark i:nth-child(2) { left: 0; bottom: 1px; }
 .s-logo-mark i:nth-child(3) { right: 0; bottom: 1px; }
-.s-logo-mark::before {
-  content: "";
-  position: absolute;
-  inset: 3px 3px 4px;
-  border: 1px solid var(--white);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
 @keyframes s-spin {
   to { transform: rotate(360deg); }
 }
@@ -4368,11 +4361,7 @@ body:has(.s-root) {
   min-height: min(100svh, 56rem);
 }
 .s-hero-plain .s-hero-title {
-  font-size: clamp(2.7rem, 8vw, 7rem);
-  line-height: 1;
-}
-.s-hero-plain .s-line {
-  white-space: normal;
+  font-size: clamp(3.2rem, 11vw, 9.5rem);
 }
 .s-hero-goals {
   margin: 1.5rem 0 0;
@@ -5124,4 +5113,59 @@ body:has(.s-root) {
   .s-footer-cols {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+}
+
+/* the full text of something published, with the lines its writer made */
+.s-story {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- connect, teamwork ---------- */
+.s-code-prompt pre {
+  max-height: 30rem;
+  overflow: auto;
+  padding-top: 3.6rem;
+  color: var(--white);
+  font-size: 0.86rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.s-manual + .s-manual {
+  margin-top: 2rem;
+}
+.s-collab-many {
+  display: grid;
+  gap: 0.6rem;
+}
+.s-collab-many .s-collab-node {
+  padding: 0.9rem 1.2rem;
+}
+.s-collab-many .s-collab-node b {
+  font-size: 1.05rem;
+}
+.s-way {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.6rem;
+  border: 1px solid var(--g3);
+  border-radius: 20px;
+}
+.s-way h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+}
+.s-way p {
+  margin: 0;
+  color: var(--g5);
+}
+.s-way .s-code {
+  margin-top: auto;
+}
+.s-way p + .s-code {
+  margin-top: 1.2rem;
+}
+.s-way .s-code pre {
+  padding-top: 3.2rem;
 }

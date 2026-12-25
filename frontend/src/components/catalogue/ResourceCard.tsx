@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KindIcon } from "@/components/site/KindIcon";
 import { SaveButton } from "@/components/intel/Tracking";
 import { CARD_FACTS, oneOf, plainValue } from "@/lib/plain";
 import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
@@ -181,9 +182,9 @@ export function ResourceCard({ r }: { r: Card }) {
     <div className="s-res-wrap">
     <Link href={`/r/${r.slug}`} prefetch={false} className="s-res" data-hover>
       <div className="s-res-title">
-        {/* The initial shows until the logo arrives, and stays if it never does. */}
+        {/* The drawing of its kind shows until the logo arrives, and stays if it never does. */}
         <span className="s-res-logo" aria-hidden>
-          {(r.name.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase()}
+          <KindIcon kind={r.resource_type} />
           {r.logo_url && (
             // eslint-disable-next-line @next/next/no-img-element -- served by GitHub, never mirrored
             <img src={r.logo_url} alt="" width={40} height={40} loading="lazy" />

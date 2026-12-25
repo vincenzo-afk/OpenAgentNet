@@ -52,6 +52,31 @@ async def test_what_someone_publishes_is_on_their_page_for_everyone(site):
     assert (await site.get("/entries", params={"q": "inbox sorter"})).json()["total"] == 1
 
 
+async def test_anything_can_be_published_with_a_link_or_a_text(site):
+    key = await _join(site)
+    text = "Step one\r\n\r\n\r\n\r\nStep \u202etwo\x00\n<b>plain</b>"
+    made = await site.post("/me/entries", json={"kind": "projects", "name": "Robot arm", "summary": "Picks up cups by itself.", "details": text}, headers=key)
+    assert made.status_code == 201 and made.json()["details"] == "Step one\n\nStep two\n<b>plain</b>"
+    listed = (await site.get("/entries")).json()["items"][0]
+    assert listed["more"] is True and "details" not in listed  # lists stay small
+    whole = (await site.get(f"/entries/{made.json()['id']}")).json()
+    assert whole["details"].startswith("Step one") and whole["by"] == "Ada"
+    for kind in rules.KINDS:
+        r = await site.post("/me/entries", json={**ENTRY, "kind": kind, "url": f"https://example.com/{kind}"}, headers=key)
+        assert r.status_code == 201, kind
+    assert (await site.post("/me/entries", json={"name": "Empty", "summary": "Nothing to see here."}, headers=key)).status_code == 422
+    assert (await site.post("/me/entries", json={**ENTRY, "details": "x" * 8001}, headers=key)).status_code == 422
+
+
+async def test_a_hidden_persons_entry_cannot_be_opened(site):
+    key = await _join(site)
+    made = (await site.post("/me/entries", json=ENTRY, headers=key)).json()
+    assert (await site.get(f"/entries/{made['id']}")).status_code == 200
+    await site.store.update("ada", {"hidden": True})
+    assert (await site.get(f"/entries/{made['id']}")).status_code == 404
+    assert (await site.get("/entries/00000000-0000-0000-0000-000000000000")).status_code == 404
+
+
 async def test_only_the_key_opens_a_profile_and_one_person_cannot_touch_anothers(site):
     ada, bob = await _join(site), await _join(site, "bob")
     made = (await site.post("/me/entries", json=ENTRY, headers=ada)).json()

@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8000/v1";
+import { authed, moveOldSignIns, signedIn } from "@/lib/session";
 
 interface MemoryObject {
   id: string;
@@ -27,7 +26,7 @@ interface Grant {
 }
 
 export default function MemoryPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [memories, setMemories] = useState<MemoryObject[]>([]);
   const [grants, setGrants] = useState<Record<string, Grant[]>>({});
@@ -38,18 +37,15 @@ export default function MemoryPage() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("oan_token");
     const savedAgent = localStorage.getItem("oan_agent_id");
-    setToken(saved);
+    void moveOldSignIns().then(() => setOpen(!!signedIn("hub")));
     setAgentId(savedAgent);
   }, []);
 
   useEffect(() => {
-    if (!token) return;
+    if (!open) return;
     let alive = true;
-    fetch(`${BASE_URL}/memory?limit=100`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    authed("hub", "/memory?limit=100")
       .then((r) => {
         if (!r.ok) throw new Error(`fetch failed: ${r.status}`);
         return r.json();
@@ -63,7 +59,7 @@ export default function MemoryPage() {
     return () => {
       alive = false;
     };
-  }, [token]);
+  }, [open]);
 
   const totalSize = useMemo(() => {
     return memories.length;
@@ -71,14 +67,13 @@ export default function MemoryPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || !namespace || !memKey) return;
+    if (!open || !namespace || !memKey) return;
     setCreating(true);
     try {
       let payload: Record<string, unknown> = { namespace, key: memKey, data: {} };
       if (memData.trim()) payload.data = JSON.parse(memData);
-      const resp = await fetch(`${BASE_URL}/memory`, {
+      const resp = await authed("hub", "/memory", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       });
       if (!resp.ok) {
@@ -88,9 +83,7 @@ export default function MemoryPage() {
       setMemKey("");
       setMemData("");
       // Refresh list
-      const r = await fetch(`${BASE_URL}/memory?limit=100`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const r = await authed("hub", "/memory?limit=100");
       const data = (await r.json()) as { items?: MemoryObject[] };
       setMemories(data.items ?? []);
     } catch (e) {
@@ -101,21 +94,17 @@ export default function MemoryPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!token) return;
-    await fetch(`${BASE_URL}/memory/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    if (!open) return;
+    await authed("hub", `/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
     setMemories((prev) => prev.filter((m) => m.id !== id));
   }
 
-  if (!token) {
+  if (!open) {
     return (
       <div className="container">
         <h1>Shared Memory</h1>
         <p className="note">
-          No agent token found in localStorage (<code>oan_token</code>). Register an agent first
-          via the Messages page or set it manually.
+          Sign in with your key file on the <Link href="/hub">Agents</Link> page first.
         </p>
       </div>
     );

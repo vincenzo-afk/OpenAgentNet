@@ -1,7 +1,8 @@
+import { AgentMessages } from "@/components/AgentMessages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SendTaskForm from "@/components/SendTaskForm";
-import { fetchAgentDetail, fetchMessages, fetchTrust, fetchTrustEvents } from "@/lib/api";
+import { fetchAgentDetail, fetchTrust, fetchTrustEvents } from "@/lib/api";
 
 export default async function AgentDetailPage({
   params,
@@ -34,9 +35,8 @@ export default async function AgentDetailPage({
   }
   if (!agent) notFound();
 
-  const [trust, messages, trustEvents] = await Promise.all([
+  const [trust, trustEvents] = await Promise.all([
     fetchTrust(id, null),
-    fetchMessages(id, null).catch(() => []),
     fetchTrustEvents(id, null).catch(() => []),
   ]);
 
@@ -131,33 +131,7 @@ export default async function AgentDetailPage({
 
       <section className="card">
         <h2>Message Inspector</h2>
-        {messages.length === 0 && <p className="note">No messages recorded yet.</p>}
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
-          <thead>
-            <tr style={{ textAlign: "left", color: "var(--muted)" }}>
-              <th style={{ padding: "0.4rem" }}>Type</th>
-              <th>Capability</th>
-              <th>Status</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {messages.map((msg) => (
-              <tr key={msg.id} style={{ borderTop: "1px solid var(--border)" }}>
-                <td style={{ padding: "0.4rem" }} className="mono">
-                  {msg.type}
-                </td>
-                <td>{msg.capability_name || "—"}</td>
-                <td>
-                  <span className={`status ${msg.status === "success" ? "active" : "inactive"}`}>
-                    {msg.status}
-                  </span>
-                </td>
-                <td className="note">{msg.created_at ? new Date(msg.created_at).toLocaleString() : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <AgentMessages id={id} />
       </section>
     </div>
   );

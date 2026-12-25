@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Operator screens and personal tools are not useful search results.
-      disallow: ["/dashboard", "/messages", "/memory", "/negotiations", "/workflows", "/marketplace", "/agents/", "/moderate"],
+      disallow: ["/api/", "/dashboard", "/messages", "/memory", "/negotiations", "/workflows", "/marketplace", "/agents/", "/moderate"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
