@@ -66,7 +66,7 @@ async def test_link_check_and_rate_limit():
             return httpx.Response(404)
         if req.method == "HEAD" and "nohead" in req.url.host:
             return httpx.Response(405)
-        if "api.github.com" in req.url.host:
+        if req.url.host == "api.github.com":
             return httpx.Response(429)
         return httpx.Response(200)
 
