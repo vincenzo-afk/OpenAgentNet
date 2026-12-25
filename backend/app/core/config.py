@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet"
+    # The same database without a pooler in front, where the host has one. Live chat without Redis listens there.
+    database_url_unpooled: str = ""
 
     # Redis. Empty: none is used. Limits are then counted per process, and live chat works within one process.
     redis_url: str = "" if os.environ.get("VERCEL") else "redis://localhost:6379/0"
@@ -110,7 +112,7 @@ class Settings(BaseSettings):
     # Set by itself on Vercel: no loops in the background, few database connections.
     serverless: bool = bool(os.environ.get("VERCEL"))
 
-    @field_validator("database_url")
+    @field_validator("database_url", "database_url_unpooled")
     @classmethod
     def _for_asyncpg(cls, url: str) -> str:
         """Hosts hand out postgres://…?sslmode=require&channel_binding=…; the driver used here has other words for that."""
@@ -122,6 +124,11 @@ class Settings(BaseSettings):
         if mode := query.pop("sslmode", None):
             query["ssl"] = mode
         return urlunsplit(parts._replace(scheme="postgresql+asyncpg", query=urlencode(query)))
+
+    @property
+    def direct_database_url(self) -> str:
+        """Past a pooler, which gives every transaction another connection and so cannot be listened on."""
+        return self.database_url_unpooled or self.database_url
 
     @property
     def jwt_private_key(self) -> str:

@@ -365,8 +365,14 @@ STEPS = ((10, deliver_waiting), (30, end_overdue), (30, mark_silent), (60, alert
 ROOM_BYTES = 430_000_000  # free databases hold half a gigabyte; past this, reading sources stops
 
 
-async def read_one_source(factory) -> None:
-    """One step of the catalogue updater, the next one each quarter of an hour, so that all of them come round."""
+def due_sources(plan: list, now: float) -> list:
+    """The news every time, and the next quick and the next slow source each half hour, so that all of them come round."""
+    turn = int(now // 1800)
+    quick, slow = [s for s in plan if s[1] and s[0] != "announcements"], [s for s in plan if not s[1]]
+    return [s for s in plan if s[0] == "announcements"] + [part[turn % len(part)] for part in (quick, slow) if part]
+
+async def read_some_sources(factory) -> None:
+    """A few steps of the catalogue updater."""
     from sqlalchemy import text
 
     from app.catalogue.updater import run_once, steps
@@ -376,7 +382,7 @@ async def read_one_source(factory) -> None:
             logger.warning("The database is nearly full: no source is read")
             return
     plan = [s for s in steps() if s[0] not in ("gather", "derive")]
-    logger.info("Read: %s", await run_once([plan[int(utcnow().timestamp() // 900) % len(plan)]]))
+    logger.info("Read: %s", await run_once(due_sources(plan, utcnow().timestamp())))
 
 
 async def run_due(factory=None, seconds: float = 200) -> dict[str, str]:
@@ -384,7 +390,7 @@ async def run_due(factory=None, seconds: float = 200) -> dict[str, str]:
     from app.core.database import get_session_factory
 
     factory, out = factory or get_session_factory(), {}
-    for step in (*(s for _, s in STEPS), run_workflows, read_one_source):
+    for step in (*(s for _, s in STEPS), run_workflows, read_some_sources):
         try:
             await asyncio.wait_for(step(factory), seconds)
             out[step.__name__] = "ok"

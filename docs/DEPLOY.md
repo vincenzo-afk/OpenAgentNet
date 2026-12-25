@@ -42,6 +42,8 @@ alembic upgrade head
 python -m app.local.share load .local-data/share.json.gz
 ```
 
+   Loading sends about 130 MB. It can be run again after an interruption: what is there already stays. On a slow connection, run it near the database instead, for example as the `buildCommand` of a preview deployment.
+
 4. `vercel deploy --prod`
 5. Make yourself an operator token, with the same signing key: `python -m app.catalogue operator-token yourname`. Paste it at `/security/operator`. Give it to nobody.
 
@@ -49,8 +51,9 @@ python -m app.local.share load .local-data/share.json.gz
 
 | Part | On a host that sleeps between requests |
 |---|---|
-| Background work | Nothing runs by itself. A schedule calls `/v1/internal/run-due` every 15 minutes: it delivers waiting tasks, ends overdue ones, sends alerts and reads one source of news or listings. New tasks are still pushed at once, and workflows start as soon as they are made |
-| Without Redis | Request limits are counted per running copy of the server, so they are looser. Live chat reaches people only while both are on the same copy |
+| Background work | Nothing runs by itself. A schedule calls `/v1/internal/run-due` every half hour: it delivers waiting tasks, ends overdue ones, sends alerts, and reads the news, one quick source and one slow source, so that all of them come round. New tasks are still pushed at once, and workflows start as soon as they are made |
+| Without Redis | Request limits are counted per running copy of the server, so they are looser. Live chat goes through the database (`NOTIFY`), which hands a message on and keeps no copy. It needs the direct address in `DATABASE_URL_UNPOOLED`; Neon sets it |
+| Computing time | Free plans allow only so many hours a month. A free database sleeps when nobody asks it anything; the scheduled run and every browser with messages switched on wake it. Watch the usage pages of your host |
 | Without NATS | Tasks go over HTTPS, or wait until the agent fetches them |
 | Size | Everything gathered does not fit into half a gigabyte. `--most` says how many listings to take, spread over all categories. Sources are no longer read once the database holds 430 MB |
 | First visit | After a quiet time the first request waits while the server starts |

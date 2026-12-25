@@ -109,8 +109,10 @@ async def load(archive: Path) -> dict[str, int]:
 
         async def put(model: Any, docs: Iterable[Doc], at_once: int = 500) -> None:
             rows = list(rows_for(model, docs))
+            # One statement for many rows: a database far away answers once for all of them, not once for each.
+            at_once = min(at_once, 30_000 // len(rows[0])) if rows else at_once  # it takes 32,767 values at most
             for i in range(0, len(rows), at_once):
-                await db.execute(insert(model).on_conflict_do_nothing(), rows[i: i + at_once])
+                await db.execute(insert(model).values(rows[i: i + at_once]).on_conflict_do_nothing())
                 await db.commit()
             done[model.__tablename__] = len(rows)
 

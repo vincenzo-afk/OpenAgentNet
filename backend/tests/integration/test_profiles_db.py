@@ -63,3 +63,33 @@ async def test_a_network_agent_is_on_one_profile_and_vanishes_when_suspended(db)
     with pytest.raises(Refused, match="not on the network"):
         await store.link_agent("zz-ada", agent.id)
     assert (await db.execute(select(Agent.id).where(Agent.id == agent.id))).scalar_one() == agent.id
+
+
+async def test_messages_pass_between_two_processes_without_redis(db):  # noqa: F811
+    import asyncio
+    import json
+
+    from app.core import database
+    from app.profiles.relay import PostgresRelay
+
+    await database.close_connections()  # connections belong to one event loop
+    one, two, me = PostgresRelay(), PostgresRelay(), f"zz-{uuid.uuid4().hex[:8]}"
+    long = {"from": "zz-bob", "box": "x" * 24_000}
+    try:
+        assert await two.send(me, {"n": 0}) == 0  # nobody is there, and the sender is told so
+        async with one.listen(me) as take, one.listen(me) as also:
+            assert await two.send(me, long) == 1 and await two.send(f"{me}-other", long) == 0
+            assert json.loads(await take(5)) == long == json.loads(await also(5))
+            assert await take(0.2) is None
+        assert await two.send(me, long) == 0 and one._connection.is_closed() and not one._pieces
+
+        async with asyncio.timeout(60):
+            async with one.listen(me):
+                one._connection.terminate()  # as when the process slept too long
+                while await two.send(me, long):
+                    await asyncio.sleep(0.1)
+            async with one.listen(me) as take:  # and coming back works
+                await two.send(me, {"n": 1})
+                assert json.loads(await take(5)) == {"n": 1}
+    finally:
+        await database.close_connections()

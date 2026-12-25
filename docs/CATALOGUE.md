@@ -591,7 +591,7 @@ preview, in `backend/.local-data/profiles.json`. Migration 032 adds the public m
 
 ## Messages
 
-`/chat` connects two profiles. The browser encrypts, the server relays, and nothing is stored on the way:
+`/chat` connects two profiles. The browser encrypts, the server relays (through Redis, or through PostgreSQL notifications where there is no Redis), and nothing is stored on the way:
 
 1. Turning messages on makes a key pair in the browser. The private half cannot be exported; the public half goes on the profile.
 2. A message is sealed for the other person and posted. The server hands it to their open connection and forgets it.

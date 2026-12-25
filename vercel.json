@@ -9,7 +9,7 @@
     }
   },
   "schedules": {
-    "run-due": { "schedule": "*/15 * * * *", "path": "/v1/internal/run-due", "requestMethod": "GET" }
+    "run-due": { "schedule": "*/30 * * * *", "path": "/v1/internal/run-due", "requestMethod": "GET" }
   },
   "rewrites": [
     { "source": "/v1/(.*)", "destination": { "service": "backend" } },

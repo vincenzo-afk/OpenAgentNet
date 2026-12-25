@@ -87,10 +87,17 @@ async def test_one_failing_step_does_not_stop_the_others(monkeypatch):
     async def bad(_):
         raise RuntimeError
 
-    for name in ("run_workflows", "read_one_source"):
+    for name in ("run_workflows", "read_some_sources"):
         monkeypatch.setattr(workers, name, good)
     monkeypatch.setattr(workers, "STEPS", ((1, bad), (1, good)))
     assert await workers.run_due(object()) == {"bad": "RuntimeError", "good": "ok"} and len(seen) == 3
+
+
+def test_every_source_comes_round_and_the_news_every_time():
+    plan = [("announcements", True, None), *((f"q{n}", True, None) for n in range(3)), *((f"s{n}", False, None) for n in range(5))]
+    turns = [[s[0] for s in workers.due_sources(plan, 1800 * n)] for n in range(15)]
+    assert all(t[0] == "announcements" and len(t) == 3 for t in turns) and {n for t in turns for n in t} == {s[0] for s in plan}
+    assert [s[0] for s in workers.due_sources(plan[1:4], 0)] == ["q0"]
 
 
 async def test_the_schedule_needs_its_secret(monkeypatch):

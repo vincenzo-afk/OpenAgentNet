@@ -98,10 +98,10 @@ async def get_redis() -> Redis | RedisCluster:
 
 
 async def close_connections():
-    global _engine, _redis_client
+    global _engine, _session_factory, _redis_client
     if _engine:
         await _engine.dispose()
-        _engine = None
+        _engine = _session_factory = None  # the factory holds on to its engine
     if _redis_client:
         await _redis_client.close()
         _redis_client = None
