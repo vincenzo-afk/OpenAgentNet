@@ -751,6 +751,12 @@ class Smithery(Connector):
         }
 
 
+def first_sentence_line(text: str) -> str:
+    """The first line that says something: templates often open with a heading such as "Description"."""
+    lines = [re.sub(r"^[#>*\-\s]+|[*_`]+", "", ln).strip() for ln in text.splitlines()]
+    return next((ln for ln in lines if len(ln.split()) >= 5 or ln.endswith((".", "!", "?"))), "")
+
+
 class N8nTemplates(Connector):
     """Workflow templates from n8n's public template library (``api.n8n.io/api/templates``)."""
 
@@ -781,8 +787,7 @@ class N8nTemplates(Connector):
             return None
         nodes = [n.get("displayName") for n in entry.get("nodes") or [] if isinstance(n, dict) and n.get("displayName")]
         nodes = list(dict.fromkeys(nodes))
-        summary = (entry.get("description") or "").strip()
-        summary = summary.removeprefix("Quick overview").strip().split("\n")[0][:500] or name
+        summary = first_sentence_line(entry.get("description") or "")[:500] or name
         user = entry.get("user") or {}
         url = f"https://n8n.io/workflows/{wid}"
         text = (name + " " + " ".join(nodes)).lower()
@@ -1099,11 +1104,11 @@ class GitHubTopics(Connector):
                                     + "; ".join(failed[:5]))
 
     @classmethod
-    def map(cls, repo: dict[str, Any], topic: str) -> dict[str, Any] | None:
+    def map(cls, repo: dict[str, Any], topic: str, place: tuple[str, str] | None = None) -> dict[str, Any] | None:
         full = repo.get("full_name")
         if not full or repo.get("fork") or repo.get("archived") or repo.get("private"):
             return None
-        category, sub = cls.TOPICS[topic]
+        category, sub = place or cls.TOPICS[topic]
         spdx = ((repo.get("license") or {}).get("spdx_id") or "").lower()
         homepage = repo.get("homepage") or None
         return {
@@ -1170,13 +1175,24 @@ class NpmPackages(Connector):
                 offset += size
                 await asyncio.sleep(self.delay)
 
+    @staticmethod
+    def maker(name: str, username: str | None, repo: str | None) -> str | None:
+        """Who publishes a package. npm names the robot when a release is automated, so
+        that is replaced by the package's scope or the owner of its repository."""
+        if username and username.lower() not in ("github actions", "github-actions", "gitlab ci/cd"):
+            return username
+        if name.startswith("@"):
+            return name.split("/")[0].lstrip("@")
+        owner = re.match(r"https://(?:github|gitlab)\.com/([^/]+)/", repo or "")
+        return owner.group(1) if owner else None
+
     @classmethod
-    def map(cls, obj: dict[str, Any], keyword: str) -> dict[str, Any] | None:
+    def map(cls, obj: dict[str, Any], keyword: str, place: tuple[str, str] | None = None) -> dict[str, Any] | None:
         pkg = obj.get("package") or {}
         name = pkg.get("name")
         if not name or (obj.get("flags") or {}).get("deprecated") or (obj.get("flags") or {}).get("insecure"):
             return None
-        category, sub = cls.KEYWORDS[keyword]
+        category, sub = place or cls.KEYWORDS[keyword]
         links = pkg.get("links") or {}
         repo = links.get("repository") or ""
         repo = normalize_url(repo.removeprefix("git+")) if repo else None
@@ -1195,7 +1211,7 @@ class NpmPackages(Connector):
             "categories": [category],
             "subcategories": [sub],
             "summary": (pkg.get("description") or "").strip()[:500],
-            "publisher": ((pkg.get("publisher") or {}).get("username")) or name.split("/")[0].lstrip("@"),
+            "publisher": cls.maker(name, (pkg.get("publisher") or {}).get("username"), repo),
             "repo_url": repo,
             "website_url": homepage if homepage and homepage.startswith("https://") and homepage != repo else None,
             "package": {"npm": name},

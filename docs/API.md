@@ -538,6 +538,10 @@ reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in l
 (`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
 Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
 
+Endless lists: `GET /v1/catalogue/live`, `GET /v1/intel/papers/live` and `GET /v1/intel/news/live` gather the next
+batch from public sources. Pass the returned `cursor` back to continue; `null` means there is nothing more. See
+[CATALOGUE.md](CATALOGUE.md#endless-lists).
+
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
 
 News: `GET /v1/intel/announcements?kind=official|press&publisher=&q=&page=`.

@@ -92,6 +92,7 @@ All read endpoints are public and rate-limited (240/min per IP; submissions
 | `GET /v1/catalogue/categories` | All categories with counts |
 | `GET /v1/catalogue/categories/{slug}` | One category with its filters |
 | `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false`. When fewer than 24 listings match every detail (`exact_total`), listings containing the typed words follow them |
+| `GET /v1/catalogue/live` | The next batch gathered from public sources right now: `q`, `category`, `subcategory`, the same filters, and `cursor` from the previous answer (see [Endless lists](#endless-lists)) |
 | `GET /v1/catalogue/resources/{slug}` | Full resource page data |
 | `GET /v1/catalogue/suggest?q=` | Autocomplete (categories and resources) |
 | `GET /v1/catalogue/interpret?q=` | How a request is turned into filters |
@@ -109,6 +110,27 @@ AND-ed:
 
 Unknown filters, unknown values and wrong types return `400` rather than being
 silently ignored.
+
+### Endless lists
+
+Listing pages keep loading as the visitor scrolls. Saved listings come first. After
+them the site calls `GET /v1/catalogue/live`, which reads the next pages of these
+public APIs and saves what is new:
+
+GitHub, GitLab, Hugging Face (models, datasets, Spaces), MCP Registry, n8n, npm,
+crates.io, Open VSX and Apify.
+
+- Which sources are read depends on the category and the search words (`LOOKUPS` in
+  `app/catalogue/live.py`). At most three are read per batch.
+- The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
+  to continue; it is `null` when every source has run out.
+- When a source asks for a pause, it is left alone until the time it gave. If all of
+  them are pausing, `retry_after` says how many seconds to wait.
+- Source pages are cached for 15 minutes, and the route is rate-limited per IP.
+
+Papers continue the same way from arXiv (`/v1/intel/papers/live`), and community news
+from Hacker News and DEV (`/v1/intel/news/live`, not stored). Releases and hackathons
+end when the saved ones have been shown.
 
 ## Phases 3–5 (freshness, coverage, discovery)
 

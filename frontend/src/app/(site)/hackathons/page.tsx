@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, Pager, SearchForm } from "@/components/intel/Pager";
-import { EventItem } from "@/components/intel/Rows";
+import { Chips, MoreFilters, Pager, SearchForm } from "@/components/intel/Pager";
+import { Endless } from "@/components/site/Endless";
 import { first, getEvents, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 export default async function HackathonsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const view = first(params.view) || "upcoming";
-  const data = await getEvents(
-    qs(params, ["q", "country", "city", "format", "students", "individuals", "beginner", "free", "organizer", "organizer_type", "theme", "min_prize", "page"], { view }),
-  );
+  const keep = ["q", "country", "city", "format", "students", "individuals", "beginner", "free", "organizer", "organizer_type", "theme", "min_prize"];
+  const data = await getEvents(qs(params, [...keep, "page"], { view }));
+  const path = `/intel/hackathons${qs(params, keep, { view })}`;
   if (!data) return <Unavailable />;
   const p = { ...params, view };
   return (
@@ -41,6 +41,7 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
         options={[["upcoming", "Upcoming and running"], ["active", "Running now"], ["closing-soon", "Registration closing in 7 days"], ["new", "Recently announced"], ["past", "Past"]]}
       />
       <SearchForm base="/hackathons" params={p} placeholder="Technology, theme, place or organiser" keep={["view"]} />
+      <MoreFilters active={["format", "organizer_type", "students", "individuals", "beginner", "free"].filter((k) => first(params[k])).length}>
       <Chips base="/hackathons" params={p} name="format" allLabel="Any format" options={[["online", "Online"], ["offline", "In person"], ["hybrid", "Hybrid"]]} />
       <Chips
         base="/hackathons"
@@ -53,19 +54,24 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
       <Chips base="/hackathons" params={p} name="individuals" allLabel="Teams or solo" options={[["true", "Solo entries allowed"]]} />
       <Chips base="/hackathons" params={p} name="beginner" allLabel="Any level" options={[["true", "Beginner-friendly"]]} />
       <Chips base="/hackathons" params={p} name="free" allLabel="Free or paid" options={[["true", "Free to enter"]]} />
-      {data.items.length ? (
-        <ul className="s-feed">
-          {data.items.map((e) => (
-            <EventItem key={e.slug} e={e} />
-          ))}
-        </ul>
-      ) : (
-        <p className="s-empty">
-          No events here yet. Organisers can <Link href="/hackathons/submit">list one</Link>; every listing is checked against
-          its official page.
-        </p>
-      )}
-      <Pager base="/hackathons" params={p} page={data.page} pages={pages(data)} />
+      </MoreFilters>
+      <Endless
+        key={path}
+        kind="events"
+        initial={data.items}
+        page={data.page}
+        pages={pages(data)}
+        more={path}
+        empty={
+          <p className="s-empty">
+            No events here yet. Organisers can <Link href="/hackathons/submit">list one</Link>; every listing is checked
+            against its official page.
+          </p>
+        }
+      />
+      <noscript>
+        <Pager base="/hackathons" params={p} page={data.page} pages={pages(data)} />
+      </noscript>
       <p className="s-muted">
         <a href="/feeds/hackathons.ics" className="s-link">
           Calendar of upcoming events (.ics)

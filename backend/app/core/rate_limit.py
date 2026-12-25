@@ -20,11 +20,14 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/catalogue/claims": (20, 3600),  # 20/hour: each verify fetches up to two URLs
     "/v1/catalogue/publisher/": (60, 3600),  # 60/hour: publisher edits
     "/v1/catalogue/events": (120, 60),  # 120/min per IP: anonymous click events
+    "/v1/catalogue/live": (60, 60),  # 60/min per IP: each uncached call reads up to three outside sources
     "/v1/catalogue": (240, 60),  # 240/min per IP: public catalogue search and pages
     "/v1/intel/submit/account-link": (5, 3600),
     "/v1/intel/submit/prompt-edits": (20, 3600),  # 20/hour: author revisions  # 5/hour per IP: each one sends an email
     "/v1/intel/submit": (10, 3600),  # 10/hour: prompts, events and reports wait for moderation
     "/v1/intel/account": (60, 60),  # 60/min per IP: token guesses are pointless (256-bit) but cheap to cap
+    "/v1/intel/news/live": (60, 60),
+    "/v1/intel/papers/live": (20, 60),  # arXiv takes one request every three seconds
     "/v1/intel": (240, 60),  # 240/min per IP: papers, feeds, trends, prompts, events
     "/v1/auth/token": (30, 60),  # 30/min key sign-ins
     "/v1/discovery/search": (200, 60),  # 200/min

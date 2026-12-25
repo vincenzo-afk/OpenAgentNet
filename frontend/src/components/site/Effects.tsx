@@ -188,7 +188,14 @@ export function AgentField({ density = 1 }: { density?: number }) {
       pulses = [];
     };
 
-    const draw = () => {
+    let last = 0;
+    const draw = (at = 0) => {
+      // 30 frames a second is enough for a slow drift and halves the work.
+      if (running && at - last < 30) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      last = at;
       ctx.clearRect(0, 0, w, h);
       const mx = mouse.x;
       const my = mouse.y;

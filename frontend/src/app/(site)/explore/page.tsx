@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
-import { ResourceGrid } from "@/components/catalogue/ResourceCard";
+import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { getCategories, searchResources, type Params } from "@/lib/catalogue";
+import { endlessPaths, getCategories, searchResources, type Params } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
   title: "Explore the AI ecosystem — OpenAgentNet",
@@ -19,7 +19,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
   const searching = Boolean(q) || Object.keys(params).some((k) => /^(f|min|max)\./.test(k));
-  const [cats, results] = await Promise.all([getCategories(), searching ? searchResources(params) : null]);
+  const [cats, results] = await Promise.all([getCategories(), searchResources(searching ? params : { sort: "newest" })]);
+  const { key, more, live } = endlessPaths(searching ? params : { sort: "newest" });
 
   return (
     <div className="s-page">
@@ -55,16 +56,26 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <section aria-label="Search results">
           <Interpretation result={results} base="/explore" q={q} />
           <SortBar base="/explore" params={params} total={results.total} />
-          {results.items.length ? (
-            <ClickTracker q={q}>
-              <ResourceGrid items={results.items} />
-            </ClickTracker>
-          ) : (
-            <p className="s-empty">
-              Nothing found. Try fewer words, or <Link href="/explore/submit">suggest a resource</Link>.
-            </p>
-          )}
-          <Pagination base="/explore" params={params} page={results.page} pages={results.pages} />
+          <ClickTracker q={q}>
+            <Endless
+              key={key}
+              kind="cards"
+              initial={results.items}
+              page={results.page}
+              pages={results.pages}
+              more={more}
+              live={live}
+              empty={
+                <p className="s-empty">
+                  Nothing found, here or at the sources. Try fewer words, or{" "}
+                  <Link href="/explore/submit">suggest a resource</Link>.
+                </p>
+              }
+            />
+          </ClickTracker>
+          <noscript>
+            <Pagination base="/explore" params={params} page={results.page} pages={results.pages} />
+          </noscript>
         </section>
       )}
 
@@ -109,6 +120,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             );
           })}
         </div>
+      )}
+
+      {!searching && results && results.items.length > 0 && (
+        <section aria-labelledby="everything" className="s-everything">
+          <h2 id="everything">Everything, newest first</h2>
+          <Endless key={key} kind="cards" initial={results.items} page={results.page} pages={results.pages} more={more} live={live} />
+        </section>
       )}
     </div>
   );

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips, Pager } from "@/components/intel/Pager";
 import { FollowButton } from "@/components/intel/Tracking";
-import { day, first, getAnnouncements, pages, type Search } from "@/lib/intel";
+import { Endless } from "@/components/site/Endless";
+import { first, getAnnouncements, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
   title: "Announcements from AI publishers — OpenAgentNet",
@@ -29,18 +30,18 @@ export default async function AnnouncementsPage({ searchParams }: Props) {
       </section>
       <Chips base="/announcements" params={params} name="publisher" allLabel="Every publisher" options={data.publishers.map((p) => [p, p])} />
       {publisher && <FollowButton kind="publisher" value={publisher} label={`Follow ${publisher}`} />}
-      <ul className="s-feed">
-        {data.items.map((a) => (
-          <li key={a.url}>
-            <a className="s-link" href={a.url} rel="noopener noreferrer" target="_blank">{a.title}</a>
-            <p className="s-muted">
-              {a.publisher} · {a.published_at ? day(a.published_at) : `seen ${day(a.discovered_at)}`}
-            </p>
-          </li>
-        ))}
-        {data.items.length === 0 && <li className="s-empty">Nothing recorded yet.</li>}
-      </ul>
-      <Pager base="/announcements" params={params} page={data.page} pages={pages(data)} />
+      <Endless
+        key={publisher}
+        kind="news"
+        initial={data.items}
+        page={data.page}
+        pages={pages(data)}
+        more={`/intel/announcements${qs(params, ["publisher", "q"], { kind: "official" })}`}
+        empty={<p className="s-empty">Nothing recorded yet.</p>}
+      />
+      <noscript>
+        <Pager base="/announcements" params={params} page={data.page} pages={pages(data)} />
+      </noscript>
     </div>
   );
 }

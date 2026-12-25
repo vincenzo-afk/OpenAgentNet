@@ -13,6 +13,7 @@ import asyncio
 import logging
 import os
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -192,6 +193,44 @@ class ArxivConnector:
                 break
             await asyncio.sleep(self.delay * 2 * attempt)
         raise SourceUnavailable(f"arxiv: {error}")
+
+
+_arxiv_turn = asyncio.Lock()
+_arxiv_last = 0.0
+
+
+async def older(q: str = "", topic: str | None = None, before: str | None = None, size: int = 40,
+                client: httpx.AsyncClient | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    """Papers submitted before a moment, straight from arXiv, and the moment the next page starts at.
+
+    Paging by date instead of by offset reaches as far back as arXiv goes. Requests
+    take turns, three seconds apart, as the API asks.
+    """
+    global _arxiv_last
+    parts = ["(" + " OR ".join(f"cat:{c}" for c in DEFAULT_ARXIV_CATEGORIES) + ")"]
+    parts += [f"all:{w}" for w in re.findall(r"[a-z0-9][a-z0-9-]*", q.lower())[:8]]
+    if topic:
+        _, cats, words = TOPICS[topic]
+        parts.append("(" + " OR ".join([f"cat:{c}" for c in cats] + [f'abs:"{w}"' for w in words[:5]]) + ")")
+    at = _dt(before) or _now()
+    parts.append(f"submittedDate:[199101010000 TO {at.astimezone(UTC):%Y%m%d%H%M}]")
+    connector = ArxivConnector(client)
+    async with _arxiv_turn:
+        await asyncio.sleep(max(0.0, _arxiv_last + connector.delay - time.monotonic()))
+        try:
+            resp = await connector._page({"search_query": " AND ".join(parts), "sortBy": "submittedDate",
+                                          "sortOrder": "descending", "start": 0, "max_results": size})
+        finally:
+            _arxiv_last = time.monotonic()
+            if client is None:
+                await connector.client.aclose()
+    found = parse_arxiv(resp.text)
+    last = min((p["published_at"] for p in found if p["published_at"]), default=None)
+    if len(found) < size or last is None:
+        return found, None
+    if last >= at - timedelta(minutes=1):  # a full page inside one minute: step past it
+        last = at - timedelta(minutes=1)
+    return found, last.isoformat()
 
 
 def _search_text(p: dict[str, Any]) -> str:

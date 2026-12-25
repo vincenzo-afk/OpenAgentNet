@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { label, pageHref, toggleHref, type Facet, type Params, type SearchResult } from "@/lib/catalogue";
+import { FilterDrawer } from "@/components/catalogue/FilterDrawer";
+import { heading, pageHref, toggleHref, type Facet, type Params, type SearchResult } from "@/lib/catalogue";
 
 const SORTS = [
   ["relevance", "Relevance"],
@@ -14,9 +15,24 @@ function selected(params: Params, key: string): string[] {
   return Array.isArray(v) ? v : v ? [v] : [];
 }
 
+const SHOWN = 6;
+
+function Option({ base, params, k, o, text, count }: { base: string; params: Params; k: string; o: string; text: string; count?: number }) {
+  const on = selected(params, k).includes(o);
+  return (
+    <li>
+      <Link href={toggleHref(base, params, k, o)} className={on ? "is-on" : ""} aria-pressed={on} rel="nofollow" scroll={false}>
+        <span>{text}</span>
+        {count !== undefined && <small>{count.toLocaleString()}</small>}
+      </Link>
+    </li>
+  );
+}
+
 /**
  * Filters for one category, as plain links: they work without JavaScript, every
- * combination is a shareable URL, and crawlers can follow them.
+ * combination is a shareable URL, and crawlers can follow them. Yes/no filters
+ * share one group, and groups that could not narrow anything down are left out.
  */
 export function FacetPanel({
   base,
@@ -29,20 +45,68 @@ export function FacetPanel({
   params: Params;
   counts?: SearchResult["facets"];
 }) {
+  const active = Object.keys(params).filter((k) => /^(f|min|max)\./.test(k)).reduce((n, k) => n + selected(params, k).length, 0);
+  const usable = (f: Facet, options: string[]) => {
+    const c = counts?.[f.key] || {};
+    // Hide options no result has, unless the user selected them.
+    return counts ? options.filter((o) => selected(params, `f.${f.key}`).includes(o) || (c[o] || 0) > 0) : options;
+  };
+  const yes = facets.filter((f) => f.type === "bool" && usable(f, ["true"]).length);
+  const lists = facets
+    .filter((f) => f.type !== "bool" && f.type !== "range")
+    .map((f) => ({ f, options: usable(f, f.options || []) }))
+    .filter(({ f, options }) => selected(params, `f.${f.key}`).length || options.some((o) => o !== "unknown"));
+  const ranges = facets.filter((f) => f.type === "range");
   return (
-    <aside className="s-facets" aria-label="Filters">
-      {facets.map((f) => {
+    <FilterDrawer
+      active={active}
+      clear={
+        <Link href={base} className="s-link" rel="nofollow" scroll={false}>
+          Clear filters
+        </Link>
+      }
+    >
+      {lists.map(({ f, options }, i) => {
         const key = `f.${f.key}`;
-        const on = selected(params, key);
-        if (f.type === "range") {
-          const min = selected(params, `min.${f.key}`)[0] || "";
-          const max = selected(params, `max.${f.key}`)[0] || "";
-          return (
-            <form key={f.key} method="get" action={base} className="s-facet s-facet-range">
-              <h4>
-                {f.label}
-                {f.unit && <small> ({f.unit})</small>}
-              </h4>
+        const c = counts?.[f.key] || {};
+        const sorted = counts ? [...options].sort((x, y) => (c[y] || 0) - (c[x] || 0)) : options;
+        const item = (o: string) => (
+          <Option key={o} base={base} params={params} k={key} o={o} text={o === "unknown" ? "Not stated" : heading(o)} count={counts ? c[o] || 0 : undefined} />
+        );
+        const rest = sorted.slice(SHOWN);
+        return (
+          <details key={f.key} className="s-facet" open={i < 4 || selected(params, key).length > 0}>
+            <summary>{f.label}</summary>
+            <ul>{sorted.slice(0, SHOWN).map(item)}</ul>
+            {rest.length > 0 && (
+              <details className="s-facet-rest" open={rest.some((o) => selected(params, key).includes(o))}>
+                <summary>{rest.length} more</summary>
+                <ul>{rest.map(item)}</ul>
+              </details>
+            )}
+          </details>
+        );
+      })}
+      {yes.length > 0 && (
+        <details className="s-facet" open>
+          <summary>Features</summary>
+          <ul>
+            {yes.map((f) => (
+              <Option key={f.key} base={base} params={params} k={`f.${f.key}`} o="true" text={f.label} count={counts ? counts[f.key]?.true || 0 : undefined} />
+            ))}
+          </ul>
+        </details>
+      )}
+      {ranges.map((f) => {
+        const min = selected(params, `min.${f.key}`)[0] || "";
+        const max = selected(params, `max.${f.key}`)[0] || "";
+        return (
+          <details key={f.key} className="s-facet s-facet-range" open={Boolean(min || max)}>
+            <summary>
+              {f.label}
+              {f.unit && ` (${f.unit})`}
+            </summary>
+            <form method="get" action={base}>
               {Object.entries(params).map(([k, v]) =>
                 k === `min.${f.key}` || k === `max.${f.key}` || k === "page"
                   ? null
@@ -57,36 +121,10 @@ export function FacetPanel({
                 <button type="submit">Apply</button>
               </div>
             </form>
-          );
-        }
-        const options = f.type === "bool" ? ["true"] : f.options || [];
-        const c = counts?.[f.key] || {};
-        // Hide options no result has, unless the user selected them.
-        const visible = counts ? options.filter((o) => on.includes(o) || (c[o] || 0) > 0) : options;
-        if (visible.length === 0) return null;
-        return (
-          <div key={f.key} className="s-facet">
-            <h4>{f.label}</h4>
-            <ul>
-              {visible.map((o) => (
-                <li key={o}>
-                  <Link
-                    href={toggleHref(base, params, key, o)}
-                    className={on.includes(o) ? "is-on" : ""}
-                    aria-pressed={on.includes(o)}
-                    rel="nofollow"
-                    scroll={false}
-                  >
-                    <span>{f.type === "bool" ? "Yes" : label(o)}</span>
-                    {counts && <small>{c[o] || 0}</small>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          </details>
         );
       })}
-    </aside>
+    </FilterDrawer>
   );
 }
 
@@ -94,7 +132,7 @@ export function SortBar({ base, params, total }: { base: string; params: Params;
   const current = selected(params, "sort")[0] || "relevance";
   return (
     <div className="s-sortbar">
-      <p className="s-count">{total.toLocaleString()} results</p>
+      <p className="s-count">{total.toLocaleString()} saved, more gathered as you scroll</p>
       <nav aria-label="Sort">
         {SORTS.map(([value, text]) => {
           const qs = new URLSearchParams();

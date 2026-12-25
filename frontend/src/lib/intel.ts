@@ -354,8 +354,8 @@ export interface AnnouncementRow {
   publisher: string;
   title: string;
   url: string;
-  kind?: "official" | "press";
-  feed_url: string;
+  kind?: "official" | "press" | "community";
+  feed_url?: string;
   published_at: string | null;
   discovered_at: string;
 }

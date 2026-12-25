@@ -13,11 +13,12 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import extras, service
 from app.catalogue.identity import VERIFICATION_CHECKS, normalize_url
-from app.catalogue.query import parse_query
+from app.catalogue.query import parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_
 from app.core.dependencies import get_db_session, require_scope
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
@@ -129,6 +130,38 @@ async def search_resources(
 
         await insights.log_search(db, q.strip(), category, result["total"])
     return result
+
+
+@router.get("/live")
+async def live_batch(
+    request: Request,
+    db: DB,
+    q: Annotated[str, Query(max_length=200)] = "",
+    category: str | None = None,
+    subcategory: str | None = None,
+    cursor: Annotated[str, Query(max_length=6000)] = "",
+) -> dict[str, Any]:
+    """The next batch read from public sources now. New listings are saved; ``cursor`` continues the scroll."""
+    from app.catalogue import live
+
+    if category and category not in BY_SLUG:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown category '{category}'")
+    filters, ranges = parse_facet_params(list(request.query_params.multi_items()), category)
+    try:
+        batch = await live.gather(category, typed_words(q), cursor)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    items: dict[str, dict[str, Any]] = {}
+    for record in batch.pop("records"):
+        try:
+            async with db.begin_nested():
+                r, _ = await service.upsert(db, record)
+        except (ValueError, TypeError, IntegrityError):  # a bad record, or another visitor saved it first
+            continue
+        if not r.hidden and live.fits(r, subcategory, filters, ranges):
+            items[r.slug] = service.card(r)
+    await db.commit()
+    return {**batch, "items": list(items.values())}
 
 
 @router.get("/interpret")

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatCount, label, type ResourceCard as Card } from "@/lib/catalogue";
+import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
 
 const HIGHLIGHT_KEYS = ["parameters_b", "context_window", "transports", "surfaces", "platform", "hardware", "tasks"];
 
@@ -10,7 +10,7 @@ function highlight(attrs: Record<string, unknown>): string[] {
     if (v === undefined || v === null) continue;
     if (key === "parameters_b") out.push(`${v}B params`);
     else if (key === "context_window") out.push(`${formatCount(Number(v))} ctx`);
-    else if (Array.isArray(v)) out.push(...v.slice(0, 2).map(String));
+    else if (Array.isArray(v)) out.push(...v.slice(0, 2).map((x) => heading(String(x))));
     if (out.length >= 3) break;
   }
   return out.slice(0, 3);
@@ -22,7 +22,12 @@ export function popularityText(r: Card): string | null {
   const unit: Record<string, string> = {
     huggingface: "downloads",
     "huggingface-datasets": "downloads",
-    npm: "downloads / month",
+    npm: "downloads a month",
+    "huggingface-spaces": "likes",
+    gitlab: "GitLab stars",
+    crates: "downloads in 90 days",
+    "open-vsx": "downloads",
+    apify: "users",
     smithery: "uses",
     "n8n-templates": "views",
   };
@@ -31,34 +36,62 @@ export function popularityText(r: Card): string | null {
   return null;
 }
 
+const SOURCES: Record<string, string> = {
+  huggingface: "Hugging Face",
+  "huggingface-trending": "Hugging Face",
+  "huggingface-datasets": "Hugging Face",
+  "huggingface-datasets-trending": "Hugging Face",
+  "huggingface-spaces": "Hugging Face Spaces",
+  github: "GitHub",
+  "github-new": "GitHub",
+  gitlab: "GitLab",
+  "mcp-registry": "MCP Registry",
+  "mcp-registry-recent": "MCP Registry",
+  "n8n-templates": "n8n",
+  "open-vsx": "Open VSX",
+  crates: "crates.io",
+  editorial: "Our editors",
+  community: "Community",
+};
+
 export function ResourceCard({ r }: { r: Card }) {
   const pop = popularityText(r);
-  const chips = highlight(r.attributes);
+  const facts = [
+    ...(r.license_class && r.license_class !== "unknown" ? [heading(r.license_class)] : []),
+    ...(r.pricing !== "unknown" ? [heading(r.pricing)] : []),
+    ...highlight(r.attributes),
+  ].slice(0, 4);
   return (
-    <Link href={`/r/${r.slug}`} className="s-res" data-hover>
-      <div className="s-res-top">
-        <span className="s-res-type">{r.resource_type.replace(/-/g, " ")}</span>
-        {r.maintenance_status === "archived" && <span className="s-res-flag">archived</span>}
-        {r.network_agent_id && <span className="s-res-flag is-net">network agent</span>}
+    <Link href={`/r/${r.slug}`} prefetch={false} className="s-res" data-hover>
+      <div className="s-res-title">
+        {/* The initial shows until the logo arrives, and stays if it never does. */}
+        <span className="s-res-logo" aria-hidden>
+          {(r.name.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase()}
+          {r.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element -- served by GitHub, never mirrored
+            <img src={r.logo_url} alt="" width={40} height={40} loading="lazy" />
+          )}
+        </span>
+        <div>
+          <h3>{r.name}</h3>
+          <p className="s-res-pub">
+            {heading(r.resource_type)}
+            {r.publisher && ` · ${r.publisher}`}
+          </p>
+        </div>
       </div>
-      <h3>
-        {r.logo_url && (
-          // eslint-disable-next-line @next/next/no-img-element -- served by GitHub, never mirrored
-          <img src={r.logo_url} alt="" width={22} height={22} loading="lazy" className="s-res-logo" />
-        )}
-        {r.name}
-      </h3>
-      {r.publisher && <p className="s-res-pub">{r.publisher}</p>}
       <p className="s-res-sum">{r.summary}</p>
-      <div className="s-res-meta">
-        <span>{label(r.license_class)}</span>
-        {r.pricing !== "unknown" && <span>{r.pricing}</span>}
-        {chips.map((c) => (
-          <span key={c}>{c}</span>
-        ))}
-      </div>
+      {(facts.length > 0 || r.maintenance_status === "archived" || r.network_agent_id) && (
+        <div className="s-res-meta">
+          {r.maintenance_status === "archived" && <span className="is-flag">Archived</span>}
+          {r.network_agent_id && <span className="is-flag">Network agent</span>}
+          {facts.map((c) => (
+            <span key={c}>{c}</span>
+          ))}
+        </div>
+      )}
       <div className="s-res-foot">
-        <span title="Where this information comes from">{label(r.information_status)}</span>
+        <span title={label(r.information_status)}>{SOURCES[r.source] ?? label(r.source)}</span>
         {pop && <span>{pop}</span>}
       </div>
     </Link>

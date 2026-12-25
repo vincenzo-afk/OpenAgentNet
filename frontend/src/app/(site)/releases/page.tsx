@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips, Pager } from "@/components/intel/Pager";
-import { ReleaseItem } from "@/components/intel/Rows";
+import { Endless } from "@/components/site/Endless";
 import { first, getReleases, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
@@ -15,7 +15,10 @@ type Props = { searchParams: Promise<Search> };
 export default async function ReleasesPage({ searchParams }: Props) {
   const params = await searchParams;
   const days = first(params.days) || "30";
-  const data = await getReleases(qs(params, ["category", "flag", "prereleases", "publisher", "page"], { days, latest: first(params.every) === "true" ? undefined : "true" }));
+  const extra = { days, latest: first(params.every) === "true" ? undefined : "true" };
+  const keep = ["category", "flag", "prereleases", "publisher"];
+  const data = await getReleases(qs(params, [...keep, "page"], extra));
+  const path = `/intel/releases${qs(params, keep, extra)}`;
   if (!data) return <Unavailable />;
   const p = { ...params, days };
   return (
@@ -55,16 +58,18 @@ export default async function ReleasesPage({ searchParams }: Props) {
       />
       <Chips base="/releases" params={p} name="every" allLabel="Latest per project" options={[["true", "Every release"]]} />
       <Chips base="/releases" params={p} name="prereleases" allLabel="Stable only" options={[["true", "Include pre-releases"]]} />
-      {data.items.length ? (
-        <ul className="s-feed">
-          {data.items.map((r) => (
-            <ReleaseItem key={r.id} r={r} />
-          ))}
-        </ul>
-      ) : (
-        <p className="s-empty">No releases in this window. Releases are collected with <code>python -m app.catalogue releases</code>.</p>
-      )}
-      <Pager base="/releases" params={p} page={data.page} pages={pages(data)} />
+      <Endless
+        key={path}
+        kind="releases"
+        initial={data.items}
+        page={data.page}
+        pages={pages(data)}
+        more={path}
+        empty={<p className="s-empty">No releases in this window. Try a longer one.</p>}
+      />
+      <noscript>
+        <Pager base="/releases" params={p} page={data.page} pages={pages(data)} />
+      </noscript>
       <p className="s-muted">
         Follow resources from their pages to see their releases on <a href="/following" className="s-link">Following</a>, or
         subscribe to the <a href="/feeds/releases.xml" className="s-link">releases Atom feed</a>.

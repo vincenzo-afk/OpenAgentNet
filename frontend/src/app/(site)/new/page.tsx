@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Chips, Pager, SearchForm } from "@/components/intel/Pager";
-import { PaperRow, ReleaseItem } from "@/components/intel/Rows";
-import { day, first, getFeed, pages, qs, type FeedItem, type PaperCard, type ReleaseRow, type Search } from "@/lib/intel";
+import { Endless } from "@/components/site/Endless";
+import { day, first, getFeed, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
   title: "New this week in AI — OpenAgentNet",
@@ -35,28 +34,6 @@ const CATS: [string, string][] = [
   ["local-inference", "Local inference"],
 ];
 
-function ResourceItem({ r }: { r: FeedItem }) {
-  return (
-    <li className="s-feed-item">
-      <Link href={`/r/${r.slug}`} className="s-feed-title">
-        {r.name}
-      </Link>
-      <p className="s-muted">
-        {r.resource_type.replace(/-/g, " ")}
-        {r.publisher && ` · ${r.publisher}`} · source: {r.source}
-      </p>
-      <p className="s-muted">
-        {r.feed_kind === "updated"
-          ? `New version ${r.version ?? ""} seen ${day(r.version_seen_at)}`
-          : r.feed_kind === "newly-listed"
-            ? `Released ${day(r.released_at)}, first listed here ${day(r.discovered_at)}`
-            : `Released ${day(r.released_at)}`}
-      </p>
-      {r.summary && <p>{r.summary}</p>}
-    </li>
-  );
-}
-
 export default async function NewPage({ searchParams }: Props) {
   const params = await searchParams;
   const view = first(params.view) || "released";
@@ -65,6 +42,7 @@ export default async function NewPage({ searchParams }: Props) {
     qs(params, ["category", "source", "publisher", "license_class", "pricing", "q", "sort", "page"], { view, window }),
   );
   if (!data) return <Unavailable />;
+  const path = `/intel/new${qs(params, ["category", "source", "publisher", "license_class", "pricing", "q", "sort"], { view, window })}`;
   const p = { ...params, view, window };
   return (
     <div className="s-page">
@@ -88,22 +66,18 @@ export default async function NewPage({ searchParams }: Props) {
         </>
       )}
       {view !== "releases" && <SearchForm base="/new" params={p} placeholder="Search recent items" keep={["view", "window", "category"]} />}
-      {data.items.length ? (
-        <ul className="s-feed">
-          {data.items.map((item) =>
-            view === "papers" ? (
-              <PaperRow key={(item as PaperCard).slug} p={item as PaperCard} />
-            ) : view === "releases" ? (
-              <ReleaseItem key={(item as ReleaseRow).id} r={item as ReleaseRow} />
-            ) : (
-              <ResourceItem key={(item as FeedItem).slug} r={item as FeedItem} />
-            ),
-          )}
-        </ul>
-      ) : (
-        <p className="s-empty">Nothing in this window yet.</p>
-      )}
-      <Pager base="/new" params={p} page={data.page} pages={pages(data)} />
+      <Endless
+        key={path}
+        kind={view === "papers" ? "papers" : view === "releases" ? "releases" : "recent"}
+        initial={data.items}
+        page={data.page}
+        pages={pages(data)}
+        more={path}
+        empty={<p className="s-empty">Nothing in this window yet.</p>}
+      />
+      <noscript>
+        <Pager base="/new" params={p} page={data.page} pages={pages(data)} />
+      </noscript>
     </div>
   );
 }

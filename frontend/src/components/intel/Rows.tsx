@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { day, PHASE_TEXT, type EventCard, type PaperCard, type ReleaseRow } from "@/lib/intel";
+import { heading } from "@/lib/catalogue";
+import { ago, day, PHASE_TEXT, type AnnouncementRow, type EventCard, type FeedItem, type PaperCard, type ReleaseRow } from "@/lib/intel";
 
 export function PaperRow({ p }: { p: PaperCard }) {
   return (
@@ -38,6 +39,19 @@ export function Flags({ flags }: { flags: string[] }) {
   );
 }
 
+/** Release notes are Markdown; a short excerpt reads better without its marks. */
+function plainNotes(text: string): string {
+  return text
+    .replace(/<!--[\s\S]*?(-->|$)/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(^|\s)#{1,6}\s+/g, "$1")
+    .replace(/(^|\s)[-*+]\s+/g, "$1· ")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^ ?· /, "")
+    .trim();
+}
+
 export function ReleaseItem({ r }: { r: ReleaseRow }) {
   return (
     <li className="s-feed-item">
@@ -58,7 +72,7 @@ export function ReleaseItem({ r }: { r: ReleaseRow }) {
         {r.title && r.title !== r.tag && ` · ${r.title}`}
       </p>
       <Flags flags={r.flags} />
-      {r.excerpt && <p>{r.excerpt}</p>}
+      {r.excerpt && <p>{plainNotes(r.excerpt)}</p>}
     </li>
   );
 }
@@ -79,6 +93,44 @@ export function EventItem({ e }: { e: EventCard }) {
         {e.ends_at && <>Ends {day(e.ends_at)}. </>}
         {e.prize && <>Prize: {e.prize}</>}
       </p>
+    </li>
+  );
+}
+
+const NEWS_TAG: Record<string, string> = { press: "Press", community: "Community" };
+
+export function NewsRow({ a }: { a: AnnouncementRow }) {
+  return (
+    <li className="s-feed-item">
+      <a className="s-feed-title" href={a.url} rel="noopener noreferrer" target="_blank">
+        {a.title}
+      </a>
+      <p className="s-muted">
+        {a.publisher} · {a.published_at ? ago(a.published_at) : `seen ${ago(a.discovered_at)}`}{" "}
+        <span className="s-tag">{NEWS_TAG[a.kind ?? ""] ?? "Official"}</span>
+      </p>
+    </li>
+  );
+}
+
+export function RecentItem({ r }: { r: FeedItem }) {
+  return (
+    <li className="s-feed-item">
+      <Link href={`/r/${r.slug}`} className="s-feed-title">
+        {r.name}
+      </Link>
+      <p className="s-muted">
+        {heading(r.resource_type)}
+        {r.publisher && ` · ${r.publisher}`} · source: {r.source}
+      </p>
+      <p className="s-muted">
+        {r.feed_kind === "updated"
+          ? `New version ${r.version ?? ""} seen ${day(r.version_seen_at)}`
+          : r.feed_kind === "newly-listed"
+            ? `Released ${day(r.released_at)}, first listed here ${day(r.discovered_at)}`
+            : `Released ${day(r.released_at)}`}
+      </p>
+      {r.summary && <p>{r.summary}</p>}
     </li>
   );
 }

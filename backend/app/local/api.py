@@ -16,7 +16,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
-from app.catalogue import extras, insights, security, service
+from app.api.v1.intel import _arxiv, community_news
+from app.catalogue import extras, insights, live, security, service
 from app.catalogue.identity import VERIFICATION_CHECKS, slugify
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
@@ -175,6 +176,27 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
                              for x in (v if isinstance(v, list) else [v]) if x is not None)
                 result["facets"][f.key] = dict(c)
     return result
+
+
+@app.get("/v1/catalogue/live")
+async def live_batch(request: Request, q: str = "", category: str | None = None, subcategory: str | None = None,
+                     cursor: str = "") -> dict[str, Any]:
+    if category and category not in BY_SLUG:
+        raise _404()
+    filters, ranges = parse_facet_params(list(request.query_params.multi_items()), category)
+    try:
+        batch = await live.gather(category, typed_words(q), cursor)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    items: dict[str, dict[str, Any]] = {}
+    for record in batch.pop("records"):
+        try:
+            r = store.upsert(record)
+        except (ValueError, TypeError):
+            continue
+        if live.fits(r, subcategory, filters, ranges):
+            items[r.slug] = card(r)
+    return {**batch, "items": list(items.values())}
 
 
 @app.get("/v1/catalogue/interpret")
@@ -497,6 +519,18 @@ async def list_papers(q: str = "", topic: str | None = None, author: str | None 
                       sort: str = "newest", page: int = 1) -> dict[str, Any]:
     return _paper_page(_papers(q, topic, author, has_code, paper_type, since_days, min_citations, institution, venue,
                                new_code, sort), page)
+
+
+@app.get("/v1/intel/papers/live")
+async def older_papers(q: str = "", topic: str | None = None, cursor: str = "") -> dict[str, Any]:
+    if topic and topic not in papers.TOPICS:
+        raise HTTPException(400, "unknown topic")
+    found, nxt = await _arxiv(q, topic, cursor)
+    rows = store.add_papers(found)
+    return {"items": [papers.card(p) for p in rows], "cursor": nxt, "sources": ["arXiv"], "retry_after": 0}
+
+
+app.get("/v1/intel/news/live")(community_news)
 
 
 @app.get("/v1/intel/papers/{slug}")

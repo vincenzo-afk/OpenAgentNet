@@ -13,13 +13,13 @@ import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Iterator
 from xml.etree.ElementTree import ParseError
 
 import httpx
 
 from app.catalogue import service
-from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, SourceUnavailable
+from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
 from app.catalogue.identity import build_search_text, github_repo, slugify
 from app.catalogue.seed_data import RELATIONS, SEED
 from app.intel import announcements, hackathons, leaderboard, papers, pricing, prompts, releases
@@ -85,16 +85,48 @@ class Store:
             self.prices = [Row(p) for p in self.prices]
         self._index = {}
         for r in self.resources.values():
+            if r.source == "npm" and str(r.publisher).lower() == "github actions":  # saved before this was corrected
+                r.publisher = NpmPackages.maker(r.name, None, r.repo_url)
+                r.search_text = build_search_text(r)
+                self._dirty = True
             self._remember(r)
 
     def save(self) -> None:
+        for _ in self._saving():
+            pass
+
+    async def save_gently(self) -> None:
+        """Save in small steps, so that requests are answered while a large catalogue is written."""
+        for _ in self._saving():
+            await asyncio.sleep(0)
+
+    def _saving(self) -> Iterator[None]:
         if not self._dirty:
             return
+        self._dirty = False  # anything changed from here on belongs to the next save
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({n: getattr(self, n) for n in SECTIONS}, default=_encode), encoding="utf-8")
-        tmp.replace(self.path)
-        self._dirty = False
+        tmp = self.path.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+        try:
+            with tmp.open("w", encoding="utf-8") as f:
+                for i, name in enumerate(SECTIONS):
+                    f.write(("{" if i == 0 else ", ") + json.dumps(name) + ": ")
+                    value = getattr(self, name)
+                    keyed = isinstance(value, dict)
+                    f.write("{" if keyed else "[")
+                    for n, x in enumerate(list(value.items()) if keyed else list(value)):
+                        text = json.dumps(str(x[0])) + ": " + json.dumps(x[1], default=_encode) if keyed else json.dumps(
+                            x, default=_encode)
+                        f.write((", " if n else "") + text)
+                        if n % 100 == 99:
+                            yield
+                    f.write("}" if keyed else "]")
+                    yield
+                f.write("}")
+            tmp.replace(self.path)
+        except BaseException:
+            self._dirty = True
+            tmp.unlink(missing_ok=True)
+            raise
 
     # --------------------------------------------------------- resources --
     @staticmethod
@@ -257,12 +289,15 @@ class Store:
             found = await connector.fetch(limit=limit, page_size=500)
         finally:
             await connector.client.aclose()
+        return len(self.add_papers(found))
+
+    def add_papers(self, found: list[dict[str, Any]]) -> list[Row]:
         at = now()
         for p in found:
             old = self.papers.get(p["slug"])
             self.papers[p["slug"]] = Row({**(old or {"discovered_at": at, "source": "arxiv"}), **p, "last_checked_at": at})
         self._dirty = True
-        return len(found)
+        return [self.papers[p["slug"]] for p in found]
 
     async def fetch_events(self) -> int:
         total, errors = 0, []
@@ -379,13 +414,13 @@ class Store:
         if not self.resources:
             await self.seed()
         await asyncio.gather(*(lane(s) for s in self.lanes()))
-        self.save()
+        await self.save_gently()
 
     async def keep_fresh(self) -> None:
         async def autosave() -> None:
             while True:
-                await asyncio.sleep(45)
-                self.save()
+                await asyncio.sleep(120)
+                await self.save_gently()
 
         saver = asyncio.create_task(autosave())
         try:

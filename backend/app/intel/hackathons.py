@@ -232,7 +232,7 @@ class DevpostHackathons:
     def __init__(self, client: httpx.AsyncClient | None = None):
         self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
 
-    async def fetch(self, pages: int = 5) -> list[dict[str, Any]]:
+    async def fetch(self, pages: int = 25) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for page in range(1, pages + 1):
             try:
@@ -246,6 +246,8 @@ class DevpostHackathons:
             if not items:
                 break
             out += [m for m in (self.map(i) for i in items) if m]
+            if len(items) < 9:  # Devpost shows nine a page
+                break
         return out
 
     @staticmethod

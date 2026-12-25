@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db_session, require_scope
 from app.intel import feed, hackathons, papers, prompts, releases, trends
-from app.models.intel import Hackathon, Prompt
+from app.models.intel import Hackathon, Prompt, ResearchPaper
 
 router = APIRouter(prefix="/intel", tags=["intel"])
 DB = Annotated[AsyncSession, Depends(get_db_session)]
@@ -49,6 +49,40 @@ async def list_papers(
     return await papers.search(db, q=q, topic=topic, author=author, has_code=has_code, paper_type=paper_type,
                                since_days=since_days, min_citations=min_citations, institution=institution,
                                venue=venue, new_code=new_code, sort=sort, page=page)
+
+
+@router.get("/papers/live")
+async def older_papers(db: DB, q: Annotated[str, Query(max_length=200)] = "", topic: str | None = None,
+                       cursor: Annotated[str, Query(max_length=40)] = "") -> dict[str, Any]:
+    """Papers submitted before ``cursor`` (a time), read from arXiv now and saved."""
+    if topic and topic not in papers.TOPICS:
+        raise HTTPException(400, "unknown topic")
+    found, nxt = await _arxiv(q, topic, cursor)
+    await papers.upsert_papers(db, found)
+    rows = (await db.execute(select(ResearchPaper).where(ResearchPaper.arxiv_id.in_([p["arxiv_id"] for p in found]))
+                             .order_by(ResearchPaper.published_at.desc()))).scalars().all()
+    return {"items": [papers.card(p) for p in rows], "cursor": nxt, "sources": ["arXiv"], "retry_after": 0}
+
+
+async def _arxiv(q: str, topic: str | None, cursor: str) -> tuple[list[dict[str, Any]], str | None]:
+    from app.catalogue.connectors import SourceUnavailable
+
+    try:
+        return await papers.older(q, topic, cursor or None)
+    except SourceUnavailable as exc:
+        raise HTTPException(503, str(exc), headers={"Retry-After": "30"}) from exc
+
+
+@router.get("/news/live")
+async def community_news(q: Annotated[str, Query(max_length=200)] = "",
+                         cursor: Annotated[str, Query(max_length=2000)] = "") -> dict[str, Any]:
+    """AI stories from Hacker News and DEV, as far back as they go. Nothing is stored."""
+    from app.catalogue import live
+
+    try:
+        return await live.news(q, cursor)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/papers/{slug}")

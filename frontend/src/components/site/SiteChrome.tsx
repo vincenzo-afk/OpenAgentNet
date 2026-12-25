@@ -90,7 +90,6 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <div className="s-root">
-      <div className="s-grain" aria-hidden />
       <header className={`s-nav ${scrolled ? "is-scrolled" : ""}`}>
         <Link href="/" className="s-logo" aria-label="OpenAgentNet home">
           <span className="s-logo-mark" aria-hidden>
