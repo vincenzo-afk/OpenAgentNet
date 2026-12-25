@@ -4,6 +4,18 @@ The `openagentnet.yaml` bundle provides a baseline deployment for one OpenAgentN
 
 Before applying the bundle, replace the example values in `openagentnet-secrets` with values from a sealed-secret or external-secret workflow. Do not commit production credentials. Replace the backend image with the image built by the project’s release pipeline.
 
+The signing keys are not part of the image. Create them and store them as a secret before the first start:
+
+```bash
+bash backend/scripts/generate-keys.sh
+kubectl create namespace openagentnet --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n openagentnet create secret generic openagentnet-jwt-keys \
+  --from-file=jwt_private.pem=backend/keys/jwt_private.pem \
+  --from-file=jwt_public.pem=backend/keys/jwt_public.pem
+```
+
+Agents that run inside the cluster have private addresses: set `ALLOW_PRIVATE_ENDPOINTS: "true"` in `openagentnet-config` if the server should push tasks to them, and `METRICS_TOKEN` if `/metrics` is reachable from outside.
+
 Apply the baseline with:
 
 ```bash

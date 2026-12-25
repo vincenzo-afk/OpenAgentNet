@@ -43,19 +43,13 @@ class _DB:
         self.committed = True
 
 
-class _HTTPClient:
+class _Posts:
     def __init__(self):
         self.posts = []
 
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *_args):
-        return None
-
-    async def post(self, endpoint, **_kwargs):
+    async def __call__(self, endpoint, _body, **_kwargs):
         self.posts.append(endpoint)
-        return SimpleNamespace(status_code=202)
+        return 202
 
 
 @pytest.mark.asyncio
@@ -67,7 +61,7 @@ async def test_team_broadcast_persists_and_delivers_to_each_active_member(monkey
         SimpleNamespace(id=uuid.uuid4(), endpoint="https://two.example/task"),
     ]
     sender = SimpleNamespace(id=sender_id, public_key="unused")
-    client = _HTTPClient()
+    client = _Posts()
     events = []
 
     async def audit(*_args, **_kwargs):
@@ -79,9 +73,9 @@ async def test_team_broadcast_persists_and_delivers_to_each_active_member(monkey
 
     monkeypatch.setattr("app.services.messaging.service.log_audit_event", audit)
     monkeypatch.setattr("app.services.messaging.service.publish_to_team", publish_team)
-    monkeypatch.setattr("app.services.messaging.service.httpx.AsyncClient", lambda **_kwargs: client)
+    monkeypatch.setattr("app.services.messaging.service.post_json", client)
 
-    db = _DB(_Result(sender), _Result(SimpleNamespace(id=team_id, status="active")), _Result(rows=members))
+    db = _DB(_Result(sender), _Result(SimpleNamespace(id=team_id, status="active", owner_agent_id=sender_id)), _Result(rows=members))
     result = await MessagingService().send_message(
         db,
         {
@@ -119,3 +113,14 @@ async def test_team_destination_dispatches_before_direct_recipient_logic(monkeyp
     )
     assert result == expected
     assert calls
+
+
+@pytest.mark.asyncio
+async def test_outsiders_cannot_message_a_team():
+    outsider = uuid.uuid4()
+    team = SimpleNamespace(id=uuid.uuid4(), status="active", owner_agent_id=uuid.uuid4())
+    member = SimpleNamespace(id=uuid.uuid4(), endpoint="https://one.example/task")
+    db = _DB(_Result(SimpleNamespace(id=outsider, public_key="unused")), _Result(team), _Result(rows=[member]))
+    with pytest.raises(ValueError, match="owner and members"):
+        await MessagingService().send_message(db, {"to": f"team:{team.id}", "task": {"name": "x"}, "ttl_seconds": 60}, str(outsider))
+    assert not db.added

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID as _UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db_session, require_scope
@@ -118,8 +118,8 @@ async def list_memory(
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("memory:read"))],
     namespace: str | None = None,
-    limit: int = 20,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     agent_id = payload.get("agent_id", "")
     result = await memory_service.list_memory(

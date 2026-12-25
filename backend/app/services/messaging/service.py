@@ -6,7 +6,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +14,7 @@ from app.core.config import get_settings
 from app.core.crypto import base64_to_public_key, canonical_json_bytes, verify_signature
 from app.core.identifiers import parse_agent_id
 from app.core.anomaly import observe_anomaly
+from app.core.outbound import post_json
 from app.core.nats_client import publish_agent_announce, publish_to_agent, publish_to_team
 from app.core.schema_validation import PayloadValidationError, validate_payload
 from app.models.agent import Agent
@@ -55,6 +55,9 @@ class MessagingService:
         agent = result.scalar_one_or_none()
         if not agent:
             raise ValueError("Agent not found")
+        if agent.status not in ("active", "inactive"):
+            # A suspended agent must not switch itself back on by saying hello.
+            raise PermissionError(f"Agent is {agent.status}")
         agent.last_seen_at = utcnow()
         agent.updated_at = utcnow()
         # A heartbeat is a liveness announcement: treat the agent as active so
@@ -275,14 +278,10 @@ class MessagingService:
         delivery_mode = "queued"
         if _pushable(recipient.endpoint):
             try:
-                async with httpx.AsyncClient(timeout=PUSH_TIMEOUT_SECONDS) as client:
-                    response = await client.post(
-                        recipient.endpoint,
-                        json={**envelope, "message_id": message_id},
-                        headers={"Content-Type": "application/json"},
-                    )
-                    if response.status_code < 400:
-                        delivery_mode = "http"
+                code = await post_json(recipient.endpoint, {**envelope, "message_id": message_id},
+                                       timeout=PUSH_TIMEOUT_SECONDS)
+                if code < 300:
+                    delivery_mode = "http"
             except Exception:
                 pass
 
@@ -326,7 +325,8 @@ class MessagingService:
         team_result = await db.execute(
             select(Team).where(Team.id == team_id, Team.status == "active")
         )
-        if not team_result.scalar_one_or_none():
+        team = team_result.scalar_one_or_none()
+        if not team:
             raise ValueError("Team not found or inactive")
         members_result = await db.execute(
             select(Agent)
@@ -340,6 +340,9 @@ class MessagingService:
         members = members_result.scalars().all()
         if not members:
             raise ValueError("Team has no active members")
+        # One message becomes one task and one request per member, so outsiders may not send it.
+        if sender.id != team.owner_agent_id and sender.id not in {m.id for m in members}:
+            raise ValueError("Only the team's owner and members may message the team")
 
         signature = envelope.get("signature")
         if get_settings().require_message_signatures and not signature:
@@ -401,21 +404,14 @@ class MessagingService:
 
         nats_ok = await publish_to_team(str(team_id), envelope)
         http_delivered = 0
-        try:
-            async with httpx.AsyncClient(timeout=min(ttl_seconds, 60) or 30.0) as client:
-                for member in members:
-                    try:
-                        response = await client.post(
-                            member.endpoint,
-                            json=envelope,
-                            headers={"Content-Type": "application/json"},
-                        )
-                        if response.status_code < 400:
-                            http_delivered += 1
-                    except Exception:
-                        pass
-        except Exception:
-            pass
+        for member in members:
+            if not _pushable(member.endpoint):
+                continue
+            try:
+                if await post_json(member.endpoint, envelope, timeout=PUSH_TIMEOUT_SECONDS) < 300:
+                    http_delivered += 1
+            except Exception:  # nosec B112 - the task waits in the member's inbox
+                continue
         return {
             "message_id": str(broadcast_id),
             "status": "queued",

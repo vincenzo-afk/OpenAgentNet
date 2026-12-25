@@ -20,12 +20,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
+from app.api.v1.free import router as free_router
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
+from app.core.rate_limit import SecurityHeadersMiddleware
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
 from app.local.store import Row, Store, default_path, now
 
@@ -45,8 +47,10 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="OpenAgentNet local preview", lifespan=lifespan)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"],
                    allow_headers=["*"])
+app.include_router(free_router, prefix="/v1")
 card = service.card
 
 

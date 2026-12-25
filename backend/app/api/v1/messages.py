@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, AsyncIterator
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -136,13 +136,20 @@ async def report_task_result(
     if result_value is not None and not isinstance(result_value, dict):
         result_value = {"value": result_value}
 
+    # The time taken feeds the trust score, so it has to be a believable number.
+    execution_ms = body.get("execution_ms")
+    if execution_ms is not None and not (
+        isinstance(execution_ms, (int, float)) and not isinstance(execution_ms, bool) and 0 <= execution_ms < 2**31
+    ):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="execution_ms must be a positive number")
+
     task.status = outcome_status
     task.result = result_value if result_value is not None else task.result
     if outcome_status in ("failed", "declined"):
         task.error_code = body.get("error_code", task.error_code)
         task.error_message = body.get("error_message", task.error_message)
-    if body.get("execution_ms"):
-        task.execution_ms = int(body["execution_ms"])
+    if execution_ms:
+        task.execution_ms = int(execution_ms)
     task.completed_at = datetime.now(UTC)
     await db.flush()
     await db.commit()
@@ -174,8 +181,8 @@ async def list_messages(
     since: str | None = None,
     until: str | None = None,
     agent_id: str | None = None,
-    limit: int = 20,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     token_agent_id = payload.get("agent_id", "")
     if agent_id:

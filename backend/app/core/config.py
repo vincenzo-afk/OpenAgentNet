@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     max_payload_bytes: int = 1_048_576  # 1MB
     validate_task_payloads: bool = False
     require_message_signatures: bool = False
+    # Off: the server refuses to call agent endpoints on private or local addresses (see core/outbound.py).
+    allow_private_endpoints: bool = False
+    # When set, /metrics answers only to "Authorization: Bearer <token>".
+    metrics_token: str = ""
 
     @property
     def jwt_private_key(self) -> str:

@@ -150,7 +150,7 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
                 </>
               ) : (
                 <h3>
-                  <Link href={`/r/${s.resource_slug}`} className="s-link">
+                  <Link href={s.resource_slug?.startsWith("free:") ? `/free/${s.resource_slug.slice(5)}` : `/r/${s.resource_slug}`} className="s-link">
                     {s.resource_slug}
                   </Link>
                 </h3>
@@ -166,7 +166,7 @@ function Queue({ token, onEdit }: { token: string; onEdit: (slug: string) => voi
                       {s.kind === "new" || s.kind === "collection" ? "Publish" : "Mark done"}
                     </button>
                   )}
-                  {s.kind !== "new" && s.kind !== "collection" && s.resource_slug && (
+                  {s.kind !== "new" && s.kind !== "collection" && s.resource_slug && !s.resource_slug.startsWith("free:") && (
                     <button className="s-btn s-btn-sm s-btn-ghost" onClick={() => onEdit(s.resource_slug!)}>
                       Edit listing
                     </button>

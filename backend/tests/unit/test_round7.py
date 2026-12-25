@@ -39,10 +39,14 @@ def test_feed_parsing_rss_atom_and_entity_refusal():
 
 
 def test_push_subscription_validation_and_keys():
-    good = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "k" * 87, "auth": "a" * 22}}
-    assert push.valid_subscription(good)["endpoint"] == "https://push.example/abc"
+    good = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "k" * 87, "auth": "a" * 22}}
+    assert push.valid_subscription(good)["endpoint"] == "https://fcm.googleapis.com/fcm/send/abc"
     assert push.valid_subscription({**good, "endpoint": "http://insecure"}) is None
     assert push.valid_subscription({"endpoint": "https://x"}) is None
+    # Only the browsers' own push services: this server posts to whatever address is stored here.
+    for elsewhere in ("https://169.254.169.254/latest", "https://push.example/abc", "https://fcm.googleapis.com.evil.example/x",
+                      "https://fcm.googleapis.com@evil.example/x", "https://fcm.googleapis.com:8443/x"):
+        assert push.valid_subscription({**good, "endpoint": elsewhere}) is None
     keys = push.generate_keys()
     assert len(keys["VAPID_PUBLIC_KEY"]) == 87 and len(keys["VAPID_PRIVATE_KEY"]) == 43
 

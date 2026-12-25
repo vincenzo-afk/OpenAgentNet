@@ -23,7 +23,6 @@ import json
 import logging
 from datetime import UTC, datetime
 
-import httpx
 from sqlalchemy import select
 
 from app.core.config import get_settings
@@ -32,6 +31,7 @@ from app.core.nats_client import (
     disconnect_nats,
     is_nats_available,
 )
+from app.core.outbound import post_json
 from app.models.agent import Agent
 from app.models.task import Task
 from app.services.messaging import MessagingService
@@ -87,18 +87,11 @@ async def deliver_task_http(task: Task, recipient_endpoint: str) -> str:
         "timestamp": task.created_at.isoformat() if task.created_at else utcnow().isoformat(),
     }
     try:
-        async with httpx.AsyncClient(timeout=min(task.ttl_seconds, 60) or 30.0) as client:
-            response = await client.post(
-                recipient_endpoint,
-                json=envelope,
-                headers={"Content-Type": "application/json"},
-            )
-            if response.status_code < 400:
-                return "delivered"
-            logger.warning(
-                "HTTP delivery to %s returned %s", recipient_endpoint, response.status_code
-            )
-            return "queued"
+        code = await post_json(recipient_endpoint, envelope, timeout=min(task.ttl_seconds, 60) or 30.0)
+        if code < 300:
+            return "delivered"
+        logger.warning("HTTP delivery to %s returned %s", recipient_endpoint, code)
+        return "queued"
     except Exception:
         logger.exception("HTTP delivery to %s failed", recipient_endpoint)
         return "queued"
@@ -242,13 +235,7 @@ async def inbox_forwarding_handler(db_session_factory) -> callable:
 
 async def deliver_task_http_from_envelope(envelope: dict, endpoint: str) -> str:
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(
-                endpoint,
-                json=envelope,
-                headers={"Content-Type": "application/json"},
-            )
-            return "delivered" if response.status_code < 400 else "queued"
+        return "delivered" if await post_json(endpoint, envelope, timeout=30.0) < 300 else "queued"
     except Exception:
         return "queued"
 

@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -88,7 +91,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm install -g pnpm@11.21.0 && pnpm --version
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
         working-directory: frontend
       - run: pnpm lint
         working-directory: frontend

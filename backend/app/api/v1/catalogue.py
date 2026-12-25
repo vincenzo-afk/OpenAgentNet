@@ -21,6 +21,7 @@ from app.catalogue.identity import VERIFICATION_CHECKS, normalize_url
 from app.catalogue.query import parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_
 from app.core.dependencies import get_db_session, require_scope
+from app.intel import free
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
 
 router = APIRouter(prefix="/catalogue", tags=["catalogue"])
@@ -378,7 +379,10 @@ async def submit(body: SubmissionIn, db: DB) -> dict[str, Any]:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown listings: {', '.join(missing[:10])}")
     elif not body.resource_slug:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "resource_slug is required for this kind")
-    if body.resource_slug:
+    if body.resource_slug and body.resource_slug.startswith("free:"):  # an entry of the free API or compute hub
+        if body.kind != "correction" or free.detail(body.resource_slug[5:]) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    elif body.resource_slug:
         exists = (
             await db.execute(select(CatalogueResource.id).where(CatalogueResource.slug == body.resource_slug))
         ).first()
