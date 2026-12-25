@@ -107,9 +107,10 @@ async def run_intel(cmd: str, limit: int) -> dict:
             return await releases.refresh_releases(db, limit=limit)
         if cmd == "hackathons-kaggle":
             return await hackathons.store(db, await hackathons.KaggleCompetitions().fetch())
-        if cmd in ("hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth"):
+        if cmd in ("hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth", "hackathons-hackclub"):
             src = {"hackathons-devpost": hackathons.DevpostHackathons, "hackathons-unstop": hackathons.UnstopHackathons,
-                   "hackathons-hackerearth": hackathons.HackerEarthHackathons}[cmd]()
+                   "hackathons-hackerearth": hackathons.HackerEarthHackathons,
+                   "hackathons-hackclub": hackathons.HackClubHackathons}[cmd]()
             try:
                 return await hackathons.store(db, await src.fetch())
             finally:
@@ -127,7 +128,32 @@ async def run_intel(cmd: str, limit: int) -> dict:
 
 INTEL_COMMANDS = ("papers", "citations", "scholar", "crossref", "changelogs", "prices", "announcements", "leaderboard",
                   "exec-check", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
+                  "hackathons-hackclub",
                   "send-digests", "install-check", "seed-prompts")
+
+
+_places: dict[str, str] = {}
+
+
+async def run_gather(rounds: int) -> dict:
+    """Read a few batches per category from every live source, going on where the last pass stopped."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.catalogue import live
+
+    async def save(records: list[dict]) -> int:
+        created = 0
+        async with get_session_factory()() as db:
+            for record in records:
+                try:
+                    async with db.begin_nested():
+                        created += (await service.upsert(db, record))[1] == "created"
+                except (ValueError, TypeError, IntegrityError):  # one bad record never stops the rest
+                    continue
+            await db.commit()
+        return created
+
+    return {"created": await live.harvest(save, _places, rounds)}
 
 
 def main() -> None:
@@ -141,6 +167,8 @@ def main() -> None:
     ref.add_argument("--limit", type=int, default=100)
     ref.add_argument("--older-than-days", type=int, default=7)
     ref.add_argument("--no-links", action="store_true")
+    gat = sub.add_parser("gather", help="read ahead from every source that endless lists use")
+    gat.add_argument("--rounds", type=int, default=3, help="batches per category")
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
     upd = sub.add_parser("update", help="run every source once, or keep running with --every")
     upd.add_argument("--every", type=int, metavar="MINUTES", help="repeat the fast steps this often")
@@ -153,6 +181,9 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd in INTEL_COMMANDS:
         print(json.dumps(asyncio.run(run_intel(args.cmd, args.limit)), indent=2, default=str))
+        return
+    if args.cmd == "gather":
+        print(json.dumps(asyncio.run(run_gather(args.rounds)), indent=2))
         return
     if args.cmd == "vapid-keys":
         from app.intel import push

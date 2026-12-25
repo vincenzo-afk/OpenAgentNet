@@ -18,6 +18,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -31,7 +32,7 @@ from app.catalogue.identity import normalize_url, slugify
 from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS
 
 log = logging.getLogger(__name__)
-PER_ROUND = 3  # sources read side by side
+PER_ROUND = 4  # sources read side by side
 CACHE_SECONDS, CACHE_SIZE = 900, 600
 Page = tuple[list[dict[str, Any]], Any]  # records, token of the next page (None at the end)
 
@@ -402,12 +403,15 @@ def map_actor(a: dict[str, Any], category: str) -> dict[str, Any] | None:
 
 
 def feeds(category: str | None) -> dict[str, Feed]:
+    from app.catalogue import live_registries as registries  # it builds on this module
+
     if category is None:
         return {"gh": _github(["ai", "llm", "machine-learning", "openai"], None), "hf": _hub("models"),
                 "mcp": Feed("MCP Registry", "registry.modelcontextprotocol.io", _mcp),
                 "n8n": Feed("n8n", "api.n8n.io", _n8n), "npm": _npm(["ai", "llm"], "sdks"),
                 "sp": _hub("spaces", "ai", "tools"), "ds": _hub("datasets"),
-                "ap": _apify(["AI", "AGENTS"], "tools"), "vsx": _open_vsx(["ai"], "plugins")}
+                "ap": _apify(["AI", "AGENTS"], "tools"), "vsx": _open_vsx(["ai"], "plugins"),
+                **registries.everything()}
     look, out = LOOKUPS.get(category, {}), {}
     if category == "models":
         out["hf"] = _hub("models")
@@ -423,7 +427,7 @@ def feeds(category: str | None) -> dict[str, Feed]:
             out[key] = make(look[key], category)
     for i, term in enumerate(look.get("spaces", [])):
         out[f"sp{i}"] = _hub("spaces", term, category)
-    return out
+    return {**out, **registries.feeds(category)}
 
 
 # ----------------------------------------------------------------- cursor --
@@ -471,6 +475,13 @@ async def _read(client: httpx.AsyncClient, key: tuple, feed: Feed, q: str, token
     return page
 
 
+def about(record: dict[str, Any], q: str) -> bool:
+    """Some registries answer a search with anything vaguely close, so most of the typed words must really appear."""
+    words = [w.removesuffix("s") for w in re.findall(r"\w+", q.lower()) if len(w) > 1]
+    text = " ".join(str(record.get(k) or "") for k in ("name", "summary", "publisher", "tags", "source_id")).lower()
+    return sum(w in text for w in words) >= len(words) * 0.6
+
+
 async def gather(category: str | None, q: str = "", cursor: str = "",
                  client: httpx.AsyncClient | None = None) -> dict[str, Any]:
     """One live batch: ``records``, the next ``cursor`` (None when every source is finished), who answered."""
@@ -503,8 +514,9 @@ async def gather(category: str | None, q: str = "", cursor: str = "",
         elif isinstance(page, BaseException):
             raise page
         else:
-            lists.append(page[0])
-            if page[0]:
+            rows = [x for x in page[0] if about(x, q)]
+            lists.append(rows)
+            if rows:
                 sources.append(known[key].source)
             if page[1] is None:
                 at.pop(key)
@@ -517,6 +529,29 @@ async def gather(category: str | None, q: str = "", cursor: str = "",
     wait = int(min(waits)) + 1 if waits and min(waits) > 0 else 0
     return {"records": records, "cursor": encode({"at": at, "n": state["n"] + len(chosen)}) if at else None,
             "sources": list(dict.fromkeys(sources)), "failed": failed, "retry_after": wait}
+
+
+async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], rounds: int = 3,
+                  pause: float = 1.0, client: httpx.AsyncClient | None = None) -> int:
+    """Gather in the background what scrolling would: a few batches per category.
+
+    ``places`` remembers where each category stopped, so every run goes on from there
+    and starts again from the top once a category has been read to the end.
+    """
+    saved = 0
+    for category in BY_SLUG:
+        for _ in range(rounds):
+            try:
+                batch = await gather(category, "", places.get(category, ""), client)
+            except ValueError:  # the sources changed since the place was saved
+                places.pop(category, None)
+                continue
+            saved += await save(batch["records"])
+            places[category] = batch["cursor"] or ""
+            if not batch["cursor"] or (not batch["records"] and batch["retry_after"]):
+                break
+            await asyncio.sleep(pause)
+    return saved
 
 
 def fits(r: Any, subcategory: str | None, filters: dict[str, list[Any]],
@@ -567,7 +602,21 @@ async def _dev_to(client: httpx.AsyncClient, q: str, token: Any) -> Page:
     return [s for s in _kept(out) if all(w in s["title"].lower() for w in words)], page + 1 if rows else None
 
 
-NEWS = {"hn": Feed("Hacker News", "hn.algolia.com", _hacker_news), "dev": Feed("DEV Community", "dev.to", _dev_to)}
+async def _lobsters(client: httpx.AsyncClient, q: str, token: Any) -> Page:
+    page = int(token or 1)
+    data, _ = await _json(client, "Lobsters", f"https://lobste.rs/t/ai/page/{page}.json", {})
+    rows = _rows(data)
+    out = []
+    for s in rows:
+        at = _parse_dt(s.get("created_at"))
+        when = at.astimezone(UTC).isoformat().replace("+00:00", "Z") if at else None  # sorted with the others as text
+        out.append(_story(s.get("title"), s.get("url") or s.get("comments_url"), "Lobsters", when))
+    words = q.lower().split()
+    return [s for s in _kept(out) if all(w in s["title"].lower() for w in words)], page + 1 if rows else None
+
+
+NEWS = {"hn": Feed("Hacker News", "hn.algolia.com", _hacker_news), "dev": Feed("DEV Community", "dev.to", _dev_to),
+        "lob": Feed("Lobsters", "lobste.rs", _lobsters)}
 
 
 async def news(q: str = "", cursor: str = "", client: httpx.AsyncClient | None = None) -> dict[str, Any]:

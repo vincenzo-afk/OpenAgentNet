@@ -117,11 +117,24 @@ Listing pages keep loading as the visitor scrolls. Saved listings come first. Af
 them the site calls `GET /v1/catalogue/live`, which reads the next pages of these
 public APIs and saves what is new:
 
-GitHub, GitLab, Hugging Face (models, datasets, Spaces), MCP Registry, n8n, npm,
-crates.io, Open VSX and Apify.
+| Listings | Sources |
+|---|---|
+| Code and projects | GitHub, GitLab |
+| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images |
+| Datasets | Hugging Face, ModelScope, Zenodo |
+| Agent skills | ClawHub (entries its own scan marks as suspicious are left out) |
+| MCP servers | MCP Registry, Docker's `mcp` images, and the package registries below |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify |
+| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex |
+| Images and charts | Docker Hub (described images with 1,000+ pulls), Artifact Hub |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons |
+| Apps | Hugging Face Spaces |
+
+Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
+key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`). At most three are read per batch.
+  `app/catalogue/live.py` and `app/catalogue/live_registries.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -129,8 +142,13 @@ crates.io, Open VSX and Apify.
 - Source pages are cached for 15 minutes, and the route is rate-limited per IP.
 
 Papers continue the same way from arXiv (`/v1/intel/papers/live`), and community news
-from Hacker News and DEV (`/v1/intel/news/live`, not stored). Releases and hackathons
+from Hacker News, DEV and Lobsters (`/v1/intel/news/live`, not stored). Releases and hackathons
 end when the saved ones have been shown.
+
+**Reading ahead.** `python -m app.catalogue gather --rounds 3` reads a few batches per
+category from the same sources without anyone scrolling. `update --every` does this on every
+pass and goes on where the last pass stopped. The local API does it hourly until it holds
+40,000 listings.
 
 ## Phases 3–5 (freshness, coverage, discovery)
 
@@ -253,7 +271,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
 | Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
-| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only) | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth` |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only); Hack Club's public list of student hackathons | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth`, `hackathons-hackclub` |
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | Following | `/following` | browser localStorage only (no account, nothing sent) | — |
 
@@ -409,7 +427,7 @@ average stars per day since creation. Growth over a window still needs two measu
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
 - MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
-  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON have not been reviewed.
+  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON, and for the registries behind endless lists, have not been reviewed.
 - Live leaderboards other than the archived Open LLM Leaderboard.
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.

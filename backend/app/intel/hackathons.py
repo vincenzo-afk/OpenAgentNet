@@ -400,6 +400,43 @@ class HackerEarthHackathons:
         }
 
 
+class HackClubHackathons:
+    """Hack Club's public list of student hackathons (``hackathons.hackclub.com/api``)."""
+
+    API = "https://hackathons.hackclub.com/api/events/upcoming/"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
+
+    async def fetch(self) -> list[dict[str, Any]]:
+        try:
+            resp = await self.client.get(self.API)
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SourceUnavailable(f"Hack Club: {exc.__class__.__name__}") from exc
+        if not isinstance(data, list):
+            raise SourceUnavailable("Hack Club: unexpected response shape")
+        return [m for m in (self.map(i) for i in data if isinstance(i, dict)) if m]
+
+    @staticmethod
+    def map(item: dict[str, Any]) -> dict[str, Any] | None:
+        url = item.get("website") or ""
+        if not item.get("id") or not item.get("name") or not url.startswith("https://"):
+            return None
+        online = bool(item.get("virtual"))
+        return {
+            "name": str(item["name"])[:200], "organizer": "Listed by Hack Club", "organizer_type": "community",
+            "description": "", "url": url, "registration_url": url,
+            "format": "online" if online else "hybrid" if item.get("hybrid") else "in-person",
+            "city": None if online else item.get("city"), "country": None if online else item.get("country"),
+            "starts_at": _parse_iso(item.get("start")), "ends_at": _parse_iso(item.get("end")),
+            "submission_deadline": None, "registration_deadline": None, "themes": [], "prize": None,
+            "students": True, "source": "hackclub", "source_id": str(item["id"]), "status": "published",
+            "details": {},
+        }
+
+
 TRACKED = ("starts_at", "ends_at", "registration_deadline", "submission_deadline", "prize", "prize_usd",
            "format", "city", "country", "cancelled")
 MAX_CHANGES = 50

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.catalogue import live, service
+from app.catalogue import live, live_registries, service
 from app.catalogue.connectors import N8nTemplates
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel import papers
@@ -24,6 +24,12 @@ def client(handler):
 
 def repo(i, stars=50):
     return {"full_name": f"org/agent-{i}", "stargazers_count": stars, "description": "An agent", "topics": ["ai-agents"]}
+
+
+@pytest.fixture
+def hub_only(monkeypatch):
+    """Models read from Hugging Face alone, to look at one source's behaviour."""
+    monkeypatch.setitem(live_registries.LOOKUPS, "models", {})
 
 
 def everything_empty(req):
@@ -74,7 +80,7 @@ async def test_github_goes_on_below_the_last_star_count():
 
 
 @pytest.mark.asyncio
-async def test_a_rate_limited_source_is_left_alone_and_keeps_its_place():
+async def test_a_rate_limited_source_is_left_alone_and_keeps_its_place(hub_only):
     calls = []
 
     def handler(req):
@@ -91,7 +97,7 @@ async def test_a_rate_limited_source_is_left_alone_and_keeps_its_place():
 
 
 @pytest.mark.asyncio
-async def test_pages_are_cached_and_a_broken_source_is_dropped():
+async def test_pages_are_cached_and_a_broken_source_is_dropped(hub_only):
     calls = []
 
     def handler(req):
@@ -235,3 +241,9 @@ def test_npm_names_the_maker_and_not_the_release_robot(name, username, repo, mak
     from app.catalogue.connectors import NpmPackages
 
     assert NpmPackages.maker(name, username, repo) == maker
+
+
+@pytest.mark.parametrize(("q", "kept"), [("", True), ("invoices", True), ("invoice pdf", True), ("invoice banana", False),
+                                         ("read invoice banana", True), ("banana", False)])
+def test_gathered_results_contain_the_searched_words(q, kept):
+    assert live.about({"name": "Invoice reader", "summary": "Reads bills", "tags": ["pdf"]}, q) is kept
