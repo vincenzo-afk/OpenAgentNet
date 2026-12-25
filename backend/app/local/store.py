@@ -111,9 +111,11 @@ class Store:
         self.arena = ArenaFile(path.with_name("arena.json"))
 
     # ------------------------------------------------------------ saving --
-    def load(self) -> None:
-        if self.path.exists():
+    def load(self, data: dict[str, Any] | None = None) -> None:
+        """From the saved file, or from what was read elsewhere."""
+        if data is None and self.path.exists():
             data = json.loads(self.path.read_text(encoding="utf-8"), object_hook=_decode)
+        if data is not None:
             for name in SECTIONS:
                 if name in data:
                     setattr(self, name, data[name])

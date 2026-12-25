@@ -24,7 +24,14 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
   }
   // The last address is the one the nearest server saw; earlier ones are only claims.
   const visitor = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim();
-  if (visitor) headers.set("X-Forwarded-For", visitor);
+  if (visitor) {
+    headers.set("X-Forwarded-For", visitor);
+    // Where the network between here and the API writes that header itself, the API believes this one instead.
+    if (process.env.OAN_SITE_SECRET) {
+      headers.set("X-Oan-Visitor", visitor);
+      headers.set("X-Oan-Site", process.env.OAN_SITE_SECRET);
+    }
+  }
 
   let body: ArrayBuffer | undefined;
   if (req.method !== "GET" && req.method !== "HEAD") {

@@ -12,12 +12,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from app.core.config import get_settings
 from app.core.database import get_redis
 
 MAX_LISTENERS = 5  # open connections per profile, in this process
 BACKLOG = 50  # messages one slow connection may fall behind
 BEAT_SECONDS = 20  # keeps the connection open, and notices when the other side has gone
-STREAM_SECONDS = 600  # then the browser connects again, which checks its key again
+STREAM_SECONDS = 280 if get_settings().serverless else 600  # hosts end a request after five minutes; then the browser connects again, which checks its key again
 
 
 class Busy(Exception):

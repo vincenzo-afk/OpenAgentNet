@@ -27,4 +27,6 @@ kubectl -n openagentnet wait --for=condition=complete job/openagentnet-migration
 kubectl -n openagentnet rollout status deployment/openagentnet
 ```
 
+NATS lets in only the API, with `NATS_API_PASSWORD` from `openagentnet-secrets`; both NATS passwords must start with a letter. The network policy `oan-nats` closes its ports to everything else, if your cluster enforces such policies. To connect regions through leaf nodes, also open port 7422 there for the other region.
+
 For a second region, create an overlay that changes `REGION`, `REGISTRY_ID`, `NATS_URL`, and the registry peer endpoint. Connect independent regional NATS clusters through the `leafnodes` block or use a routed super-cluster when operational policy allows it. PostgreSQL and Redis in this baseline are single-region stateful services; use managed multi-region equivalents for production failover.

@@ -152,6 +152,21 @@ class Approval(Base):
                       Index("ix_approval_requests_handle", "handle", "status"), Index("ix_approval_requests_agent", "agent_id", "digest"))
 
 
+class SecurityAlert(Base):
+    """Where a person wants to hear about questions and incidents. Nobody else is ever shown the address."""
+
+    __tablename__ = "security_alerts"
+    handle: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    approvals: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    incidents: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    code_hash: Mapped[str | None] = mapped_column(Text)
+    tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    asked_at: Mapped[datetime | None] = mapped_column(Moment)
+    confirmed_at: Mapped[datetime | None] = mapped_column(Moment)
+    sent_at: Mapped[datetime] = mapped_column(Moment, nullable=False)  # everything up to here was told
+
+
 class SecurityEvent(Base):
     """What was decided and why. Never changed; each row's hash covers the one before it in its chain.
 

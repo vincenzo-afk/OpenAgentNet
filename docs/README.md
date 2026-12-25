@@ -73,6 +73,7 @@ cd openagentnet
 cp .env.example .env
 
 # Start infrastructure
+bash scripts/dev-passwords.sh   # once
 docker compose -f infra/docker/docker-compose.dev.yml up -d
 
 # Install and run backend
@@ -157,6 +158,7 @@ openagentnet/
 |---|---|
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Full system architecture |
 | [PROTOCOL.md](./PROTOCOL.md) | Agent protocol specification |
+| [DEPLOY.md](./DEPLOY.md) | Putting it online |
 | [SECURITY.md](./SECURITY.md) | Security and threat model |
 | [API.md](./API.md) | API reference |
 | [DATA_MODEL.md](./DATA_MODEL.md) | Data models and schemas |

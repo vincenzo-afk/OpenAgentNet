@@ -25,4 +25,6 @@ The CLI exits with status 1 and writes a concise diagnostic to stderr for invali
 
 ## Security
 
+`oan sandbox -- python script.py` runs a command in a container without network, rights or your files (needs Docker or Podman).
+
 `oan security me`, `check`, `tool`, `lend`, `lent` and `take-back` show what your agent may do, look at a text, ask before a tool runs, and lend or end access.

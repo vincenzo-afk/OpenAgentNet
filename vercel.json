@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": { "root": "frontend", "framework": "nextjs" },
+    "backend": {
+      "root": "backend",
+      "entrypoint": "app/serve.py",
+      "functions": { "app/serve.py": { "maxDuration": 300, "excludeFiles": "{tests/**,scripts/**,.venv/**,keys/**}" } }
+    }
+  },
+  "schedules": {
+    "run-due": { "schedule": "*/15 * * * *", "path": "/v1/internal/run-due", "requestMethod": "GET" }
+  },
+  "rewrites": [
+    { "source": "/v1/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

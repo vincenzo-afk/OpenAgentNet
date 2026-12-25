@@ -276,6 +276,7 @@ async def net(monkeypatch: pytest.MonkeyPatch):
     # Redis is gone for all of them: nothing here may depend on it to keep someone out.
     for place in ("app.core.database.get_redis", "app.core.rate_limit.get_redis", "app.core.anomaly.get_redis", "app.core.capability_index.get_redis"):
         monkeypatch.setattr(place, nothing)
+    monkeypatch.setattr("app.core.rate_limit._count_here", lambda *_: (0, 1))  # its own test is in tests/unit/test_hosting.py
     async with AsyncClient(transport=ASGITransport(app=server), base_url="http://test") as http:
         yield Net(base, http)
     await base.close()

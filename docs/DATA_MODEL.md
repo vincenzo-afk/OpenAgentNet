@@ -422,6 +422,7 @@ Made by migration `035_zero_trust`. Models are in `backend/app/models/security.p
 | `delegation_grants` | Lent access, signed |
 | `security_events`, `security_chains` | The record and the head of each chain. A trigger refuses changes |
 | `security_incidents` | What went wrong, step by step |
+| `security_alerts` | Where a person wants emails about questions and incidents. Added by `036_alerts_and_row_security`, which also turns on row-level security for private tables |
 | `memory_versions` | Earlier versions of memories |
 
 `memory_objects` gained `origin`, `trust`, `source_agent_id` and `verified_by`; `tasks` gained `security`; `profiles` gained `suspended`.

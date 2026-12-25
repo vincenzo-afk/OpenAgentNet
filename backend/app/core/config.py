@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,8 +19,8 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet"
 
-    # Redis
-    redis_url: str = "redis://localhost:6379/0"
+    # Redis. Empty: none is used. Limits are then counted per process, and live chat works within one process.
+    redis_url: str = "" if os.environ.get("VERCEL") else "redis://localhost:6379/0"
     redis_cluster_urls: str = ""
 
     # NATS
@@ -38,7 +41,9 @@ class Settings(BaseSettings):
     # Comma-separated trusted Python modules exposing register_trust_components(registry).
     trust_plugin_modules: str = ""
 
-    # JWT
+    # JWT. The keys themselves (PEM text) win over the files: hosts such as Vercel have settings but no disk.
+    jwt_private_key_pem: str = ""
+    jwt_public_key_pem: str = ""
     jwt_private_key_path: str = str(Path(__file__).resolve().parent.parent.parent / "keys" / "jwt_private.pem")
     jwt_public_key_path: str = str(Path(__file__).resolve().parent.parent.parent / "keys" / "jwt_public.pem")
     jwt_algorithm: str = "RS256"
@@ -97,13 +102,37 @@ class Settings(BaseSettings):
     security_event_days: int = 0
     # When set, /metrics answers only to "Authorization: Bearer <token>".
     metrics_token: str = ""
+    # On hosts that sleep between requests nothing runs by itself. Something outside then calls
+    # /v1/internal/run-due every few minutes with "Authorization: Bearer <this>". Empty: that address does not exist.
+    cron_secret: str = ""
+    # Shared with the website's server (the same name there), so that limits count its visitors and not that server.
+    oan_site_secret: str = ""
+    # Set by itself on Vercel: no loops in the background, few database connections.
+    serverless: bool = bool(os.environ.get("VERCEL"))
+
+    @field_validator("database_url")
+    @classmethod
+    def _for_asyncpg(cls, url: str) -> str:
+        """Hosts hand out postgres://…?sslmode=require&channel_binding=…; the driver used here has other words for that."""
+        parts = urlsplit(url)
+        if parts.scheme not in ("postgres", "postgresql"):
+            return url
+        query = dict(parse_qsl(parts.query))
+        query.pop("channel_binding", None)
+        if mode := query.pop("sslmode", None):
+            query["ssl"] = mode
+        return urlunsplit(parts._replace(scheme="postgresql+asyncpg", query=urlencode(query)))
 
     @property
     def jwt_private_key(self) -> str:
+        if self.jwt_private_key_pem:
+            return self.jwt_private_key_pem.replace("\\n", "\n")
         return Path(self.jwt_private_key_path).read_text()
 
     @property
     def jwt_public_key(self) -> str:
+        if self.jwt_public_key_pem:
+            return self.jwt_public_key_pem.replace("\\n", "\n")
         return Path(self.jwt_public_key_path).read_text()
 
 
