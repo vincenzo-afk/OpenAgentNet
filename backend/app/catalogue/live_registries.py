@@ -7,6 +7,7 @@ adult material (Civitai).
 
 from __future__ import annotations
 
+import asyncio
 import html
 import re
 import time
@@ -141,7 +142,9 @@ async def _all_at_once(client: httpx.AsyncClient, source: str, url: str, slim: C
     """Lists that are served in one piece are fetched once and paged here. ``slim`` drops what is not needed."""
     hit = _whole.get(url)
     if hit is None or time.monotonic() - hit[0] > keep:
-        hit = _whole[url] = (time.monotonic(), slim((await _get(client, source, url, None)).text if text else (await _json(client, source, url, None))[0]))
+        data = (await _get(client, source, url, None)).text if text else (await _json(client, source, url, None))[0]
+        # Some files hold tens of megabytes: going through them here would keep every visitor waiting.
+        hit = _whole[url] = (time.monotonic(), await asyncio.to_thread(slim, data))
     return hit[1]
 
 
