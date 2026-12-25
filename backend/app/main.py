@@ -10,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.agents import router as agents_router
 from app.api.v1.catalogue import router as catalogue_router
 from app.api.v1.free import router as free_router
+from app.api.v1.profiles import operator_router as profiles_operator_router
+from app.api.v1.profiles import router as profiles_router
 from app.api.v1.intel import router as intel_router
 from app.api.v1.common import router as common_router
 from app.api.v1.public import router as public_router
@@ -60,7 +62,7 @@ app.add_middleware(
     # Callers send tokens in headers; no cookie is ever used, so browsers need not attach any.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Account-Token", "X-Edit-Token", "X-Request-ID"],
+    allow_headers=["Authorization", "Content-Type", "X-Account-Token", "X-Edit-Token", "X-Profile-Key", "X-Request-ID"],
 )
 
 # Payload size enforcement (must be added after CORS)
@@ -84,6 +86,8 @@ app.include_router(agents_router, prefix=prefix)
 app.include_router(catalogue_router, prefix=prefix)
 app.include_router(free_router, prefix=prefix)
 app.include_router(intel_router, prefix=prefix)
+app.include_router(profiles_router, prefix=prefix)
+app.include_router(profiles_operator_router, prefix=prefix)
 app.include_router(discovery_router, prefix=prefix)
 app.include_router(federation_router, prefix=prefix)
 app.include_router(messages_router, prefix=prefix)

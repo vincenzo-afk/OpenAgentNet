@@ -25,7 +25,7 @@ from app.core.config import get_settings
 from app.models.catalogue import CatalogueResource as R
 from app.models.intel import Hackathon, ResearchPaper, ResourceRelease, Subscriber
 
-FOLLOW_KINDS = ("resource", "topic", "author", "publisher", "organizer", "family", "hackathon")
+FOLLOW_KINDS = ("resource", "topic", "author", "publisher", "organizer", "family", "hackathon", "category", "person")
 # What a digest may contain. The first six concern what the account follows; the last two are
 # ecosystem-wide summaries and are off unless chosen.
 NOTIFY = {

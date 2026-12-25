@@ -21,6 +21,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.free import router as free_router
+from app.api.v1.profiles import get_store as get_profile_store
+from app.api.v1.profiles import router as profiles_router
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
@@ -29,6 +31,7 @@ from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_w
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
 from app.core.rate_limit import SecurityHeadersMiddleware
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
+from app.profiles.stores import FileStore
 from app.local.store import Row, Store, default_path, now
 
 EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
@@ -51,6 +54,9 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"],
                    allow_headers=["*"])
 app.include_router(free_router, prefix="/v1")
+app.include_router(profiles_router, prefix="/v1")
+profile_file = FileStore(default_path().with_name("profiles.json"))
+app.dependency_overrides[get_profile_store] = lambda: profile_file
 card = service.card
 
 
@@ -1003,5 +1009,5 @@ async def agents() -> dict[str, Any]:
 async def unsupported(path: str, request: Request) -> JSONResponse:
     if request.method == "GET" and not path.startswith(("v1/intel/account", "v1/tasks")):
         return JSONResponse({"detail": "not found"}, 404)
-    return JSONResponse({"detail": "This local preview is read-only. Run the full backend for submissions, accounts "
+    return JSONResponse({"detail": "This local preview is read-only. Run the full backend for submissions, email accounts "
                                    "and network agents."}, 503)

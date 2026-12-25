@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
+import { SaveButton } from "@/components/intel/Tracking";
 import { day, first, FREE_BASE, getFreeEntry, getFreeHub, pages, qs, searchFree, type FreeEntry, type Search } from "@/lib/intel";
 
 const FILTERS: [string, string, "api" | "compute" | "both"][] = [
@@ -40,6 +41,7 @@ export function FreeRow({ e }: { e: FreeEntry }) {
         <Link href={`${FREE_BASE[e.hub]}/${e.slug}`}>{e.name}</Link>{" "}
         <span className={`s-free-tag${e.is_free ? " is-free" : ""}`}>{closed ? e.status_label : e.access_label}</span>
       </h3>
+      <SaveButton mark kind="free" slug={e.slug} title={e.name} />
       <p className="s-item-text">{e.summary}</p>
       {e.free && !closed && (
         <p className="s-item-sub">
@@ -235,6 +237,7 @@ export async function FreeEntryPage({ hub, slug }: { hub: "api" | "compute"; slu
               {label}
             </a>
           ))}
+          <SaveButton kind="free" slug={e.slug} title={e.name} />
         </div>
       </section>
       {e.status !== "active" && (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
+import { FollowButton } from "@/components/intel/Tracking";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { endlessPaths, getCategory, searchQuery, searchResources, type Params } from "@/lib/catalogue";
@@ -55,6 +56,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         <h1>{cat.name}</h1>
         <p className="s-lead">{cat.description}</p>
         <SearchBox initial={q} action={base} keep={href({ q: undefined })} />
+        <div className="s-toolbar">
+          <FollowButton kind="category" value={category} label="Follow this topic" />
+        </div>
         <div className="s-chips s-subcats">
           <Link href={link({ subcategory: undefined })} className={!sub ? "is-on" : ""} scroll={false}>
             All

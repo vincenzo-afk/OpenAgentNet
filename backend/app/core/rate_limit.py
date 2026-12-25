@@ -31,10 +31,16 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/intel/news/live": (60, 60),
     "/v1/intel/papers/live": (20, 60),  # arXiv takes one request every three seconds
     "/v1/intel": (240, 60),  # 240/min per IP: papers, feeds, trends, prompts, events
+    "/v1/profiles": (240, 60),  # reading; writing has its own limits below
     "/v1/auth": (30, 60),  # 30/min key sign-ins and refreshes
     "/v1/discovery/search": (200, 60),  # 200/min
     "/v1/messages": (1000, 60),  # 1000/min
     "/v1/trust": (50, 3600),  # 50/hour (endorse)
+}
+# Writes that need a stricter limit than reads of the same address. The first that fits counts.
+WRITE_LIMIT_MAP: dict[str, tuple[int, int]] = {
+    "/v1/profiles/": (60, 3600),  # 60/hour: edits, entries and reports
+    "/v1/profiles": (5, 3600),  # 5/hour per IP: new profiles
 }
 
 
@@ -107,7 +113,8 @@ class SecurityHeadersMiddleware:
                 extra = [h for h in self.HEADERS if h[0] not in present]
                 if scope["path"] not in ("/docs", "/redoc"):
                     extra.append((b"content-security-policy", self.POLICY))
-                if (b"authorization" in dict(scope["headers"]) or b"x-account-token" in dict(scope["headers"])) \
+                if (b"authorization" in dict(scope["headers"]) or b"x-account-token" in dict(scope["headers"])
+                        or b"x-profile-key" in dict(scope["headers"])) \
                         and b"cache-control" not in present:
                     extra.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": headers + extra}
@@ -128,7 +135,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Find matching rate limit
-        rate_limit = self._get_rate_limit(request.url.path)
+        rate_limit = self._get_rate_limit(request.url.path, getattr(request, "method", "GET"))
         if rate_limit is None:
             return await call_next(request)
         limit, window = rate_limit
@@ -198,9 +205,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if getattr(request, "method", "GET") in ("GET", "HEAD"):
             return path
-        return "write:" + next((p for p in RATE_LIMIT_MAP if path.startswith(p)), path)
+        return "write:" + next((p for p in (*WRITE_LIMIT_MAP, *RATE_LIMIT_MAP) if path.startswith(p)), path)
 
-    def _get_rate_limit(self, path: str) -> tuple[int, int] | None:
+    def _get_rate_limit(self, path: str, method: str = "GET") -> tuple[int, int] | None:
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            for pattern, limits in WRITE_LIMIT_MAP.items():
+                if path.startswith(pattern):
+                    return limits
         for pattern, limits in RATE_LIMIT_MAP.items():
             if path.startswith(pattern):
                 return limits

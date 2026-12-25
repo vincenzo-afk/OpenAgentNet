@@ -17,7 +17,7 @@ export async function call<T>(path: string, init: RequestInit = {}, token?: stri
   if (token) headers.Authorization = `Bearer ${token}`;
   let resp: Response;
   try {
-    resp = await fetch(`${API_BASE_URL}${path.startsWith("/intel/") ? "" : "/catalogue"}${path}`, { ...init, headers });
+    resp = await fetch(`${API_BASE_URL}${/^\/(intel|profiles)\//.test(path) ? "" : "/catalogue"}${path}`, { ...init, headers });
   } catch {
     throw new Error(`Could not reach the API at ${API_BASE_URL}.`);
   }

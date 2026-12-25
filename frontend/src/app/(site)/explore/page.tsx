@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
+import { ForYouStrip } from "@/components/intel/ForYou";
 import { FreeMatches } from "@/components/intel/FreeHub";
+import { PeopleMatches } from "@/components/profiles/PeopleMatches";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
 import { endlessPaths, getCategories, searchResources, type Params } from "@/lib/catalogue";
@@ -57,6 +59,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <section aria-label="Search results">
           <Interpretation result={results} base="/explore" q={q} />
           {q && (!results.page || results.page === 1) && <FreeMatches q={q} />}
+          {q && (!results.page || results.page === 1) && <PeopleMatches q={q} />}
           <SortBar base="/explore" params={params} total={results.total} />
           <ClickTracker q={q}>
             <Endless
@@ -100,6 +103,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           ))}
         </nav>
       )}
+
+      {!searching && <ForYouStrip />}
 
       {!searching && cats && (
         <div className="s-cat-groups">

@@ -141,7 +141,7 @@ export default async function ResourcePage({ params }: Props) {
         <p className="s-toolbar">
           <FollowButton kind="resource" value={r.slug} label="Follow releases" />
           {r.publisher && <FollowButton kind="publisher" value={r.publisher} label={`Follow ${r.publisher}`} />}
-          {r.resource_type === "datasets" && <SaveButton kind="dataset" slug={r.slug} title={r.name} />}
+          <SaveButton kind="resource" slug={r.slug} title={r.name} category={r.resource_type} />
         </p>
         {r.network_agent_id && (
           <p className="s-note">

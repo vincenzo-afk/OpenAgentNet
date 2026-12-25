@@ -91,6 +91,12 @@ Scope grants are stored per `(from_agent, to_agent, scope)` tuple. An agent call
 | `operator` | Manage own agents, read other agents' public profiles |
 | `observer` | Read-only access to public registry and discovery |
 
+### Profiles
+
+A profile key is 256 random bits, shown once and stored as a SHA-256 hash. It opens only its own profile and grants nothing on the agent
+network. Showing a network agent on a profile takes that agent's own token, so nobody can claim another's agent. Names that look like the
+site or its staff are refused, but names are not proof of who someone is.
+
 ### Rate Limiting
 
 Rate limits are enforced per `agent_id` at the API gateway:
