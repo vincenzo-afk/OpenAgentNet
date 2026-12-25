@@ -1,6 +1,7 @@
 """Background workers for the OpenAgentNet platform.
 
-Three maintenance loops run for the lifetime of the FastAPI process:
+These maintenance loops run for the lifetime of the FastAPI process. On hosts that sleep between requests, an
+outside schedule calls ``run_due`` instead, which does each of them once:
 
 1. **Task delivery worker** — subscribes (via NATS JetStream when available)
    to every agent inbox subject wildcard, forwards each envelope to the
@@ -34,7 +35,7 @@ from app.core.nats_client import (
 from app.core.outbound import post_json
 from app.models.agent import Agent
 from app.models.task import Task
-from app.security import engine, events, rules
+from app.security import alerts, engine, events, rules
 from app.services.messaging import MessagingService
 from app.services.messaging.service import _pushable
 from app.services.trust import TrustService
@@ -106,118 +107,94 @@ async def still_allowed(db, task: Task) -> str | None:
     return await engine.no_longer(db, task.from_agent_id, task.to_agent_id)
 
 
-async def task_delivery_worker(session_factory) -> None:
-    """Process pending tasks: deliver over HTTP and update delivery status."""
-    from app.core.database import get_session_factory
-
-    factory = session_factory or get_session_factory()
-    while True:
-        try:
-            async with factory() as db:
-                pending = await db.execute(
-                    select(Task).where(
-                        Task.status == "pending",
-                        Task.created_at >= utcnow() - __import__("datetime").timedelta(hours=1),
-                    ).limit(50)
+async def deliver_waiting(factory) -> None:
+    """Deliver waiting tasks over HTTP and note how that went."""
+    async with factory() as db:
+        pending = await db.execute(
+            select(Task).where(
+                Task.status == "pending",
+                Task.created_at >= utcnow() - __import__("datetime").timedelta(hours=1),
+            ).limit(50)
+        )
+        tasks = pending.scalars().all()
+        for task in tasks:
+            recipient = await db.execute(
+                select(Agent).where(Agent.id == task.to_agent_id)
+            )
+            agent = recipient.scalar_one_or_none()
+            if not agent:
+                task.status = "failed"
+                task.error_code = "RECIPIENT_NOT_FOUND"
+                task.error_message = "Recipient agent no longer exists"
+                task.completed_at = utcnow()
+                continue
+            if agent.status != "active":
+                task.status = "failed"
+                task.error_code = "RECIPIENT_INACTIVE"
+                task.error_message = "Recipient agent is inactive"
+                task.completed_at = utcnow()
+                await _record_terminal_outcome(db, task)
+                continue
+            if reason := await still_allowed(db, task):
+                task.status = "cancelled"
+                task.error_code = "NOT_ALLOWED"
+                task.error_message = reason
+                task.completed_at = utcnow()
+                continue
+            if not _pushable(agent.endpoint):
+                continue  # it has no address: the task waits in its inbox until it is fetched or runs out
+            outcome = await deliver_task_http(task, agent.endpoint)
+            # 'delivered' means the agent accepted the envelope over
+            # HTTP; map it to 'running' — 'delivered' is not a valid
+            # tasks.status (check_task_status) and the commit fails.
+            if outcome == "delivered":
+                task.status = "running"
+                continue
+            # Undeliverable: journal the attempt in task.result so the
+            # loop does not hammer a dead endpoint forever.
+            attempts = _count_delivery_attempts(task)
+            if attempts + 1 >= MAX_DELIVERY_ATTEMPTS:
+                task.status = "failed"
+                task.error_code = "DEAD_ENDPOINT"
+                task.error_message = (
+                    f"Recipient endpoint {agent.endpoint} failed "
+                    f"{attempts + 1} delivery attempt(s)"
                 )
-                tasks = pending.scalars().all()
-                for task in tasks:
-                    recipient = await db.execute(
-                        select(Agent).where(Agent.id == task.to_agent_id)
-                    )
-                    agent = recipient.scalar_one_or_none()
-                    if not agent:
-                        task.status = "failed"
-                        task.error_code = "RECIPIENT_NOT_FOUND"
-                        task.error_message = "Recipient agent no longer exists"
-                        task.completed_at = utcnow()
-                        continue
-                    if agent.status != "active":
-                        task.status = "failed"
-                        task.error_code = "RECIPIENT_INACTIVE"
-                        task.error_message = "Recipient agent is inactive"
-                        task.completed_at = utcnow()
-                        await _record_terminal_outcome(db, task)
-                        continue
-                    if reason := await still_allowed(db, task):
-                        task.status = "cancelled"
-                        task.error_code = "NOT_ALLOWED"
-                        task.error_message = reason
-                        task.completed_at = utcnow()
-                        continue
-                    if not _pushable(agent.endpoint):
-                        continue  # it has no address: the task waits in its inbox until it is fetched or runs out
-                    outcome = await deliver_task_http(task, agent.endpoint)
-                    # 'delivered' means the agent accepted the envelope over
-                    # HTTP; map it to 'running' — 'delivered' is not a valid
-                    # tasks.status (check_task_status) and the commit fails.
-                    if outcome == "delivered":
-                        task.status = "running"
-                        continue
-                    # Undeliverable: journal the attempt in task.result so the
-                    # loop does not hammer a dead endpoint forever.
-                    attempts = _count_delivery_attempts(task)
-                    if attempts + 1 >= MAX_DELIVERY_ATTEMPTS:
-                        task.status = "failed"
-                        task.error_code = "DEAD_ENDPOINT"
-                        task.error_message = (
-                            f"Recipient endpoint {agent.endpoint} failed "
-                            f"{attempts + 1} delivery attempt(s)"
-                        )
-                        task.completed_at = utcnow()
-                        await _record_terminal_outcome(db, task)
-                        continue
-                    task.status = "pending"
-                    attempts_result = dict(task.result or {}) if isinstance(task.result, dict) else {}
-                    attempts_result["_delivery_attempts"] = attempts + 1
-                    task.result = attempts_result
-                if tasks:
-                    await db.commit()
-        except Exception:
-            logger.exception("Task delivery worker iteration failed")
-        await asyncio.sleep(10)
+                task.completed_at = utcnow()
+                await _record_terminal_outcome(db, task)
+                continue
+            task.status = "pending"
+            attempts_result = dict(task.result or {}) if isinstance(task.result, dict) else {}
+            attempts_result["_delivery_attempts"] = attempts + 1
+            task.result = attempts_result
+        if tasks:
+            await db.commit()
 
 
-async def ttl_expiry_worker(session_factory) -> None:
-    """Mark TTL-expired pending tasks as timed out."""
-    from app.core.database import get_session_factory
-
-    factory = session_factory or get_session_factory()
-    while True:
-        try:
-            async with factory() as db:
-                now = utcnow()
-                result = await db.execute(select(Task).where(Task.status.in_(["pending", "acked"])))
-                expired = [t for t in result.scalars().all() if (now - t.created_at).total_seconds() > (t.ttl_seconds or 60)]
-                for task in expired:
-                    task.status = "timeout"
-                    task.error_code = "TIMEOUT"
-                    task.error_message = f"Task exceeded TTL of {task.ttl_seconds}s"
-                    task.completed_at = utcnow()
-                    await _record_terminal_outcome(db, task)
-                if expired:
-                    await db.commit()
-        except Exception:
-            logger.exception("TTL expiry worker iteration failed")
-        await asyncio.sleep(30)
+async def end_overdue(factory) -> None:
+    """Mark tasks whose time ran out."""
+    async with factory() as db:
+        now = utcnow()
+        result = await db.execute(select(Task).where(Task.status.in_(["pending", "acked"])))
+        expired = [t for t in result.scalars().all() if (now - t.created_at).total_seconds() > (t.ttl_seconds or 60)]
+        for task in expired:
+            task.status = "timeout"
+            task.error_code = "TIMEOUT"
+            task.error_message = f"Task exceeded TTL of {task.ttl_seconds}s"
+            task.completed_at = utcnow()
+            await _record_terminal_outcome(db, task)
+        if expired:
+            await db.commit()
 
 
-async def heartbeat_worker(session_factory) -> None:
-    """Mark agents that missed heartbeat windows as inactive."""
-    from app.core.database import get_session_factory
-
-    factory = session_factory or get_session_factory()
+async def mark_silent(factory) -> None:
+    """Mark agents that were not heard from as inactive."""
     messaging_service = MessagingService()
-    while True:
-        try:
-            async with factory() as db:
-                count = await messaging_service.mark_inactive_agents(db)
-                if count:
-                    logger.info("Marked %d agent(s) inactive (missed heartbeats)", count)
-                    await db.commit()
-        except Exception:
-            logger.exception("Heartbeat worker iteration failed")
-        await asyncio.sleep(30)
+    async with factory() as db:
+        count = await messaging_service.mark_inactive_agents(db)
+        if count:
+            logger.info("Marked %d agent(s) inactive (missed heartbeats)", count)
+            await db.commit()
 
 
 async def inbox_forwarding_handler(db_session_factory) -> callable:
@@ -305,41 +282,30 @@ async def nats_inbox_listener(session_factory) -> None:
         await asyncio.sleep(0.5)
 
 
-async def workflow_dispatch_worker(session_factory=None) -> None:
-    """Phase 4: dispatch pending workflows (topological engine) on a schedule.
-
-    Workflows created via POST /workflows are stored with status ``pending``;
-    this worker picks them up and runs the same dispatch engine that the
-    handler used to start as a fire-and-forget task. A worker loop is used
-    because per-request background tasks were not reliably executed by the
-    framework's request teardown.
-    """
-    from app.core.database import get_session_factory
+async def waiting_workflows(factory) -> list[uuid.UUID]:
     from app.models.workflow import Workflow
-    from app.services.orchestration import OrchestrationService
 
-    factory = session_factory or get_session_factory()
-    # Run the engine on the MAIN event loop; asyncpg connections are bound to
-    # it and cannot be reused from asyncio.run in worker threads.
+    async with factory() as db:
+        return list((await db.execute(select(Workflow.id).where(Workflow.status == "pending").limit(8))).scalars())
+
+
+async def workflow_dispatch_worker(factory) -> None:
+    """Start workflows created via POST /workflows. The engine runs on this loop: database connections belong to it."""
     in_flight: set[uuid.UUID] = set()
-
     while True:
         try:
-            async with factory() as db:
-                pending_result = await db.execute(
-                    select(Workflow.id).where(Workflow.status == "pending").limit(8)
-                )
-                pending_ids = [row[0] for row in pending_result.all()]
-            for workflow_id in pending_ids:
+            for workflow_id in await waiting_workflows(factory):
                 if workflow_id not in in_flight:
                     in_flight.add(workflow_id)
-                    task = asyncio.create_task(
-                        _dispatch_engine(in_flight, workflow_id)
-                    )
-                    in_flight.discard(workflow_id) if task.done() else None
+                    asyncio.create_task(_dispatch_engine(in_flight, workflow_id))
         except Exception:
             logger.exception("Workflow dispatch worker iteration failed")
         await asyncio.sleep(2)
+
+
+async def run_workflows(factory) -> None:
+    """The same, once, and wait until they are done."""
+    await asyncio.gather(*(_dispatch_engine(set(), i) for i in await waiting_workflows(factory)))
 
 
 async def _dispatch_engine(in_flight: set, workflow_id: uuid.UUID) -> None:
@@ -372,35 +338,73 @@ async def catalogue_refresh_worker(session_factory) -> None:
             await enricher.client.aclose()
 
 
-async def retention_worker() -> None:
-    """Once a day, remove security events past their age and tokens that ended anyway."""
+async def forget_old(_factory=None) -> None:
+    """Remove security events past their age and tokens that ended anyway."""
     from sqlalchemy import delete
 
     from app.models.security import RevokedToken
 
+    async with events.session() as db:
+        if (days := get_settings().security_event_days) > 0:
+            await events.forget(db, days)
+        await db.execute(delete(RevokedToken).where(RevokedToken.expires_at < utcnow()))
+        await db.commit()
+
+
+async def every(seconds: float, step, factory) -> None:
+    """Do a step again and again; one failure never ends it."""
     while True:
         try:
-            async with events.session() as db:
-                if (days := get_settings().security_event_days) > 0:
-                    await events.forget(db, days)
-                await db.execute(delete(RevokedToken).where(RevokedToken.expires_at < utcnow()))
-                await db.commit()
+            await step(factory)
         except Exception:
-            logger.exception("Removing old security rows failed")
-        await asyncio.sleep(86400)
+            logger.exception("%s failed", step.__name__)
+        await asyncio.sleep(seconds)
+
+
+STEPS = ((10, deliver_waiting), (30, end_overdue), (30, mark_silent), (60, alerts.send_due), (86400, forget_old))
+ROOM_BYTES = 430_000_000  # free databases hold half a gigabyte; past this, reading sources stops
+
+
+async def read_one_source(factory) -> None:
+    """One step of the catalogue updater, the next one each quarter of an hour, so that all of them come round."""
+    from sqlalchemy import text
+
+    from app.catalogue.updater import run_once, steps
+
+    async with factory() as db:
+        if (await db.execute(text("SELECT pg_database_size(current_database())"))).scalar_one() > ROOM_BYTES:
+            logger.warning("The database is nearly full: no source is read")
+            return
+    plan = [s for s in steps() if s[0] not in ("gather", "derive")]
+    logger.info("Read: %s", await run_once([plan[int(utcnow().timestamp() // 900) % len(plan)]]))
+
+
+async def run_due(factory=None, seconds: float = 200) -> dict[str, str]:
+    """Everything the loops do, once each: for hosts where nothing runs between requests."""
+    from app.core.database import get_session_factory
+
+    factory, out = factory or get_session_factory(), {}
+    for step in (*(s for _, s in STEPS), run_workflows, read_one_source):
+        try:
+            await asyncio.wait_for(step(factory), seconds)
+            out[step.__name__] = "ok"
+        except Exception as exc:
+            logger.exception("%s failed", step.__name__)
+            out[step.__name__] = exc.__class__.__name__
+    return out
 
 
 async def start_background_workers(session_factory=None) -> None:
     """Kick off all maintenance loops."""
     from app.core.database import get_session_factory
 
+    if get_settings().serverless:
+        return  # frozen between requests; see run_due
     factory = session_factory or get_session_factory()
-    asyncio.create_task(task_delivery_worker(factory))
-    asyncio.create_task(ttl_expiry_worker(factory))
-    asyncio.create_task(heartbeat_worker(factory))
+    for seconds, step in STEPS:
+        asyncio.create_task(every(seconds, step, factory))
     asyncio.create_task(nats_inbox_listener(factory))
     asyncio.create_task(workflow_dispatch_worker(factory))
-    asyncio.create_task(retention_worker())
     if get_settings().catalogue_refresh_interval_hours > 0:
         asyncio.create_task(catalogue_refresh_worker(factory))
     try:

@@ -33,14 +33,10 @@ services:
     image: nats:2.10-alpine
     ports:
       - "127.0.0.1:4222:4222"
-      - "127.0.0.1:6222:6222"
-      - "127.0.0.1:7422:7422"
       - "127.0.0.1:8222:8222"
     environment:
       NATS_SERVER_NAME: oan-dev-nats
-      NATS_CLUSTER_NAME: openagentnet-dev
-      NATS_CLUSTER_ROUTES: ""
-      NATS_LEAFNODES: ""
+    env_file: .env # made by scripts/dev-passwords.sh
     command: ["-c", "/etc/nats/nats-server.conf"]
     volumes:
       - natsdata:/data
@@ -60,10 +56,10 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@postgres:5432/openagentnet
       REDIS_URL: redis://redis:6379/0
-      NATS_URL: nats://nats:4222
       NATS_CLUSTER_NAME: openagentnet-dev
       REGION: local
       REGISTRY_ID: local-registry
+    env_file: .env # NATS_URL
     depends_on:
       postgres:
         condition: service_healthy

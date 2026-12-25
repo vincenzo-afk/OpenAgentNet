@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import time
 from collections.abc import Callable
 
@@ -130,6 +131,32 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, with_headers)
 
 
+_here: dict[str, tuple[int, float]] = {}  # who and what -> count, and when it starts again
+MOST_HERE = 50_000
+
+
+def _count_here(key: str, window: int) -> tuple[int, int]:
+    at = time.monotonic()
+    count, ends = _here.get(key, (0, 0.0))
+    if ends <= at:
+        count, ends = 0, at + window
+        if len(_here) >= MOST_HERE:
+            for old in [k for k, (_, end) in _here.items() if end <= at] or list(_here)[: MOST_HERE // 10]:
+                del _here[old]
+    _here[key] = (count + 1, ends)
+    return count + 1, max(1, int(ends - at))
+
+
+def caller_address(request: Request) -> str | None:
+    """Where the request comes from. The website's own server may say whom it asks for, if it knows the shared secret."""
+    secret, headers = get_settings().oan_site_secret, request.headers
+    if secret and (visitor := headers.get("X-Oan-Visitor")) and hmac.compare_digest(headers.get("X-Oan-Site", "").encode(), secret.encode()):
+        return visitor[:64]
+    if get_settings().serverless and (seen := headers.get("X-Vercel-Forwarded-For")):  # Vercel sets this itself; what a caller sends under this name is dropped
+        return seen.split(",")[0].strip()[:64]
+    return request.client.host if request.client else None
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Skip rate limiting for docs and health
@@ -160,31 +187,24 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             current = await redis.incr(key)
             if current == 1:
                 await redis.expire(key, window)
-
-            if current > limit:
-                await observe_anomaly(
-                    client_id,
-                    "flood",
-                    threshold=3,
-                    window_seconds=window,
-                )
-                retry_after = await redis.ttl(key)
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Rate limit exceeded"},
-                    headers={
-                        "X-RateLimit-Limit": str(limit),
-                        "X-RateLimit-Remaining": "0",
-                        "X-RateLimit-Reset": str(int(time.time()) + retry_after),
-                        "Retry-After": str(retry_after),
-                    },
-                )
-
+            retry_after = await redis.ttl(key) if current > limit else 0
         except Exception:
-            # If Redis is unavailable, allow the request
-            return await call_next(request)
+            # Without Redis each process counts for itself: looser than one shared count, and far better than none.
+            current, retry_after = _count_here(f"{client_id}:{bucket}", window)
 
-        # Outside the try: an error in the route is not a Redis error, and must not run the route twice.
+        if current > limit:
+            await observe_anomaly(client_id, "flood", threshold=3, window_seconds=window)
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded"},
+                headers={
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(int(time.time()) + retry_after),
+                    "Retry-After": str(retry_after),
+                },
+            )
+
         response = await call_next(request)
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(max(0, limit - current))
@@ -202,7 +222,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if payload:
                 return payload.get("agent_id", payload.get("sub", ""))
         # Fall back to IP
-        return request.client.host if request.client else None
+        return caller_address(request)
 
     @staticmethod
     def _bucket(request: Request) -> str:

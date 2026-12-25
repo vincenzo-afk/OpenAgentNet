@@ -16,6 +16,8 @@ from app.api.v1.profiles import operator_router as profiles_operator_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.intel import router as intel_router
 from app.api.v1.common import router as common_router
+from app.api.v1.internal import RunWorkflowsAfterwards
+from app.api.v1.internal import router as internal_router
 from app.api.v1.security import answer as security_answer
 from app.api.v1.security import open_router as security_open_router
 from app.api.v1.security import router as security_router
@@ -88,6 +90,8 @@ async def observability_middleware(request: Request, call_next):
     return await observe_http(request, call_next)
 
 
+app.add_middleware(RunWorkflowsAfterwards)
+
 # Added last, so it is outermost and covers refusals from the layers above too.
 app.add_middleware(SecurityHeadersMiddleware)
 
@@ -118,6 +122,7 @@ app.include_router(security_router, prefix=prefix)
 app.add_exception_handler(NotAllowed, security_answer)
 app.add_exception_handler(NotFound, security_answer)
 app.include_router(public_router, prefix=prefix)
+app.include_router(internal_router, prefix=prefix)
 
 
 @app.get("/metrics", include_in_schema=False, response_class=PlainTextResponse)

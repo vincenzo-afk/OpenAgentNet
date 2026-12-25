@@ -8,11 +8,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import smtplib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.profiles import Me
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
 from app.core.identifiers import parse_agent_id
+from app.intel.accounts import EmailUnavailable
 from app.models.agent import Agent, ApiKey
 from app.models.memory import MemoryObject
 from app.models.profile import Profile
@@ -31,12 +34,13 @@ from app.models.security import (
     Incident,
     MemoryVersion,
     PolicyVersion,
+    SecurityAlert,
     SecurityChain,
     SecurityEvent,
     Workspace,
     WorkspaceMember,
 )
-from app.security import content, delegation, dlp, engine, events, response, workspaces
+from app.security import alerts, content, delegation, dlp, engine, events, response, workspaces
 from app.security import memory as memories
 from app.security.policy import effective, platform_policy
 from app.security.rules import STOPPED, TOOLS, Decision
@@ -123,16 +127,6 @@ async def _visible(db: AsyncSession, handle: str) -> Any:
     return or_(SecurityEvent.handle == handle, SecurityEvent.target_handle == handle, SecurityEvent.workspace_id.in_(spaces))
 
 
-async def _deciding(db: AsyncSession, handle: str) -> Any:
-    spaces = [w.id for w, r in await workspaces.mine(db, handle) if "decide" in workspaces.MAY[r]]
-    return or_(Approval.handle == handle, Approval.workspace_id.in_(spaces))
-
-
-async def _incidents(db: AsyncSession, handle: str) -> Any:
-    spaces = [w.id for w, r in await workspaces.mine(db, handle) if "audit" in workspaces.MAY[r]]
-    return or_(Incident.handle == handle, Incident.workspace_id.in_(spaces))
-
-
 async def _count(db: AsyncSession, model: Any, *where: Any) -> int:
     return (await db.execute(select(func.count()).select_from(model).where(*where))).scalar_one()
 
@@ -150,9 +144,9 @@ async def overview(me: Me, db: Db) -> dict[str, Any]:
         "open_to_everyone": sum(s.access == "open" and not s.workspace_id for _, s in mine),
         "refused_today": await _count(db, SecurityEvent, seen, SecurityEvent.at > day, SecurityEvent.decision != Decision.ALLOW),
         "suspicious_today": await _count(db, SecurityEvent, seen, SecurityEvent.at > day, SecurityEvent.code.in_(("suspicious-text", "instructions", "unusual"))),
-        "waiting": await _count(db, Approval, await _deciding(db, me["handle"]), Approval.status == "pending", Approval.expires_at > engine.utcnow()),
+        "waiting": await _count(db, Approval, await alerts.deciding(db, me["handle"]), Approval.status == "pending", Approval.expires_at > engine.utcnow()),
         "memories_waiting": await _count(db, MemoryObject, MemoryObject.owner_agent_id.in_([a.id for a, _ in mine]), MemoryObject.trust == "pending"),
-        "incidents": await _count(db, Incident, await _incidents(db, me["handle"]), Incident.status != "resolved"),
+        "incidents": await _count(db, Incident, await alerts.concerning(db, me["handle"]), Incident.status != "resolved"),
         "workspaces": [{"id": str(w.id), "name": w.name, "role": r, "isolated": w.isolated} for w, r in spaces],
         "old_keys": sorted(old), "policy_version": platform_policy().version,
     }
@@ -305,7 +299,7 @@ async def _names(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
 
 @router.get("/approvals")
 async def approvals(me: Me, db: Db, waiting: bool = True) -> dict[str, Any]:
-    where = [await _deciding(db, me["handle"])]
+    where = [await alerts.deciding(db, me["handle"])]
     if waiting:
         where += [Approval.status == "pending", Approval.expires_at > engine.utcnow()]
     rows = (await db.execute(select(Approval).where(*where).order_by(Approval.created_at.desc()).limit(100))).scalars().all()
@@ -320,7 +314,7 @@ class Answer(Body):
 
 @router.post("/approvals/{approval_id}")
 async def decide(approval_id: uuid.UUID, body: Answer, me: Me, db: Db) -> dict[str, Any]:
-    row = (await db.execute(select(Approval).where(Approval.id == approval_id, await _deciding(db, me["handle"])).with_for_update())).scalar_one_or_none()
+    row = (await db.execute(select(Approval).where(Approval.id == approval_id, await alerts.deciding(db, me["handle"])).with_for_update())).scalar_one_or_none()
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     if row.status != "pending" or (row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=UTC)) <= engine.utcnow():
@@ -579,9 +573,52 @@ def _incident(i: Incident) -> dict[str, Any]:
             "created_at": _iso(i.created_at), "resolved_at": _iso(i.resolved_at)}
 
 
+class Alerts(Body):
+    email: str = Field(max_length=254)
+    approvals: bool = True
+    incidents: bool = True
+
+
+class Code(Body):
+    code: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/alerts")
+async def alert_choice(me: Me, db: Db) -> dict[str, Any]:
+    return alerts.view(await db.get(SecurityAlert, me["handle"]))
+
+
+@router.put("/alerts")
+async def choose_alerts(body: Alerts, me: Me, db: Db) -> dict[str, Any]:
+    """An email when something waits for an answer or went wrong. A new address must be confirmed with a code first."""
+    try:
+        return alerts.view(await alerts.choose(db, me["handle"], body.email, body.approvals, body.incidents))
+    except alerts.TooSoon as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
+    except (EmailUnavailable, OSError, smtplib.SMTPException):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server cannot send email right now") from None
+
+
+@router.post("/alerts/confirm")
+async def confirm_alerts(body: Code, me: Me, db: Db) -> Any:
+    if not await alerts.confirm(db, me["handle"], body.code):
+        # Answered and not raised: an error would undo the count of wrong tries.
+        return JSONResponse({"detail": "That code is wrong or too old"}, status.HTTP_422_UNPROCESSABLE_ENTITY)
+    return alerts.view(await db.get(SecurityAlert, me["handle"]))
+
+
+@router.delete("/alerts", status_code=status.HTTP_204_NO_CONTENT)
+async def no_alerts(me: Me, db: Db) -> None:
+    """The address is erased."""
+    if row := await db.get(SecurityAlert, me["handle"]):
+        await db.delete(row)
+
+
 @router.get("/incidents")
 async def incidents(me: Me, db: Db) -> dict[str, Any]:
-    rows = (await db.execute(select(Incident).where(await _incidents(db, me["handle"])).order_by(Incident.created_at.desc()).limit(100))).scalars()
+    rows = (await db.execute(select(Incident).where(await alerts.concerning(db, me["handle"])).order_by(Incident.created_at.desc()).limit(100))).scalars()
     return {"items": [_incident(i) for i in rows]}
 
 

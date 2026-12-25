@@ -37,3 +37,50 @@ async def test_the_migration_made_what_the_models_expect(db):  # noqa: F811
     for table in (t for t in security.Base.metadata.sorted_tables if t.name in {m.__tablename__ for m in vars(security).values() if hasattr(m, "__tablename__")}):
         have = set((await db.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = :t"), {"t": table.name})).scalars())
         assert {c.name for c in table.columns} == have, table.name
+
+
+async def test_another_database_account_sees_nothing_private(db):  # noqa: F811
+    """Even one that was given the right to read every table."""
+    await db.execute(text("INSERT INTO profiles (handle, key_hash, name, bio, links, interests, hidden, suspended, reports, created_at)"
+                          " VALUES ('rowtest', 'rowtest', 'x', '', '[]', '[]', false, false, '[]', now())"))
+    role = f"oan_reader_{uuid.uuid4().hex[:8]}"
+    async with db.begin_nested() as inside:
+        for statement in (f"CREATE ROLE {role}", f"GRANT USAGE ON SCHEMA public TO {role}", f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {role}", f"SET LOCAL ROLE {role}"):
+            await db.execute(text(statement))
+        assert (await db.execute(text("SELECT count(*) FROM profiles"))).scalar() == 0
+        assert (await db.execute(text("SELECT count(*) FROM catalogue_resources"))).scalar() is not None  # what is public stays readable
+        await inside.rollback()
+    assert (await db.execute(text("SELECT count(*) FROM profiles WHERE handle = 'rowtest'"))).scalar() == 1
+
+
+async def test_a_share_can_be_loaded_twice(db, tmp_path):  # noqa: F811
+    import gzip
+    import json
+
+    from app.local import share
+    from app.models.catalogue import CatalogueResource
+
+    slug, at = f"share-{uuid.uuid4().hex[:8]}", {"$dt": "2026-12-01T00:00:00+00:00"}
+    listing = {"id": str(uuid.uuid4()), "slug": slug, "name": "Shared", "resource_type": "tools", "categories": ["tools"], "summary": "s", "tags": [], "attributes": {"a": 1},
+               "source": "github", "source_id": slug, "versions": [{"version": "1", "source": "github", "seen_at": at}], "verification": {}, "package": {},
+               "sources": {"github": {"source_id": slug, "source_url": None, "fetched_at": at}}, "created_at": at, "updated_at": at, "popularity": 5}
+    record = {"kind": "result", "name": "m", "track": "t", "score": 1.5, "seen_at": "2026-12-01T00:00:00+00:00"}
+    with gzip.open(tmp_path / "s.gz", "wt") as f:
+        json.dump({"resources": {slug: listing}, "snapshots": {slug: {"github_stars": {"2026-12-01": 5}}}, "releases": {}, "arena": {"runs": {}, "records": {slug: {slug: record}}}}, f)
+    from sqlalchemy import delete, select
+
+    from app.core import database
+    from app.models.arena import ArenaRecord
+
+    await database.close_connections()  # connections belong to one event loop
+    try:
+        for _ in range(2):
+            assert (await share.load(tmp_path / "s.gz"))["catalogue_resources"] == 1
+        rows = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalars().all()
+        assert len(rows) == 1 and rows[0].popularity == 5 and "shared" in rows[0].search_text.lower()
+    finally:
+        async with database.get_session_factory()() as other:
+            await other.execute(delete(CatalogueResource).where(CatalogueResource.slug == slug))
+            await other.execute(delete(ArenaRecord).where(ArenaRecord.source == slug))
+            await other.commit()
+        await database.close_connections()

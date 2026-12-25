@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Iterable
 from urllib.parse import quote
 
-from app.core.database import get_redis
+from app.core.database import NoRedis, get_redis
 
 logger = logging.getLogger(__name__)
 INDEX_PREFIX = "oan:capability"
@@ -51,6 +51,8 @@ async def sync_agent(
                 await redis.zadd(_index_key(name), {str(agent_id): float(trust_score)})
             else:
                 await redis.zrem(_index_key(name), str(agent_id))
+    except NoRedis:
+        pass  # without Redis the database is searched instead
     except Exception:
         logger.warning("Unable to synchronize capability index for %s", str(agent_id).replace("\r", "").replace("\n", ""), exc_info=True)
 
@@ -62,6 +64,8 @@ async def remove_agent(agent_id: uuid.UUID | str) -> None:
         for capability in await redis.smembers(agent_key):
             await redis.zrem(_index_key(capability), str(agent_id))
         await redis.delete(agent_key)
+    except NoRedis:
+        pass  # without Redis the database is searched instead
     except Exception:
         logger.warning("Unable to remove %s from capability index", agent_id, exc_info=True)
 
@@ -72,6 +76,8 @@ async def update_agent_score(agent_id: uuid.UUID | str, trust_score: float) -> N
         redis = await get_redis()
         for capability in await redis.smembers(agent_key):
             await redis.zadd(_index_key(capability), {str(agent_id): float(trust_score)})
+    except NoRedis:
+        pass  # without Redis the database is searched instead
     except Exception:
         logger.warning("Unable to update capability index score for %s", agent_id, exc_info=True)
 
@@ -98,6 +104,8 @@ async def candidate_ids(
             except (ValueError, AttributeError):
                 continue
         return parsed
+    except NoRedis:
+        return None
     except Exception:
         logger.warning("Unable to read capability index", exc_info=True)
         return None

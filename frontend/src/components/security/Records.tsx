@@ -6,6 +6,7 @@ import { ask } from "@/lib/ask";
 import { ago } from "@/lib/intel";
 import type { Incident, Loan, Overview as Numbers, Question, Record_, Remembered, SafeAgent, SafeEvent } from "@/lib/security";
 import { authed } from "@/lib/session";
+import { Alerts } from "./Alerts";
 import { EventTable, Loaded, short, Sure, useAct, useAsk } from "./parts";
 
 export function Overview() {
@@ -32,6 +33,7 @@ export function Overview() {
               <ul className="s-safe-rows">{o.workspaces.map((w) => <li key={w.id}><span>{w.name}</span><span className="s-muted">{w.role}{w.isolated && " · isolated"}</span></li>)}</ul>
               <p><Link href="/workspace/security" className="s-btn s-btn-sm s-btn-ghost">Manage workspaces</Link></p>
             </section>
+            <Alerts />
           </>
         );
       }}

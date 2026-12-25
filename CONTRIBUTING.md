@@ -18,6 +18,7 @@ OpenAgentNet requires three infrastructure services plus the application:
 The fastest way to bring everything up is Docker Compose:
 
 ```bash
+bash scripts/dev-passwords.sh   # once
 docker compose -f infra/docker/docker-compose.dev.yml up -d
 ```
 

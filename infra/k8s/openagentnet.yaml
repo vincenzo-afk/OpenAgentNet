@@ -13,6 +13,9 @@ stringData:
   POSTGRES_PASSWORD: change-me
   DATABASE_URL: postgresql+asyncpg://openagentnet:change-me@postgres:5432/openagentnet
   OPERATOR_SECRET: change-me
+  # Must start with a letter.
+  NATS_API_PASSWORD: change-me
+  NATS_SYS_PASSWORD: change-me-too
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -23,7 +26,6 @@ data:
   REDIS_URL: redis://redis:6379/0
   # Comma-separated redis:// or rediss:// startup nodes; set for managed Redis Cluster deployments.
   REDIS_CLUSTER_URLS: ""
-  NATS_URL: nats://oan-nats:4222
   NATS_CLUSTER_NAME: openagentnet
   REGION: local
   REGISTRY_ID: local-registry
@@ -184,6 +186,20 @@ data:
     port: 4222
     http: 8222
     server_name: $POD_NAME
+    # Only the API has an account. Agents have none: they use HTTPS.
+    accounts {
+      OAN {
+        jetstream: enabled
+        users: [
+          { user: api, password: $NATS_API_PASSWORD, permissions: {
+            publish: ["oan.>", "$JS.API.>", "$JS.ACK.>", "_INBOX.>"]
+            subscribe: ["oan.>", "_INBOX.>"]
+          } }
+        ]
+      }
+      SYS { users: [ { user: sys, password: $NATS_SYS_PASSWORD } ] }
+    }
+    system_account: SYS
     jetstream {
       store_dir: /data/jetstream
       max_mem_store: 1Gb
@@ -197,7 +213,7 @@ data:
         nats://oan-nats-1.oan-nats-headless.openagentnet.svc.cluster.local:6222,
         nats://oan-nats-2.oan-nats-headless.openagentnet.svc.cluster.local:6222
       ]
-      connect_retries: true
+      connect_retries: 10
     }
     leafnodes {
       port: 7422
@@ -231,6 +247,16 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: NATS_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: NATS_API_PASSWORD
+            - name: NATS_SYS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: NATS_SYS_PASSWORD
           ports:
             - name: client
               containerPort: 4222
@@ -312,6 +338,13 @@ spec:
             - configMapRef:
                 name: openagentnet-config
           env:
+            - name: NATS_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: NATS_API_PASSWORD
+            - name: NATS_URL
+              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -417,6 +450,13 @@ spec:
             - configMapRef:
                 name: openagentnet-config
           env:
+            - name: NATS_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: NATS_API_PASSWORD
+            - name: NATS_URL
+              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -460,6 +500,13 @@ spec:
             - configMapRef:
                 name: openagentnet-config
           env:
+            - name: NATS_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openagentnet-secrets
+                  key: NATS_API_PASSWORD
+            - name: NATS_URL
+              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -478,3 +525,30 @@ spec:
             limits:
               cpu: 500m
               memory: 768Mi
+---
+# Messages are only for the API, and routes only for the other message servers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: oan-nats
+  namespace: openagentnet
+spec:
+  podSelector:
+    matchLabels:
+      app: oan-nats
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: openagentnet
+      ports:
+        - port: client
+    - from:
+        - podSelector:
+            matchLabels:
+              app: oan-nats
+      ports:
+        - port: cluster
+    - ports:
+        - port: monitor

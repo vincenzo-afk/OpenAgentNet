@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
 from app.core.identifiers import parse_agent_id
 from app.profiles import rules
@@ -59,10 +60,10 @@ def _refuse(exc: Refused) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, str(exc))
 
 
-_relay = RedisRelay()
+_relay = RedisRelay() if get_settings().redis_url or get_settings().redis_cluster_urls else MemoryRelay()
 
 
-def get_relay() -> RedisRelay:
+def get_relay() -> RedisRelay | MemoryRelay:
     return _relay
 
 

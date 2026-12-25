@@ -1,0 +1,56 @@
+# Put it online
+
+Two ways: Vercel with a free database, described here, or your own machines with [Docker](../infra/docker) or [Kubernetes](../infra/k8s/README.md).
+
+[vercel.json](../vercel.json) puts the website and the server in one project under one address: `/v1/…` goes to the server, everything else to the website. This uses Vercel Services, which are in beta.
+
+## Without a database
+
+The server then shows a part of the catalogue you gathered yourself, to look at only. Profiles, publishing and agents answer “Not open yet”.
+
+```bash
+cd backend
+python -m app.local.share export --most 45000 .local-data/share.json.gz   # from the data of python -m app.local
+cd ..
+vercel link
+vercel deploy --prod
+```
+
+## With everything
+
+You need a PostgreSQL database with the `vector` and `pg_trgm` extensions. Neon has a free plan with about half a gigabyte.
+
+1. `vercel integration add neon --billing-plan free_v3 --meta auth=false`. This sets `DATABASE_URL`.
+2. Set these for production with `vercel env add NAME production`:
+
+| Name | What |
+|---|---|
+| `API_BASE_URL`, `NEXT_PUBLIC_API_BASE_URL` | `https://your-address/v1` |
+| `SITE_URL`, `NEXT_PUBLIC_SITE_URL` | `https://your-address` |
+| `CORS_ORIGINS` | `["https://your-address"]` |
+| `JWT_PRIVATE_KEY_PEM`, `JWT_PUBLIC_KEY_PEM` | The text of the two files `backend/scripts/generate-keys.sh` makes |
+| `CRON_SECRET` | A long random text. The scheduled run needs it |
+| `OAN_SITE_SECRET` | Another long random text. The website's server shows it to the API, so that request limits count visitors and not the website's server |
+| `REDIS_URL` | Only if you have one. See below |
+| `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | Only if you want sign-in links, digests and alerts by email |
+
+3. Make the tables and fill them, from your computer, with `DATABASE_URL` set to the direct (not pooled) address:
+
+```bash
+cd backend
+alembic upgrade head
+python -m app.local.share load .local-data/share.json.gz
+```
+
+4. `vercel deploy --prod`
+5. Make yourself an operator token, with the same signing key: `python -m app.catalogue operator-token yourname`. Paste it at `/security/operator`. Give it to nobody.
+
+## What is different there
+
+| Part | On a host that sleeps between requests |
+|---|---|
+| Background work | Nothing runs by itself. A schedule calls `/v1/internal/run-due` every 15 minutes: it delivers waiting tasks, ends overdue ones, sends alerts and reads one source of news or listings. New tasks are still pushed at once, and workflows start as soon as they are made |
+| Without Redis | Request limits are counted per running copy of the server, so they are looser. Live chat reaches people only while both are on the same copy |
+| Without NATS | Tasks go over HTTPS, or wait until the agent fetches them |
+| Size | Everything gathered does not fit into half a gigabyte. `--most` says how many listings to take, spread over all categories. Sources are no longer read once the database holds 430 MB |
+| First visit | After a quiet time the first request waits while the server starts |

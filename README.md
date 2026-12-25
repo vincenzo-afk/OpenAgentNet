@@ -81,6 +81,7 @@ cd OpenAgentNet
 The development Compose file starts PostgreSQL with pgvector, Redis, NATS, and the backend service:
 
 ```bash
+bash scripts/dev-passwords.sh   # once
 docker compose -f infra/docker/docker-compose.dev.yml up -d
 ```
 
@@ -253,6 +254,8 @@ PYTHONPATH=. python ../scripts/audit_schema.py
 GitHub Actions runs backend tests, the end-to-end check, the frontend build, and a Bandit security scan. See [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/security.yml](.github/workflows/security.yml).
 
 ## Deployment
+
+To put the website and the server online in one go, on free plans, follow [docs/DEPLOY.md](docs/DEPLOY.md).
 
 The repository includes a backend image definition at [backend/Dockerfile](backend/Dockerfile), a local development stack at [infra/docker/docker-compose.dev.yml](infra/docker/docker-compose.dev.yml), and Kubernetes resources under [infra/k8s/](infra/k8s/). Review [infra/k8s/README.md](infra/k8s/README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before deploying. Production credentials, signing keys, database configuration, ingress, and observability settings must be supplied by the operator.
 

@@ -5,8 +5,10 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
+from oan import sandbox
 from openagentnet import OpenAgentNetClient, OpenAgentNetError
 
 
@@ -108,6 +110,16 @@ def build_parser() -> argparse.ArgumentParser:
     take_back = security_commands.add_parser("take-back", help="end access you lent")
     take_back.add_argument("delegation_id")
 
+    box = commands.add_parser("sandbox", help="run a command in a container without network, rights or your files")
+    box.add_argument("--image", default=sandbox.IMAGE)
+    box.add_argument("--folder", type=Path, help="show it this folder, to read only")
+    box.add_argument("--write", action="store_true", help="let it change that folder")
+    box.add_argument("--network", action="store_true", help="let it use the network")
+    box.add_argument("--memory", default="512m")
+    box.add_argument("--cpus", type=float, default=1.0)
+    box.add_argument("--seconds", type=float, default=60)
+    box.add_argument("argv", nargs="+", metavar="-- command", help="what to run, after --")
+
     proof = commands.add_parser("proof", help="verify a privacy-preserving task proof")
     proof_commands = proof.add_subparsers(dest="proof_command", required=True)
     verify = proof_commands.add_parser("verify")
@@ -116,6 +128,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.command == "sandbox":
+        return sandbox.run(args.argv, seconds=args.seconds, image=args.image, folder=args.folder, write=args.write, network=args.network,
+                           memory=args.memory, cpus=args.cpus)
     with OpenAgentNetClient(args.base_url, token=args.token) as client:
         if args.command == "discover":
             print(_json(client.discover(

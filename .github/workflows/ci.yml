@@ -46,8 +46,14 @@ jobs:
         run: |
           curl -sL https://github.com/nats-io/nats-server/releases/download/v2.10.17/nats-server-v2.10.17-linux-amd64.tar.gz | tar xz
           sudo mv nats-server-v2.10.17-linux-amd64/nats-server /usr/local/bin/
-          nats-server --jetstream --store_dir /tmp/natsdata --port 4222 &
+          sudo install -d -o "$USER" /data/jetstream
+          # New ones for every run.
+          export NATS_SERVER_NAME=ci NATS_API_PASSWORD="a$(openssl rand -hex 12)" NATS_SYS_PASSWORD="a$(openssl rand -hex 12)"
+          echo "NATS_URL=nats://api:$NATS_API_PASSWORD@localhost:4222" >> "$GITHUB_ENV"
+          nats-server -c infra/nats/nats-server.conf &
           sleep 3
+          # Whoever has no account must not get in.
+          (printf 'CONNECT {"verbose":true}\r\nPING\r\n'; sleep 1) | nc -w 2 localhost 4222 | grep "Authorization Violation"
 
       - name: Generate JWT keys
         run: bash backend/scripts/generate-keys.sh
@@ -56,13 +62,17 @@ jobs:
         working-directory: backend
         run: pip install -r requirements.txt
 
+      - name: Check the Kubernetes bundle's NATS configuration
+        run: |
+          python -c "import yaml; print(next(d['data']['nats.conf'] for d in yaml.safe_load_all(open('infra/k8s/openagentnet.yaml')) if d['metadata']['name'] == 'oan-nats-config'))" > /tmp/nats.conf
+          POD_NAME=x NATS_API_PASSWORD=x NATS_SYS_PASSWORD=x nats-server -t -c /tmp/nats.conf
+
       - name: Run migrations
         working-directory: backend
         run: alembic upgrade head
         env:
           DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
           REDIS_URL: redis://localhost:6379/0
-          NATS_URL: nats://localhost:4222
 
       - name: Run unit tests
         working-directory: backend
@@ -70,18 +80,17 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
           REDIS_URL: redis://localhost:6379/0
-          NATS_URL: nats://localhost:4222
 
       - name: Boot server and run end-to-end smoke test
         working-directory: backend
         run: |
           nohup uvicorn app.main:app --port 8000 > /tmp/server.log 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:8000/v1/health && break || sleep 1; done
+          curl -s http://localhost:8000/v1/ready | tee /dev/stderr | grep -q '"nats":"ok"'
           cd .. && python3 e2e_test.py
         env:
           DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
           REDIS_URL: redis://localhost:6379/0
-          NATS_URL: nats://localhost:4222
 
   frontend:
     runs-on: ubuntu-latest
@@ -109,3 +118,16 @@ jobs:
           python-version: "3.12"
       - run: pip install -e "mcp-server[test]"
       - run: pytest -q mcp-server/tests
+
+  cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e sdk/python -e cli pytest
+      - run: docker pull -q python:3.12-slim
+      - run: pytest -q cli/tests
+        env:
+          OAN_TEST_DOCKER: "1" # the sandbox is tried in a real container too

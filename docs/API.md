@@ -603,6 +603,7 @@ How decisions are made is in [SECURITY.md](SECURITY.md#zero-trust-between-agents
 | `GET /memories`, `GET` `POST /memories/{id}` | Person | Memories by `trust`, their versions; `good`, or `version` to go back |
 | `/workspaces`, `/workspaces/{id}`, `/members/{handle}`, `/agents/{id}`, `/policy`, `/policy/versions`, `/isolation`, `/record` | Person | Workspaces, by role |
 | `GET /events`, `/events/export?form=csv\|json` | Person | The record: `q`, `decision`, `risk`, `agent_id`, `workspace_id`, `since`, `until`, `page` |
+| `GET`, `PUT`, `DELETE /alerts`, `POST /alerts/confirm` | Person | Emails about questions and incidents; a new address is confirmed with a code |
 | `GET /incidents`, `POST /incidents/{id}/appeal` | Person | What went wrong; ask for another look |
 | `GET /me` | Agent | Its own state and policy |
 | `POST /tools/authorize` | Agent | Ask right before running a tool. 403 means do not run it |
