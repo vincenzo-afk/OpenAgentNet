@@ -29,6 +29,53 @@ function Option({ base, params, k, o, text, count }: { base: string; params: Par
   );
 }
 
+/** Everything else in the address, so that sending one form keeps the other choices. */
+function Kept({ params, except }: { params: Params; except: string[] }) {
+  return Object.entries(params).flatMap(([k, v]) =>
+    k === "page" || except.includes(k) ? [] : (Array.isArray(v) ? v : v ? [v] : []).map((val, i) => <input key={`${k}-${i}`} type="hidden" name={k} value={val} />),
+  );
+}
+
+const MEMORY = ["8", "16", "24", "48", "80"];
+
+/** "What fits my graphics card": a single number, where a minimum and maximum would only confuse. */
+function MachineFilter({ base, params }: { base: string; params: Params }) {
+  const key = "max.min_vram_gb";
+  const now = selected(params, key)[0] || "";
+  const set = (gb: string) => {
+    const rest: Params = { ...params, [key]: undefined };
+    return now === gb ? toggleHref(base, params, key, gb) : toggleHref(base, rest, key, gb);
+  };
+  return (
+    <details className="s-facet s-facet-range" open>
+      <summary>Fits my GPU memory</summary>
+      <ul className="s-mem">
+        {MEMORY.map((gb) => (
+          <li key={gb}>
+            <Link href={set(gb)} className={now === gb ? "is-on" : ""} aria-pressed={now === gb} rel="nofollow" scroll={false}>
+              {gb} GB
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <form method="get" action={base} key={now}>
+        <Kept params={params} except={[key, "min.min_vram_gb"]} />
+        <div>
+          <input name={key} defaultValue={now} type="number" min="1" step="any" placeholder="Other, in GB" aria-label="GPU memory in GB" />
+          <button type="submit">Apply</button>
+        </div>
+      </form>
+      <p className="s-note">
+        Largest models that fit come first. Memory is our estimate at 4-bit. Using system RAM too? Try{" "}
+        <Link href="/hardware" className="s-link">
+          hardware match
+        </Link>
+        .
+      </p>
+    </details>
+  );
+}
+
 /**
  * Filters for one category, as plain links: they work without JavaScript, every
  * combination is a shareable URL, and crawlers can follow them. Yes/no filters
@@ -57,6 +104,7 @@ export function FacetPanel({
     .map((f) => ({ f, options: usable(f, f.options || []) }))
     .filter(({ f, options }) => selected(params, `f.${f.key}`).length || options.some((o) => o !== "unknown"));
   const ranges = facets.filter((f) => f.type === "range");
+  const numbers = ranges.filter((f) => f.key !== "min_vram_gb");
   return (
     <FilterDrawer
       active={active}
@@ -97,33 +145,30 @@ export function FacetPanel({
           </ul>
         </details>
       )}
-      {ranges.map((f) => {
-        const min = selected(params, `min.${f.key}`)[0] || "";
-        const max = selected(params, `max.${f.key}`)[0] || "";
-        return (
-          <details key={f.key} className="s-facet s-facet-range" open={Boolean(min || max)}>
-            <summary>
-              {f.label}
-              {f.unit && ` (${f.unit})`}
-            </summary>
-            <form method="get" action={base}>
-              {Object.entries(params).map(([k, v]) =>
-                k === `min.${f.key}` || k === `max.${f.key}` || k === "page"
-                  ? null
-                  : (Array.isArray(v) ? v : v ? [v] : []).map((val, i) => (
-                      <input key={`${k}-${i}`} type="hidden" name={k} value={val} />
-                    )),
-              )}
-              <div>
-                <input name={`min.${f.key}`} defaultValue={min} inputMode="decimal" placeholder="min" aria-label={`${f.label} minimum`} />
-                <span>–</span>
-                <input name={`max.${f.key}`} defaultValue={max} inputMode="decimal" placeholder="max" aria-label={`${f.label} maximum`} />
-                <button type="submit">Apply</button>
-              </div>
-            </form>
-          </details>
-        );
-      })}
+      {ranges.some((f) => f.key === "min_vram_gb") && <MachineFilter base={base} params={params} />}
+      {numbers.length > 0 && (
+        <details className="s-facet s-facet-range" open={numbers.some((f) => selected(params, `min.${f.key}`)[0] || selected(params, `max.${f.key}`)[0])}>
+          <summary>Numbers</summary>
+          {/* One form for all of them, so that applying one never drops what was typed in another. */}
+          <form method="get" action={base} key={JSON.stringify(params)}>
+            <Kept params={params} except={numbers.flatMap((f) => [`min.${f.key}`, `max.${f.key}`])} />
+            {numbers.map((f) => (
+              <fieldset key={f.key}>
+                <legend>
+                  {f.label}
+                  {f.unit && ` (${f.unit})`}
+                </legend>
+                <div>
+                  <input name={`min.${f.key}`} defaultValue={selected(params, `min.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="min" aria-label={`${f.label} minimum`} />
+                  <span>–</span>
+                  <input name={`max.${f.key}`} defaultValue={selected(params, `max.${f.key}`)[0] || ""} type="number" min="0" step="any" placeholder="max" aria-label={`${f.label} maximum`} />
+                </div>
+              </fieldset>
+            ))}
+            <button type="submit">Apply</button>
+          </form>
+        </details>
+      )}
     </FilterDrawer>
   );
 }

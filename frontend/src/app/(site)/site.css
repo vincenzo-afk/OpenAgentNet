@@ -3146,6 +3146,39 @@ body:has(.s-root) {
   padding: 0.45rem 0.6rem !important;
   font-size: 0.85rem;
 }
+.s-facet-range fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.s-facet-range legend {
+  padding: 0 0 0.35rem;
+  color: var(--g5);
+  font-size: 0.82rem;
+}
+.s-facet-range > button,
+.s-facet-range form > button {
+  margin-bottom: 0.9rem;
+}
+.s-mem + form input {
+  flex: 1;
+}
+.s-facet .s-mem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-bottom: 0.7rem;
+}
+.s-facet .s-mem a {
+  margin: 0;
+  padding: 0.32rem 0.6rem;
+  border: 1px solid var(--g3);
+}
+.s-facet-range .s-note {
+  margin: 0 0 0.9rem;
+  font-size: 0.8rem;
+}
 .s-facet-range button {
   border: 1px solid var(--g4);
   background: transparent;

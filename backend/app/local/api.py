@@ -5,8 +5,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import difflib
+import functools
+import gc
+import heapq
 import math
 import re
+import time
 from collections import Counter
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -17,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.intel import _arxiv, community_news
-from app.catalogue import extras, insights, live, security, service
+from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
@@ -32,6 +36,8 @@ store = Store(default_path())
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     store.load()
+    gc.collect()
+    gc.freeze()  # what was loaded stays for good; checking it again and again would hold up requests
     task = asyncio.create_task(store.keep_fresh())
     yield
     task.cancel()
@@ -42,6 +48,24 @@ app = FastAPI(title="OpenAgentNet local preview", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"],
                    allow_headers=["*"])
 card = service.card
+
+
+BRIEF_SECONDS = 60
+_answers: dict[str, tuple[Store, float, bytes]] = {}
+
+
+def _brief(route):
+    """Keep the answer of a route that reads the whole catalogue for a minute, unless it was quick to make."""
+    @functools.wraps(route)
+    async def kept() -> Response:
+        hit = _answers.get(route.__name__)
+        if hit is None or hit[0] is not store or time.monotonic() - hit[1] > BRIEF_SECONDS:
+            began = time.monotonic()
+            hit = (store, began, JSONResponse(await route()).body)
+            if time.monotonic() - began > 0.05:
+                _answers[route.__name__] = hit
+        return Response(hit[2], media_type="application/json")
+    return kept
 
 
 def _404(what: str = "not found") -> HTTPException:
@@ -76,30 +100,69 @@ def _score(r: Row, text: str, words: list[str]) -> float:
     """Above zero when the listing matches: every word is present, or the name is close to what was typed."""
     name = r.name.lower()
     hay = (r.search_text or "").lower()
-    similar = difflib.SequenceMatcher(None, name, text).ratio() if abs(len(name) - len(text)) < 6 else 0
-    if not all(w in hay or w in name for w in words) and similar < 0.75:
+    present, similar = all(w in hay or w in name for w in words), 0.0
+    if abs(len(name) - len(text)) < 6:
+        close = difflib.SequenceMatcher(None, name, text)
+        if present or (close.real_quick_ratio() >= 0.75 and close.quick_ratio() >= 0.75):
+            similar = close.ratio()
+    if not present and similar < 0.75:
         return 0
     s = 1 + 2 * similar + 2 * sum(w in name for w in words) / max(1, len(words))
     s += 5 * (name == text) + 1.5 * name.startswith(text) + 0.5 * (r.source == "editorial")
     return s + math.log10(1 + (r.popularity or 0)) / 6
 
 
-def _match(parsed: ParsedQuery, subcategory: str | None) -> list[tuple[float, Row]]:
+def _match(parsed: ParsedQuery, subcategory: str | None,
+           near: dict[str, list[Row]] | None = None) -> list[tuple[float, Row]]:
+    """Matching listings with their score. ``near`` collects those that miss by a single filter, under its name:
+    they are what that filter's other options would add."""
     text, out = parsed.text.lower(), []
     words = _words(text)
-    for r in store.resources.values():
-        if parsed.category and parsed.category not in r.categories:
+    pool = store.by_category.get(parsed.category, {}) if parsed.category else store.resources
+    filters, ranges = [(k, v) for k, v in parsed.filters.items() if v], list(parsed.ranges.items())
+    if not (words or filters or ranges or subcategory):
+        return [(1.0, r) for r in pool.values()]
+    for r in list(pool.values()):
+        if not all(_in_range(r, k, lo, hi) for k, (lo, hi) in ranges):
             continue
-        if subcategory and subcategory not in r.subcategories:
-            continue
-        if not all(_has(r, k, v) for k, v in parsed.filters.items() if v):
-            continue
-        if not all(_in_range(r, k, lo, hi) for k, (lo, hi) in parsed.ranges.items()):
+        missed = [k for k, v in filters if not _has(r, k, v)]
+        if subcategory and subcategory not in (r["subcategories"] or ()):
+            missed.append("subcategory")
+        if missed and (near is None or len(missed) > 1):
             continue
         s = _score(r, text, words) if words else 1.0
-        if s:
+        if s and missed:
+            near.setdefault(missed[0], []).append(r)
+        elif s:
             out.append((s, r))
     return out
+
+
+def _facet_counts(category: str, rows: list[Row], near: dict[str, list[Row]]) -> tuple[dict, dict]:
+    """How many listings each filter option and topic would show. One pass, as a category can hold 50,000 listings."""
+    keys = [f.key for f in BY_SLUG[category].all_facets if f.type != "range"]
+    counts: dict[str, dict[Any, int]] = {k: {} for k in (*keys, "subcategory")}
+    columns = [k for k in keys if k in COLUMN_FACETS]
+
+    def add(key: str, value: Any) -> None:
+        c = counts[key]
+        for x in value if isinstance(value, list) else (value,):
+            if x is not None:
+                x = str(x).lower() if isinstance(x, bool) else str(x)
+                c[x] = c.get(x, 0) + 1
+
+    for r in rows:
+        for k in columns:
+            add(k, r[k])
+        for k, v in r["attributes"].items():
+            if k in counts and k not in COLUMN_FACETS:
+                add(k, v)
+        add("subcategory", r["subcategories"] or [])
+    for key, missed in near.items():  # those that miss only because of this filter: what its other options would add
+        if key in counts:
+            for r in missed:
+                add(key, (r["subcategories"] or []) if key == "subcategory" else r[key] if key in COLUMN_FACETS else r["attributes"].get(key))
+    return {k: counts[k] for k in keys}, counts["subcategory"]
 
 
 def _counts() -> Counter:
@@ -107,8 +170,8 @@ def _counts() -> Counter:
 
 
 def _top(category: str | None = None, n: int = 6, key=lambda r: r.popularity or 0) -> list[Row]:
-    rows = [r for r in store.resources.values() if not category or category in r.categories]
-    return sorted(rows, key=key, reverse=True)[:n]
+    rows = (store.by_category.get(category, {}) if category else store.resources).values()
+    return heapq.nlargest(n, rows, key=key)
 
 
 @app.get("/v1/status")
@@ -120,6 +183,7 @@ async def status() -> dict[str, Any]:
 
 
 @app.get("/v1/catalogue/categories")
+@_brief
 async def categories() -> dict[str, Any]:
     n = _counts()
     return {"categories": [{**c.to_dict(), "count": n[c.slug]} for c in CATEGORIES],
@@ -143,10 +207,12 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
     parsed = parse_query(q, category) if understand and q else ParsedQuery(text=q.strip(), category=category)
     parsed.filters.update({k: list(v) for k, v in filters.items()})
     parsed.ranges.update(ranges)
-    rows, relaxed = _match(parsed, subcategory), False
+    near: dict[str, list[Row]] = {}
+    rows, relaxed = _match(parsed, subcategory, near if facets else None), False
     if not rows and q and understand and parsed.understood:
         parsed = ParsedQuery(text=" ".join(q.split()), category=category, filters=filters, ranges=ranges)
-        rows, relaxed = _match(parsed, subcategory), True
+        near.clear()
+        rows, relaxed = _match(parsed, subcategory, near if facets else None), True
     exact_total = len(rows)
     if 0 < exact_total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
         broad = ParsedQuery(text=words, category=category, filters={k: list(v) for k, v in filters.items()},
@@ -160,22 +226,19 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         rows.sort(key=lambda x: x[1].name.lower())
     elif sort in order:
         rows.sort(key=order[sort], reverse=True)
+    elif parsed.category == "models" and parsed.ranges.get("min_vram_gb", (None, None))[1] is not None:
+        # With a memory limit, the most capable models that fit come first, not the most downloaded small ones.
+        typed = _words(parsed.text)
+        rows.sort(key=lambda x: (x[0] >= 100, all(w in x[1].name.lower() for w in typed),
+                                 facts.fit_score(x[1].attributes.get("parameters_b") or 0, x[1].popularity)), reverse=True)
     else:
-        rows.sort(key=lambda x: (x[0], x[1].popularity or 0), reverse=True)
+        rows.sort(key=lambda x: (x[0], x[1].get("popularity") or 0), reverse=True)
     out = _paged([r for _, r in rows], max(1, page), min(max(1, per_page), 50))
     result = {**out, "items": [card(r) for r in out["items"]], "query": parsed.to_dict(), "relaxed": relaxed,
               "exact_total": exact_total,
               "semantic": False}
     if facets and parsed.category:
-        result["facets"] = {}
-        for f in BY_SLUG[parsed.category].all_facets:
-            if f.type != "range":
-                c: Counter = Counter()
-                for _, r in rows:
-                    v = r[f.key] if f.key in COLUMN_FACETS else r.attributes.get(f.key)
-                    c.update(str(x).lower() if isinstance(x, bool) else str(x)
-                             for x in (v if isinstance(v, list) else [v]) if x is not None)
-                result["facets"][f.key] = dict(c)
+        result["facets"], result["subcategories"] = _facet_counts(parsed.category, [r for _, r in rows], near)
     return result
 
 
@@ -314,19 +377,8 @@ async def compare(slugs: str) -> dict[str, Any]:
 async def hardware_match(device: str, ram_gb: float, vram_gb: float | None = None, task: str | None = None) -> dict:
     if device not in extras.DEVICES:
         raise HTTPException(422, "unknown device")
-    budget = extras.usable_memory(device, ram_gb, vram_gb)
-    most = max(0.0, (budget - extras.RUNTIME_OVERHEAD_GB) / extras.Q4_GB_PER_B)
-    rows = [r for r in _top("models", len(store.resources)) if _in_range(r, "parameters_b", None, most)
-            and ("hardware" not in r.attributes or _has(r, "hardware", [device]))
-            and (not task or _has(r, "tasks", [task]))][:24]
-    items = []
-    for r in rows:
-        est = extras.memory_estimate(float(r.attributes["parameters_b"]))
-        items.append({**card(r), "estimate": {**est, "fits_fp16": est["fp16_gb"] <= budget}})
-    return {"usable_memory_gb": round(budget, 1), "max_parameters_b": round(most, 1), "items": items,
-            "assumptions": (f"Estimates only: about {extras.Q4_GB_PER_B} GB per billion parameters at 4-bit and "
-                            f"{extras.FP16_GB_PER_B} GB at 16-bit, plus {extras.RUNTIME_OVERHEAD_GB} GB for the "
-                            "runtime. Long contexts need more.")}
+    rows = (r for r in store.by_category.get("models", {}).values() if not task or _has(r, "tasks", [task]))
+    return extras.match_models(rows, device=device, ram_gb=ram_gb, vram_gb=vram_gb)
 
 
 @app.get("/v1/catalogue/collections")
@@ -357,6 +409,7 @@ def _publishers() -> dict[str, list[Row]]:
 
 
 @app.get("/v1/catalogue/publishers")
+@_brief
 async def publishers() -> dict[str, Any]:
     rows = [{"slug": k, "name": Counter(r.publisher for r in v).most_common(1)[0][0], "count": len(v)}
             for k, v in _publishers().items()]
@@ -374,6 +427,7 @@ async def publisher(slug: str) -> dict[str, Any]:
 
 
 @app.get("/v1/catalogue/highlights")
+@_brief
 async def highlights() -> dict[str, Any]:
     fresh = {(now() - timedelta(days=d)).date().isoformat() for d in (0, 1, 2)}
 
@@ -462,8 +516,10 @@ async def checks() -> dict[str, Any]:
 
 
 @app.get("/v1/catalogue/sitemap")
+@_brief
 async def sitemap() -> dict[str, Any]:
-    return {"resources": [{"slug": r.slug, "updated_at": r.updated_at.isoformat()} for r in store.resources.values()],
+    latest = heapq.nlargest(45_000, store.resources.values(), key=lambda r: r["updated_at"])  # a sitemap may hold 50,000
+    return {"resources": [{"slug": r.slug, "updated_at": r.updated_at.isoformat()} for r in latest],
             "categories": [c.slug for c in CATEGORIES]}
 
 

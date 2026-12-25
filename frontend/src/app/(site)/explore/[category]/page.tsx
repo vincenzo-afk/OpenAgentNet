@@ -5,7 +5,7 @@ import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/ca
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { endlessPaths, getCategory, searchResources, type Params } from "@/lib/catalogue";
+import { endlessPaths, getCategory, searchQuery, searchResources, type Params } from "@/lib/catalogue";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 
 type Props = { params: Promise<{ category: string }>; searchParams: Promise<Params> };
@@ -40,6 +40,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const q = typeof query.q === "string" ? query.q : "";
   const sub = typeof query.subcategory === "string" ? query.subcategory : "";
   const results = await searchResources(query, { category: cat.slug, facets: "true" });
+  // Topics with nothing behind them are left out; choosing one keeps the search and the filters.
+  const topics = cat.subcategories.filter((s) => s.slug === sub || !results?.subcategories || results.subcategories[s.slug]);
+  const href = (change: Params) => searchQuery({ ...query, page: undefined, understand: undefined, ...change });
+  const link = (change: Params) => (href(change) ? `${base}?${href(change)}` : base);
   const { key, more, live } = endlessPaths(query, { category: cat.slug });
 
   return (
@@ -50,16 +54,17 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <section className="s-page-head s-cat-head">
         <h1>{cat.name}</h1>
         <p className="s-lead">{cat.description}</p>
-        <SearchBox initial={q} action={base} />
+        <SearchBox initial={q} action={base} keep={href({ q: undefined })} />
         <div className="s-chips s-subcats">
-          <Link href={base} className={!sub ? "is-on" : ""}>
+          <Link href={link({ subcategory: undefined })} className={!sub ? "is-on" : ""} scroll={false}>
             All
           </Link>
-          {cat.subcategories.map((s) => (
+          {topics.map((s) => (
             <Link
               key={s.slug}
-              href={`${base}?subcategory=${s.slug}`}
+              href={link({ subcategory: s.slug })}
               className={sub === s.slug ? "is-on" : ""}
+              scroll={false}
               rel="nofollow"
             >
               {s.name}

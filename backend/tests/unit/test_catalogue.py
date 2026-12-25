@@ -64,7 +64,7 @@ def test_attribute_validation():
             "Best 3B open-weight coding models that run on CPU",
             "models",
             {"availability": ["open-weight"], "hardware": ["cpu"], "tasks": ["coding"]},
-            {"parameters_b": (None, 3.6)},
+            {"parameters_b": (2.4, 3.6)},
         ),
         ("AI agents that can control a browser", "agents", {"browser_use": [True]}, {}),
         ("Coding agents that support MCP and custom skills", "coding-agents",

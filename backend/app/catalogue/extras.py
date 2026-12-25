@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,7 +11,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue.identity import slugify, verification_summary
-from app.catalogue.service import card, facet_condition, range_condition
+from app.catalogue import facts
+from app.catalogue.query import ParsedQuery
+from app.catalogue.service import _fits_first, card, facet_condition, range_condition
 from app.models.catalogue import CatalogueResource
 
 R = CatalogueResource
@@ -72,17 +76,6 @@ async def compare(db: AsyncSession, slugs: list[str]) -> dict[str, Any]:
 # ---------------------------------------------------------- hardware match
 
 DEVICES = ("cpu", "nvidia-gpu", "amd-gpu", "apple-silicon")
-Q4_GB_PER_B = 0.6     # 4-bit weights plus quantisation overhead
-FP16_GB_PER_B = 2.0
-RUNTIME_OVERHEAD_GB = 1.0
-
-
-def memory_estimate(parameters_b: float) -> dict[str, float]:
-    """Rough memory needed to load the weights; context length adds more. Always shown as an estimate."""
-    return {
-        "q4_gb": round(parameters_b * Q4_GB_PER_B + RUNTIME_OVERHEAD_GB, 1),
-        "fp16_gb": round(parameters_b * FP16_GB_PER_B + RUNTIME_OVERHEAD_GB, 1),
-    }
 
 
 def usable_memory(device: str, ram_gb: float, vram_gb: float | None) -> float:
@@ -93,37 +86,67 @@ def usable_memory(device: str, ram_gb: float, vram_gb: float | None) -> float:
     return ram_gb * 0.75
 
 
+def _family(attrs: dict[str, Any], name: str) -> str:
+    """The model a converted copy was made from, so that ten copies of one model take one place in the list."""
+    own = str(attrs.get("hf_id") or name).lower()
+    base = str(attrs.get("base_model") or own) if attrs.get("base_relation") == "quantized" else own
+    return re.sub(r"[-_.](gguf|awq|gptq|exl2|mlx|fp8|int[48]|[48]bit|nvfp4|bnb|i1|qat|w4a16|w8a8|dynamic).*$", "", base.lower().split("/")[-1])
+
+
+def match_models(rows: Iterable[Any], *, device: str, ram_gb: float, vram_gb: float | None, limit: int = 24) -> dict[str, Any]:
+    """Open models for this machine, the most capable first. ``rows`` are model listings with a known size."""
+    budget = usable_memory(device, ram_gb, vram_gb)
+    on_card = device in ("nvidia-gpu", "amd-gpu") and bool(vram_gb)
+    shared = budget + ram_gb * 0.75 if on_card else budget  # layers that do not fit the card can stay in system RAM
+    found: dict[str, tuple[float, Any, dict[str, Any]]] = {}
+    for r in rows:
+        attrs = r.attributes or {}
+        size = attrs.get("parameters_b")
+        if not isinstance(size, (int, float)) or not attrs.get("tasks") or (
+                "hardware" not in (attrs.get("derived") or ()) and device not in (attrs.get("hardware") or [device])):
+            continue
+        est = facts.memory_estimate(float(size))
+        if est["q4_gb"] > shared:
+            continue
+        score, family = facts.fit_score(size, r.popularity), _family(attrs, r.name)
+        if family not in found or score > found[family][0]:
+            best = next((k for k in ("fp16", "q8", "q4") if est[f"{k}_gb"] <= budget), None)
+            found[family] = (score, r, {**est, "best_fit": best, "fits_fp16": best == "fp16"})
+    ranked = sorted(found.values(), key=lambda x: -x[0])
+    fits = [{**card(r), "estimate": est} for _, r, est in ranked if est["best_fit"]]
+    split = [{**card(r), "estimate": est} for _, r, est in ranked if not est["best_fit"]]
+    most = max(0.0, (budget - facts.RUNTIME_OVERHEAD_GB) / facts.Q4_GB_PER_B)
+    return {
+        "usable_memory_gb": round(budget, 1),
+        "max_parameters_b": round(most, 1),
+        "shared_memory_gb": round(shared, 1),
+        "assumptions": (
+            f"Estimates only: about {facts.Q4_GB_PER_B} GB per billion parameters at 4-bit, {facts.Q8_GB_PER_B} GB at 8-bit and "
+            f"{facts.FP16_GB_PER_B} GB at 16-bit, plus {facts.RUNTIME_OVERHEAD_GB} GB for the runtime. Long contexts need more."
+        ),
+        "items": fits[:limit],
+        "with_ram": split[:limit // 2],
+    }
+
+
 async def hardware_match(
     db: AsyncSession, *, device: str, ram_gb: float, vram_gb: float | None = None, task: str | None = None,
-    limit: int = 24,
 ) -> dict[str, Any]:
-    budget = usable_memory(device, ram_gb, vram_gb)
-    max_params = max(0.0, (budget - RUNTIME_OVERHEAD_GB) / Q4_GB_PER_B)
+    shared = usable_memory(device, ram_gb, vram_gb) + (ram_gb * 0.75 if vram_gb else 0)
+    parsed = ParsedQuery(text="", category="models", ranges={"min_vram_gb": (None, shared)})
     conds = [
         R.hidden.is_(False),
         R.categories.contains(["models"]),
-        range_condition("parameters_b", None, max_params),
+        R.attributes.has_key("tasks"),
+        range_condition("parameters_b", None, max(0.0, (shared - facts.RUNTIME_OVERHEAD_GB) / facts.Q4_GB_PER_B)),
         # A listing that states its hardware must include this device; one that states none is judged on memory alone.
-        or_(~R.attributes.has_key("hardware"), facet_condition("hardware", [device])),
+        or_(~R.attributes.has_key("hardware"), R.attributes.contains({"derived": ["hardware"]}),
+            facet_condition("hardware", [device])),
     ]
     if task:
         conds.append(facet_condition("tasks", [task]))
-    rows = (
-        await db.execute(select(R).where(*conds).order_by(R.popularity.desc()).limit(limit))
-    ).scalars().all()
-    items = []
-    for r in rows:
-        est = memory_estimate(float((r.attributes or {})["parameters_b"]))
-        items.append({**card(r), "estimate": {**est, "fits_fp16": est["fp16_gb"] <= budget}})
-    return {
-        "usable_memory_gb": round(budget, 1),
-        "max_parameters_b": round(max_params, 1),
-        "assumptions": (
-            f"Estimates only: about {Q4_GB_PER_B} GB per billion parameters at 4-bit and {FP16_GB_PER_B} GB at "
-            f"16-bit, plus {RUNTIME_OVERHEAD_GB} GB for the runtime. Long contexts need more."
-        ),
-        "items": items,
-    }
+    rows = (await db.execute(select(R).where(*conds).order_by(*_fits_first(parsed)).limit(2000))).scalars().all()
+    return match_models(rows, device=device, ram_gb=ram_gb, vram_gb=vram_gb)
 
 
 # ------------------------------------------------------------- collections

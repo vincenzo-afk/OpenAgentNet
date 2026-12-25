@@ -16,7 +16,7 @@ import logging
 import re
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Container
 from dataclasses import dataclass
 from datetime import UTC
 from typing import Any
@@ -91,34 +91,45 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
                        "chrome-extension topic:ai", "neovim-plugin topic:ai"], "npm": ["claude-code-plugin"],
                 "vsx": ["ai", "llm"]},
     "skill-packaging": {"gh": ["agent-skills topic:cli", "skills-manager", "claude-skills topic:cli",
-                               "skill-md", "agent-skills topic:package-manager"], "npm": ["skills", "skill"]},
+                               "skill-md", "agent-skills topic:package-manager", "skills-cli", "skill-manager",
+                               "claude-code-marketplace", "agents-md", "skills-marketplace"],
+                        "npm": ["skills", "skill", "agent-skill", "claude-skill", "agents-md"]},
     "harness": {"gh": ["agent-harness", "sandbox topic:ai-agents", "agent-runtime", "agent-sandbox",
                        "code-execution topic:ai"], "npm": ["agent-harness", "agent-runtime"]},
     "local-inference": {"gh": ["local-llm", "llm-inference", "ollama", "llama-cpp", "gguf", "on-device-ai"],
                         "npm": ["ollama", "local-llm"], "crates": ["llm-inference", "ollama"], "gl": ["ollama"],
                         "spaces": ["gguf"]},
     "vector-databases": {"gh": ["vector-database", "vector-search", "similarity-search", "embeddings topic:database",
-                                "pgvector"], "npm": ["vector-database", "vector-search"], "crates": ["vector-database"],
+                                "pgvector", "semantic-search", "qdrant", "milvus", "chromadb", "faiss", "weaviate"],
+                         "npm": ["vector-database", "vector-search", "semantic-search", "pgvector"], "crates": ["vector-database"],
                          "gl": ["vector-database"]},
     "rag": {"gh": ["retrieval-augmented-generation", "rag", "graphrag", "rag-chatbot", "agentic-rag"],
-            "npm": ["rag"], "spaces": ["rag"], "crates": ["rag"], "gl": ["rag"]},
+            "npm": ["rag", "embeddings", "document-loader"], "spaces": ["rag", "document question"], "crates": ["rag"],
+            "gl": ["rag"]},
     "evaluation": {"gh": ["llm-evaluation", "llm-eval", "llm-benchmark", "benchmark topic:llm", "ai-evaluation"],
-                   "npm": ["llm-evaluation", "evals"], "spaces": ["leaderboard", "benchmark"]},
+                   "npm": ["llm-evaluation", "evals"], "spaces": ["leaderboard", "benchmark", "arena", "evaluation"]},
     "observability": {"gh": ["llm-observability", "llmops", "ai-observability", "llm-monitoring",
-                             "observability topic:llm"], "npm": ["llm-observability", "llmops"]},
+                             "observability topic:llm", "langfuse", "opentelemetry topic:llm", "token-usage",
+                             "cost-tracking topic:llm", "agent-observability"],
+                      "npm": ["llm-observability", "llmops", "langfuse", "ai-observability", "token-counter"]},
     "security": {"gh": ["prompt-injection", "llm-security", "guardrails", "ai-security", "ai-safety",
                         "red-teaming topic:llm"], "npm": ["guardrails", "prompt-injection"], "spaces": ["guard"],
                  "gl": ["ai-security"]},
     "providers": {"gh": ["llm-gateway", "llm-proxy", "openrouter", "ai-gateway", "llm-api"],
                   "npm": ["llm-gateway", "openrouter"]},
     "compute": {"gh": ["distributed-training", "gpu topic:llm", "gpu-computing topic:deep-learning", "cuda topic:ai",
-                       "gpu-cluster", "ai-infrastructure"]},
+                       "gpu-cluster", "ai-infrastructure", "model-serving", "gpu-scheduling", "tpu", "slurm topic:gpu",
+                       "kubernetes topic:gpu", "deepspeed", "serverless topic:gpu", "hpc topic:deep-learning"]},
     "research": {"gh": ["paper topic:llm", "research topic:llm", "deep-research", "awesome topic:llm",
-                        "paper topic:deep-learning"], "spaces": ["paper", "research"]},
+                        "paper topic:deep-learning", "paper-implementations", "arxiv", "papers-with-code", "neurips", "iclr",
+                        "cvpr", "icml", "acl topic:nlp", "literature-review topic:ai", "ai-scientist"],
+                 "npm": ["arxiv", "deep-research"], "spaces": ["paper", "research", "arxiv"]},
     "ui": {"gh": ["chat-ui", "generative-ui", "chatgpt-ui", "ai-chat", "llm-ui", "chat-interface"],
            "npm": ["generative-ui", "ai-chat", "chat-ui"], "spaces": ["chat"]},
     "memory": {"gh": ["agent-memory", "ai-memory", "llm-memory", "long-term-memory topic:llm",
-                      "knowledge-graph topic:llm"], "npm": ["agent-memory", "ai-memory"], "spaces": ["memory"]},
+                      "knowledge-graph topic:llm", "context-engineering", "persistent-memory", "mem0",
+                      "second-brain topic:ai"], "npm": ["agent-memory", "ai-memory", "llm-memory", "knowledge-graph"],
+               "crates": ["agent-memory"], "gl": ["knowledge-graph"], "spaces": ["memory"]},
     "voice": {"gh": ["speech-recognition", "text-to-speech", "voice-ai", "voice-assistant", "voice-cloning",
                      "speech-to-text"], "npm": ["speech-recognition", "text-to-speech"], "spaces": ["tts", "voice",
                                                                                                     "speech"],
@@ -129,7 +140,8 @@ _blocked: dict[str, float] = {}  # host -> monotonic time when it may be asked a
 _cache: OrderedDict[tuple, tuple[float, Page]] = OrderedDict()
 
 
-async def _json(client: httpx.AsyncClient, source: str, url: str, params: dict[str, Any]) -> tuple[Any, httpx.Response]:
+async def _get(client: httpx.AsyncClient, source: str, url: str, params: dict[str, Any] | None) -> httpx.Response:
+    """``params`` of None leaves the address as it is; an empty dict would drop a query written into it."""
     try:
         resp = await client.get(url, params=params)
     except httpx.HTTPError as exc:
@@ -138,6 +150,12 @@ async def _json(client: httpx.AsyncClient, source: str, url: str, params: dict[s
         raise RateLimited(source, wait)
     if resp.status_code >= 400:
         raise SourceUnavailable(f"{source}: HTTP {resp.status_code}")
+    return resp
+
+
+async def _json(client: httpx.AsyncClient, source: str, url: str,
+                params: dict[str, Any] | None) -> tuple[Any, httpx.Response]:
+    resp = await _get(client, source, url, params)
     try:
         return resp.json(), resp
     except ValueError as exc:
@@ -186,6 +204,25 @@ def _hub(kind: str, term: str = "", category: str = "") -> Feed:
     return Feed("Hugging Face", "huggingface.co", read)
 
 
+SIZES = ("min:130B", "min:70B,max:130B", "min:30B,max:70B", "min:14B,max:30B")
+
+
+async def _by_size(client: httpx.AsyncClient, q: str, token: Any) -> Page:
+    """Hugging Face models by size: the most downloaded ones overall are nearly all small."""
+    k, cursor = token if isinstance(token, list) and len(token) == 2 else (0, None)
+    params: dict[str, Any] = {"sort": "downloads", "direction": "-1", "limit": 100, "num_parameters": SIZES[int(k) % len(SIZES)],
+                              "expand[]": list(HuggingFaceModels.EXPAND)}
+    if q:
+        params["search"] = q
+    if cursor:
+        params["cursor"] = str(cursor)
+    data, resp = await _json(client, "Hugging Face", "https://huggingface.co/api/models", params)
+    nxt = resp.links.get("next", {}).get("url")
+    after = parse_qs(urlparse(nxt).query).get("cursor", [None])[0] if nxt else None
+    rows = _kept([HuggingFaceModels.map(x) for x in _rows(data)])
+    return rows, [k, after] if after else [k + 1, None] if k + 1 < len(SIZES) else None
+
+
 def map_space(item: dict[str, Any], category: str) -> dict[str, Any] | None:
     sid, state = item.get("id"), (item.get("runtime") or {}).get("stage")
     if not sid or "/" not in sid or item.get("private") or state in ("BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR"):
@@ -207,7 +244,7 @@ def map_space(item: dict[str, Any], category: str) -> dict[str, Any] | None:
 
 
 async def _mcp(client: httpx.AsyncClient, q: str, token: Any) -> Page:
-    params: dict[str, Any] = {"limit": 60}
+    params: dict[str, Any] = {"limit": 100, "version": "latest"}  # without it, every old version is listed too
     if q:
         params["search"] = q
     if token:
@@ -403,7 +440,8 @@ def map_actor(a: dict[str, Any], category: str) -> dict[str, Any] | None:
 
 
 def feeds(category: str | None) -> dict[str, Feed]:
-    from app.catalogue import live_registries as registries  # it builds on this module
+    from app.catalogue import live_lists as lists  # these two build on this module
+    from app.catalogue import live_registries as registries
 
     if category is None:
         return {"gh": _github(["ai", "llm", "machine-learning", "openai"], None), "hf": _hub("models"),
@@ -411,7 +449,7 @@ def feeds(category: str | None) -> dict[str, Feed]:
                 "n8n": Feed("n8n", "api.n8n.io", _n8n), "npm": _npm(["ai", "llm"], "sdks"),
                 "sp": _hub("spaces", "ai", "tools"), "ds": _hub("datasets"),
                 "ap": _apify(["AI", "AGENTS"], "tools"), "vsx": _open_vsx(["ai"], "plugins"),
-                **registries.everything()}
+                **registries.everything(), **lists.everything()}
     look, out = LOOKUPS.get(category, {}), {}
     if category == "models":
         out["hf"] = _hub("models")
@@ -427,7 +465,7 @@ def feeds(category: str | None) -> dict[str, Feed]:
             out[key] = make(look[key], category)
     for i, term in enumerate(look.get("spaces", [])):
         out[f"sp{i}"] = _hub("spaces", term, category)
-    return {**out, **registries.feeds(category)}
+    return {**out, **registries.feeds(category), **lists.feeds(category)}
 
 
 # ----------------------------------------------------------------- cursor --
@@ -532,15 +570,19 @@ async def gather(category: str | None, q: str = "", cursor: str = "",
 
 
 async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], rounds: int = 3,
-                  pause: float = 1.0, client: httpx.AsyncClient | None = None) -> int:
+                  thin: Container[str] = (), only_thin: bool = False, pause: float = 1.0, client: httpx.AsyncClient | None = None) -> int:
     """Gather in the background what scrolling would: a few batches per category.
 
     ``places`` remembers where each category stopped, so every run goes on from there
-    and starts again from the top once a category has been read to the end.
+    and starts again from the top once a category has been read to the end. Categories
+    in ``thin`` hold little so far and get three times the batches, or with ``only_thin`` all of them.
     """
     saved = 0
     for category in BY_SLUG:
-        for _ in range(rounds):
+        if only_thin and category not in thin:
+            continue
+        # Models outnumber everything else many times over, so they get one batch and the rest gets the time.
+        for _ in range(1 if category == "models" else rounds * 3 if category in thin else rounds):
             try:
                 batch = await gather(category, "", places.get(category, ""), client)
             except ValueError:  # the sources changed since the place was saved
@@ -552,6 +594,61 @@ async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places
                 break
             await asyncio.sleep(pause)
     return saved
+
+
+async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], pages: int = 500,
+                pause: float = 1.0, client: httpx.AsyncClient | None = None, again_days: int = 7,
+                full: Callable[[], bool] = lambda: False) -> int:
+    """Read whole registries to their last page, one request at a time per host.
+
+    ``places`` remembers the next page, so a stopped sweep goes on where it was. A registry that has been
+    read to the end is left alone for ``again_days``. ``full`` says when there is no room for more.
+    """
+    from app.catalogue.live_lists import PAGES, whole
+
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=45, headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    hosts: dict[str, list[tuple[str, Feed]]] = {}
+    for key, feed in whole().items():
+        hosts.setdefault(feed.host, []).append((f"all:{key}", feed))
+
+    async def one(place: str, feed: Feed) -> int:
+        at = json.loads(places.get(place) or "null")
+        if isinstance(at, dict):  # finished before
+            if time.time() - at["done"] < again_days * 86400:
+                return 0
+            at = None
+        saved = 0
+        read = 0
+        for _ in range(pages):
+            if full() or _blocked.get(feed.host, 0) > time.monotonic():
+                break
+            try:
+                records, at = await feed.read(client, "", at)
+            except RateLimited as exc:
+                _blocked[feed.host] = time.monotonic() + exc.wait
+                break
+            except (SourceUnavailable, KeyError, TypeError, ValueError, AttributeError) as exc:
+                log.info("sweep: %s stopped: %s", place, exc)
+                break
+            saved += await save(records)
+            read += 1
+            if read >= PAGES.get(place.removeprefix("all:"), pages + 1):
+                at = None
+            places[place] = json.dumps(at if at is not None else {"done": time.time()})
+            if at is None:
+                break
+            await asyncio.sleep(pause)
+        return saved
+
+    async def host(jobs: list[tuple[str, Feed]]) -> int:
+        return sum([await one(*job) for job in jobs])
+
+    try:
+        return sum(await asyncio.gather(*(host(jobs) for jobs in hosts.values())))
+    finally:
+        if own:
+            await client.aclose()
 
 
 def fits(r: Any, subcategory: str | None, filters: dict[str, list[Any]],

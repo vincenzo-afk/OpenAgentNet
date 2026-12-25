@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Float, and_, case, cast, func, literal, or_, select
+from sqlalchemy import Float, Numeric, and_, case, cast, func, literal, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue.identity import (
@@ -20,7 +20,7 @@ from app.catalogue.identity import (
     slugify,
     verification_summary,
 )
-from app.catalogue import semantic
+from app.catalogue import facts, semantic
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, validate_attributes
 from app.models.catalogue import (
@@ -205,7 +205,20 @@ def build_conditions(
     return conds, score
 
 
-def _order(sort: str, score):
+def _fits_first(parsed: ParsedQuery):
+    """With a memory limit, "relevant" means the most capable models that fit, not the most downloaded small ones."""
+    if parsed.category != "models" or parsed.ranges.get("min_vram_gb", (None, None))[1] is None:
+        return None
+    size = func.greatest(cast(R.attributes["parameters_b"].astext, Float), 0.1)
+    fit = 2 * func.log(2, cast(size, Numeric)) + func.log(cast(1 + func.coalesce(R.popularity, 0), Numeric))
+    words = parsed.text.split()  # those with the typed words in their name go before those that only mention them
+    named = [case((and_(*(R.name.icontains(w, autoescape=True) for w in words)), 1), else_=0).desc()] if words else []
+    return [*named, fit.desc().nulls_last()]
+
+
+def _order(sort: str, score, fits=None):
+    if sort == "relevance" and fits is not None:
+        return [*fits, R.name]
     if sort == "relevance" and score is not None:
         return [score.desc(), R.popularity.desc(), R.name]
     return {
@@ -255,7 +268,7 @@ async def search(
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
         relaxed = True
 
-    exact_total, order = total, _order(sort, score)
+    exact_total, order = total, _order(sort, score, _fits_first(parsed))
     if 0 < total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
         # Many listings do not state every attribute: after the exact matches, list those with the typed words.
         broad = ParsedQuery(text=words, category=category, filters=dict(filters or {}), ranges=dict(ranges or {}))
@@ -263,7 +276,7 @@ async def search(
         exact = and_(*conds)
         conds = [or_(exact, and_(*broad_conds))]
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
-        order = _order(sort, broad_score)
+        order = _order(sort, broad_score, _fits_first(parsed))
         if sort == "relevance":
             order.insert(0, case((exact, 1), else_=0).desc())
 
@@ -286,16 +299,25 @@ async def search(
     }
     if with_facets and parsed.category:
         result["facets"] = await facet_counts(db, conds, parsed.category)
+        # A filter's other options are counted as if it were not set, so a second choice can be added to the first.
+        for key in [k for k in parsed.filters if k in result["facets"]]:
+            others = ParsedQuery(text=parsed.text, category=parsed.category, ranges=parsed.ranges,
+                                 filters={k: v for k, v in parsed.filters.items() if k != key})
+            wider, _ = build_conditions(others, subcategory=subcategory, vector=vector)
+            result["facets"][key] = (await facet_counts(db, wider, parsed.category, only=key))[key]
+        wider, _ = build_conditions(parsed, subcategory=None, vector=vector)
+        result["subcategories"] = {str(k): int(n) for k, n in (await db.execute(
+            select(func.unnest(R.subcategories), func.count()).where(*wider).group_by(literal_column("1")))).all()}
     return result
 
 
-async def facet_counts(db: AsyncSession, conds: list, category: str) -> dict[str, dict[str, int]]:
+async def facet_counts(db: AsyncSession, conds: list, category: str, only: str | None = None) -> dict[str, dict[str, int]]:
     """How many results each option of each facet would keep (for the filter panel)."""
     cat = BY_SLUG[category]
     base = select(R).where(*conds).subquery()
     counts: dict[str, dict[str, int]] = {}
     for f in cat.all_facets:
-        if f.type == "range":
+        if f.type == "range" or (only and f.key != only):
             continue
         if f.key in COLUMN_FACETS:
             col = base.c[f.key]
@@ -467,6 +489,7 @@ def prepare(record: dict[str, Any]) -> dict[str, Any]:
     rec.setdefault("summary", "")
     rec["subcategories"] = [slugify(s) for s in rec.get("subcategories") or []]
     rec["tags"] = sorted({t.strip().lower() for t in rec.get("tags") or [] if t and t.strip()})[:30]
+    facts.derive(rec)
     rec["search_text"] = build_search_text(rec)
     return rec
 
@@ -554,13 +577,12 @@ async def upsert(db: AsyncSession, record: dict[str, Any]) -> tuple[CatalogueRes
         if merged_cats != list(res.categories or []):
             res.categories = merged_cats
             changed = True
-        attrs = dict(res.attributes or {})
-        for key, value in rec["attributes"].items():
-            if same_source or key not in attrs:
-                if attrs.get(key) != value:
-                    attrs[key] = value
-                    changed = True
+        attrs = facts.merge(res.attributes or {}, rec["attributes"], same_source)
+        changed = changed or attrs != (res.attributes or {})
         res.attributes = attrs
+        res.subcategories = list(dict.fromkeys([*(res.subcategories or []), *rec["subcategories"]]))
+        if rec.get("maintenance_status") and not protected:
+            res.maintenance_status = rec["maintenance_status"]
         res.tags = sorted(set(res.tags or []) | set(rec["tags"]))[:30]
         res.package = {**(rec.get("package") or {}), **(res.package or {})}
         res.popularity = max(res.popularity or 0, int(rec.get("popularity") or 0))

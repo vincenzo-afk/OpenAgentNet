@@ -121,21 +121,23 @@ public APIs and saves what is new:
 |---|---|
 | Code and projects | GitHub, GitLab |
 | Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images |
-| Datasets | Hugging Face, ModelScope, Zenodo |
-| Agent skills | ClawHub (entries its own scan marks as suspicious are left out) |
-| Model providers | models.dev |
-| MCP servers | MCP Registry, Cline Marketplace, Docker's `mcp` images, and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS) |
+| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data |
+| Agents | A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot |
+| Agent skills | ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
+| Model providers | models.dev, Dify Marketplace |
+| Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
+| MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images, and the package registries below |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru |
 | Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
-| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev |
 | Apps | Hugging Face Spaces |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
 key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py` and `app/catalogue/live_registries.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py` and `live_lists.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -152,8 +154,17 @@ show dates from two MIT-licensed lists, `ccfddl/ccf-deadlines` (its AI and graph
 
 **Reading ahead.** `python -m app.catalogue gather --rounds 3` reads a few batches per
 category from the same sources without anyone scrolling. `update --every` does this on every
-pass and goes on where the last pass stopped. The local API does it hourly until it holds
-40,000 listings.
+pass and goes on where the last pass stopped. Models get one batch per pass; the local API gives
+categories with fewer than 1,000 listings three times the usual number.
+
+**Reading whole registries.** The same command also reads the registries in `WHOLE`
+(`app/catalogue/live_lists.py`) to their last page, one request per second and host. It goes on
+where it stopped and reads a finished registry again after seven days. The local API does both
+hourly until it holds 160,000 listings, because it keeps everything in memory; after that only the
+categories with fewer than 1,000 listings grow, up to 180,000.
+
+The website of claude-plugins.dev is offline although its API answers. If the API stops too, that
+source is skipped; its saved listings link to the original repositories.
 
 ## Phases 3–5 (freshness, coverage, discovery)
 
@@ -181,10 +192,23 @@ minute at a time; it never fails because of it. Responses say `"semantic": true`
 
 **Compare** `GET /v1/catalogue/compare?slugs=a,b,c` (2–4), page `/compare`. Rows that differ are marked.
 
+**Worked-out facts.** Most sources give text but no fields such as "runs on" or "supports MCP", so filters on
+those fields used to hide nearly everything. `app/catalogue/facts.py` reads them from a listing's name, summary,
+tags, size, registry and licence. It only adds what is missing, never says "no", and names what it added in
+`attributes.derived`; the site marks those values with an asterisk. After changing the rules, run
+`python -m app.catalogue derive` (also part of `update`). For models it gives `min_vram_gb` (memory needed at
+4-bit) and `hardware`. With `max.min_vram_gb` set, results are ordered by the most capable model that fits, not
+by downloads. A search such as `80gb gpu nvidia 248gb ram` or `16 gb laptop` sets the same filters.
+
+Filter counts leave the filter itself out, so they show what each other option would add. `facets=true` also
+returns `subcategories`, the number of results behind each topic.
+
 **Hardware match** `GET /v1/catalogue/hardware-match?device=cpu&ram_gb=16[&vram_gb=8][&task=coding]`, page
 `/hardware`. Lists open models whose listed `hardware` includes the device and whose size should fit:
 about 0.6 GB per billion parameters at 4-bit and 2 GB at 16-bit, plus 1 GB for the runtime. These are labelled
-as estimates everywhere; long contexts need more memory.
+as estimates everywhere; long contexts need more memory. `items` fit the GPU (or the RAM without one), largest
+first and one per model family, with `estimate` (`q4_gb`, `q8_gb`, `fp16_gb`, `best_fit`). `with_ram` lists larger
+models that only load when part of them stays in system RAM, up to `shared_memory_gb`; those run much slower.
 
 **Collections** `GET /v1/catalogue/collections[/{slug}]`, pages `/collections`. Defined in
 `app/catalogue/extras.py`.

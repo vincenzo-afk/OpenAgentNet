@@ -106,6 +106,7 @@ export interface SearchResult {
   per_page: number;
   pages: number;
   items: ResourceCard[];
+  subcategories?: Record<string, number>;
   facets?: Record<string, Record<string, number>>;
 }
 
@@ -228,7 +229,10 @@ export interface HardwareMatch {
   usable_memory_gb: number;
   max_parameters_b: number;
   assumptions: string;
-  items: (ResourceCard & { estimate: { q4_gb: number; fp16_gb: number; fits_fp16: boolean } })[];
+  items: (ResourceCard & { estimate: { q4_gb: number; q8_gb: number; fp16_gb: number; best_fit: "fp16" | "q8" | "q4" | null } })[];
+  shared_memory_gb?: number;
+  /** Too large for the card alone; part of the model stays in system RAM. */
+  with_ram?: HardwareMatch["items"];
 }
 
 export interface CollectionSummary {

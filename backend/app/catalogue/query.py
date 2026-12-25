@@ -90,13 +90,21 @@ for _c in CATEGORIES:
     for _f in _c.all_facets:
         _FACET_CATEGORIES.setdefault(_f.key, set()).add(_c.slug)
 
-_SIZE = re.compile(r"\b(?:(under|below|less than|<=?|up to|max)\s*)?(\d+(?:\.\d+)?)\s*([bm])\b(?:\s*param\w*)?")
-_VRAM = re.compile(r"\b(?:(?:under|below|less than|<=?|up to|max)\s*)?(\d+(?:\.\d+)?)\s*gb\s*(?:of\s*)?v?ram\b")
+_MOST, _LEAST = r"under|below|less than|smaller than|<=?|up to|max(?:imum)?|at most", r"over|above|more than|larger than|bigger than|>=?|at least|min(?:imum)?"
+_SIZE = re.compile(rf"(?:\b|(?<=\s)|^)(?:({_MOST})\s*|({_LEAST})\s*)?(\d+(?:\.\d+)?)\s*([bmt])\b(\+)?(?!\s*(?:context|tokens?|ctx))(?:\s*param\w*)?")
+_GB = r"(\d+(?:\.\d+)?)\s*(?:gb|gigs?|gigabytes?)"
+_GPU = r"(?:v-?ram|gpu(?:\s*(?:memory|ram|vram))?|graphics(?:\s*card)?|nvidia(?:\s*gpu)?|amd(?:\s*gpu)?|cuda)"
+_VRAM = re.compile(rf"(?:\b(?:{_MOST})\s*)?\b{_GB}\s*(?:of\s*)?{_GPU}\b|\b(?:(?:amd|nvidia)\s*)?(?:v-?ram|gpu(?:\s*memory)?)\s*(?:of|with|is|:|=)?\s*{_GB}\b")
+_RAM = re.compile(rf"(?:\b(?:{_MOST})\s*)?\b{_GB}\s*(?:of\s*)?(?:system\s*|unified\s*)?(?:ram|memory|laptop|computer|machine|pc|mac(?:book)?)\b|\bram\s*(?:of|with|is|:|=)?\s*{_GB}\b")
+# Memory of common cards, in GB, for people who name the card.
+_CARDS = {"b200": 192, "h200": 141, "h100": 80, "a100": 80, "rtx pro 6000": 96, "l40s": 48, "a6000": 48, "rtx 6000": 48, "rtx 5090": 32, "5090": 32,
+          "v100": 16, "t4": 16, "rtx 4090": 24, "4090": 24, "rtx 3090": 24, "3090": 24, "rtx 5080": 16, "rtx 4080": 16, "rtx 4070": 12, "rtx 3060": 12}
+_CARD = re.compile(r"\b(?:(\d)\s*x\s*)?(" + "|".join(sorted(map(re.escape, _CARDS), key=len, reverse=True)) + r")\b")
 _LOW_VRAM = re.compile(r"\blow[- ]?(?:vram|memory|resource)\b")
 _STOP = {
     "best", "top", "good", "the", "a", "an", "for", "that", "which", "can", "with", "and", "or", "of", "in",
     "on", "to", "run", "runs", "running", "support", "supports", "using", "use", "find", "show", "me", "i",
-    "need", "want", "some", "any", "tools", "tool",
+    "need", "want", "some", "any", "tools", "tool", "have", "my", "machine", "computer", "pc",
 }
 
 
@@ -138,30 +146,63 @@ def typed_words(raw: str) -> str:
     return " ".join(w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", (raw or "").lower()) if w not in _STOP)
 
 
+def _read_machine(text: str, parsed: ParsedQuery) -> str:
+    """"80 GB GPU and 248 GB RAM", "2x 4090": the memory a model may need. A graphics card's memory
+    decides when there is one; without a card, three quarters of the RAM is free for a model."""
+    card, gpu = _CARD.search(text), _VRAM.search(text)
+    amount = float(gpu.group(1) or gpu.group(2)) if gpu else None
+    if card:
+        amount = amount or _CARDS[card.group(2)] * int(card.group(1) or 1)
+        parsed.filters["hardware"] = ["nvidia-gpu"]
+        text = text.replace(card.group(0), " ", 1)
+    if gpu:
+        parsed.filters["hardware"] = ["amd-gpu" if "amd" in gpu.group(0) else "nvidia-gpu"]
+        text = text.replace(gpu.group(0), " ", 1)
+    if ram := _RAM.search(text):
+        amount = amount or round(float(ram.group(1) or ram.group(2)) * 0.75, 1)
+        text = text.replace(ram.group(0), " ", 1)
+    if amount:
+        parsed.ranges["min_vram_gb"] = (None, amount)
+        if "hardware" in parsed.filters:  # the maker's name was only part of describing the card
+            text = re.sub(r"\b(nvidia|amd|gpus?|cuda)\b", " ", text)
+    return text
+
+
+def _remove_models_word(text: str) -> str:
+    phrase = next((p for p, slug in _CATEGORY_PHRASES if slug == "models" and _has(text, p)), None)
+    return _remove(text, phrase) if phrase else text
+
+
 def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
     text = " ".join((raw or "").lower().split())
     parsed = ParsedQuery(text="", category=category)
     extra_terms: list[str] = []
 
-    if parsed.category is None:
-        for phrase, slug in _CATEGORY_PHRASES:
-            if _has(text, phrase):
-                parsed.category = slug
-                text = _remove(text, phrase)
-                break
+    def find_category(text: str) -> tuple[str | None, str]:
+        found = next(((slug, _remove(text, phrase)) for phrase, slug in _CATEGORY_PHRASES if _has(text, phrase)), None)
+        return found or (None, text)
 
+    if parsed.category in (None, "models"):
+        # Read the machine first: in "80 GB GPU" the last word is not the GPU cloud category.
+        machine = ParsedQuery(text="", category="models")
+        rest = _read_machine(text, machine)
+        wanted = parsed.category or find_category(rest)[0] or "models"
+        if machine.ranges and wanted == "models" and not re.search(r"\b(cloud|rent\w*|hosting|providers?)\b", text):
+            parsed.category, parsed.filters, parsed.ranges = "models", machine.filters, machine.ranges
+            text = _remove_models_word(rest)
+    if parsed.category is None:
+        parsed.category, text = find_category(text)
     m = _SIZE.search(text)
     if m and (parsed.category in (None, "models")):
-        value = float(m.group(2)) / (1000 if m.group(3) == "m" else 1)
-        # "3B" means about 3B: allow a little headroom (3.2B, 3.5B) but not 7B.
-        parsed.ranges["parameters_b"] = (None, round(value * 1.2, 3))
+        value = float(m.group(3)) * {"m": 0.001, "b": 1, "t": 1000}[m.group(4)]
+        # A plain "70B" means about 70B: neither 8B nor 120B.
+        parsed.ranges["parameters_b"] = ((None, value) if m.group(1) else (value, None) if m.group(2) or m.group(5)
+                                         else (round(value * 0.8, 3), round(value * 1.2, 3)))
         parsed.category = parsed.category or "models"
         text = text[: m.start()] + " " + text[m.end():]
 
-    m = _VRAM.search(text)
-    if m:
-        parsed.ranges["min_vram_gb"] = (None, float(m.group(1)))
-        text = text[: m.start()] + " " + text[m.end():]
+    if "min_vram_gb" in parsed.ranges:
+        pass
     elif _LOW_VRAM.search(text):
         parsed.ranges["min_vram_gb"] = (None, 8.0)
         text = _LOW_VRAM.sub(" ", text)

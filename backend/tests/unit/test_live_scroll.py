@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.catalogue import live, live_registries, service
+from app.catalogue import live, live_lists, live_registries, service
 from app.catalogue.connectors import N8nTemplates
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel import papers
@@ -30,6 +30,7 @@ def repo(i, stars=50):
 def hub_only(monkeypatch):
     """Models read from Hugging Face alone, to look at one source's behaviour."""
     monkeypatch.setitem(live_registries.LOOKUPS, "models", {})
+    monkeypatch.setitem(live_lists.LOOKUPS, "models", {})
 
 
 def everything_empty(req):

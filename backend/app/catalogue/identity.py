@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -37,6 +38,7 @@ def slugify(value: str, max_len: int = 120) -> str:
     return slug[:max_len].strip("-") or "resource"
 
 
+@functools.lru_cache(maxsize=100_000)
 def publisher_slug(name: str | None) -> str:
     """A publisher's page address, or "" when the name has nothing to make one from (it then has no page)."""
     return slugify(name) if name and re.search(r"[a-z0-9]", name.lower()) else ""
