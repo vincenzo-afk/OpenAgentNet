@@ -61,14 +61,20 @@ def decode_token(token: str) -> dict[str, Any] | None:
 
 
 async def revoke_token(jti: str, exp: datetime) -> None:
-    """Add token JTI to Redis denylist until expiry."""
+    """Refuse this token from now on. Saved in the database first: Redis is only the quick copy."""
+    from app.models.security import RevokedToken
+    from app.security import events
+
+    async with events.session() as db:
+        await db.merge(RevokedToken(jti=jti, expires_at=exp))
+        await db.commit()
     try:
         from app.core.database import get_redis
 
         redis = await get_redis()
         ttl = max(int((exp - datetime.now(UTC)).total_seconds()), 1)
         await redis.setex(f"token_denylist:{jti}", ttl, "1")
-    except Exception:
+    except Exception:  # nosec B110 - the database knows
         pass
 
 
@@ -100,7 +106,7 @@ async def is_token_void(payload: dict[str, Any]) -> bool:
 
 
 async def is_token_revoked(jti: str) -> bool:
-    """Check if token JTI is in Redis denylist."""
+    """Whether Redis knows this token as signed out. Only the quick answer: `identity.refusal` always asks the database too."""
     try:
         from app.core.database import get_redis
 

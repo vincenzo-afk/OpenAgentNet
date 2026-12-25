@@ -11,8 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.capability_index import candidate_ids
 from app.core.identifiers import parse_agent_id
 from app.models.agent import Agent
+from app.models.security import AgentSecurity
 from app.models.team import Team, TeamMember
 from app.models.trust import TrustRecord
+
+
+def listed() -> sa.ColumnElement[bool]:
+    """Agents whose owner did not take them out of public search."""
+    return Agent.id.not_in(select(AgentSecurity.agent_id).where(AgentSecurity.discoverable.is_(False)))
 
 
 class DiscoveryService:
@@ -26,8 +32,8 @@ class DiscoveryService:
         offset: int = 0,
     ) -> dict[str, Any]:
         filters = filters or {}
-        query = select(Agent).where(Agent.deleted_at.is_(None))
-        count_query = select(func.count(Agent.id)).where(Agent.deleted_at.is_(None))
+        query = select(Agent).where(Agent.deleted_at.is_(None), listed())
+        count_query = select(func.count(Agent.id)).where(Agent.deleted_at.is_(None), listed())
 
         # Redis is a hot candidate index; a valid empty result means no agent
         # satisfies the indexed capability intersection. Only None indicates
@@ -191,6 +197,7 @@ class DiscoveryService:
                 Team.status == "active",
                 Agent.status == "active",
                 Agent.deleted_at.is_(None),
+                listed(),
             )
             .group_by(Team.id)
         )
@@ -251,6 +258,7 @@ class DiscoveryService:
                 Agent.id != parse_agent_id(agent_id),
                 Agent.deleted_at.is_(None),
                 Agent.status == "active",
+                listed(),
             )
             .limit(limit)
         )

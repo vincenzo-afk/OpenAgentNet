@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -15,6 +16,9 @@ from app.api.v1.profiles import operator_router as profiles_operator_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.intel import router as intel_router
 from app.api.v1.common import router as common_router
+from app.api.v1.security import answer as security_answer
+from app.api.v1.security import open_router as security_open_router
+from app.api.v1.security import router as security_router
 from app.api.v1.public import router as public_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.federation import router as federation_router
@@ -34,6 +38,10 @@ from app.core.nats_client import disconnect_nats
 from app.core.observability import configure_json_logging, configure_tracing, metrics, observe_http
 from app.core.rate_limit import PayloadSizeMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware
 from app.core.workers import start_background_workers
+from app.security.events import request_id as security_request_id
+from app.security.policy import platform_policy
+from app.security.rules import NotAllowed
+from app.security.workspaces import NotFound
 
 settings = get_settings()
 configure_tracing()
@@ -42,6 +50,7 @@ configure_json_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    platform_policy()  # a policy file that is not valid stops the start instead of opening something
     await start_background_workers()
     yield
     await close_connections()
@@ -75,6 +84,7 @@ app.add_middleware(RateLimitMiddleware)
 
 @app.middleware("http")
 async def observability_middleware(request: Request, call_next):
+    security_request_id.set((request.headers.get("X-Request-ID") or str(uuid.uuid4()))[:100])  # so an event can be found again
     return await observe_http(request, call_next)
 
 
@@ -103,6 +113,10 @@ app.include_router(memory_router, prefix=prefix)
 app.include_router(marketplace_router, prefix=prefix)
 app.include_router(privacy_router, prefix=prefix)
 app.include_router(common_router, prefix=prefix)
+app.include_router(security_open_router, prefix=prefix)
+app.include_router(security_router, prefix=prefix)
+app.add_exception_handler(NotAllowed, security_answer)
+app.add_exception_handler(NotFound, security_answer)
 app.include_router(public_router, prefix=prefix)
 
 

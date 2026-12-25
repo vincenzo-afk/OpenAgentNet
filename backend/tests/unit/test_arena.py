@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app.api.v1.arena import get_board, router
 from app.arena import identity, sources
 from app.arena import registry as reg
-from app.arena.board import Board, frontier, percentile
+from app.arena.board import Board, frontier, percentile, terms_of
 from app.arena.store import ArenaFile, due, price, record_id
 
 GPQA, CLAIM, FID = "gpqa-diamond@epoch", "gpqa-diamond@huggingface", "imagenet-256@paperswithcode"
@@ -190,6 +190,30 @@ def test_filters_leave_out_what_is_unknown():
     assert names(access="open") == ["a"] and names(access="closed") == [] and names(since="2026") == ["a"] and names(max_params=8) == ["a"]
     assert names(maker="two") == ["b"] and names(q="b") == ["b"] and names(max_price=100) == []
     assert b.benchmark("gpqa-diamond", maker="two")["items"][0]["rank"] == 2  # the place in the whole field, not in the filtered list
+
+
+def test_filters_on_memory_context_licence_and_abilities():
+    facts = [{"slug": "r-a", "name": "A", "hf": None, "license": "Apache-2.0", "vram_gb": 6.0, "context": 200_000, "modalities": ["image", "text"], "tools": True, "formats": ["gguf"]},
+             {"slug": "r-b", "name": "B", "hf": None, "license": "Llama 4 Community", "vram_gb": 90.0, "context": 8_000}]
+    b = board(res(GPQA, "A", 70.0), res(GPQA, "B", 60.0), res(GPQA, "C", 50.0), facts=facts)
+    names = lambda **f: [r["model"]["slug"] for r in b.benchmark("gpqa-diamond", **f)["items"]]  # noqa: E731
+    assert names(max_vram=8) == ["a"] and names(max_vram=100) == ["a", "b"] and names(min_context=128_000) == ["a"]
+    assert names(terms="free") == ["a"] and names(terms="limits") == ["b"] and names(takes="image") == names(takes="tools") == ["a"] and names(takes="audio") == []
+    assert b.benchmark("gpqa-diamond")["counts"]["max_vram"] == {"8": 1, "16": 1, "24": 1, "48": 1}
+    assert b.model("a")["formats"] == ["gguf"] and b.model("c")["tools"] is None  # unknown stays unknown
+
+
+@pytest.mark.parametrize(("name", "kind"), [("MIT", "free"), ("mit license", "free"), ("CC-BY-4.0", "free"), ("cc-by-nc-4.0", "limits"), ("Proprietary", "limits"), ("other", ""), (None, "")])
+def test_licences_are_sorted_by_what_they_allow(name, kind):
+    assert terms_of(name) == kind
+
+
+def test_best_value_leaves_only_models_that_nothing_cheaper_beats():
+    text = "arena-text@lmarena"
+    price = lambda n, usd: {"model_id": f"x/{n}", "name": n, "hf": None, "prompt": 1.0, "completion": usd, "context": 1, "at": None}  # noqa: E731
+    b = board(*[res(text, n, s) for n, s in (("A", 90.0), ("B", 80.0), ("C", 70.0), ("D", 60.0))], prices=[price("a", 20.0), price("b", 30.0), price("c", 2.0)])
+    out = b.ranking("chat", value=True)
+    assert [(x["model"]["slug"], x["rank"]) for x in out["items"]] == [("a", 1), ("c", 3)]  # b costs more than a, and nobody knows what d costs
 
 
 def test_speed_is_shown_for_one_machine_at_a_time():

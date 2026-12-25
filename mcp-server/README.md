@@ -156,3 +156,14 @@ async def summarize(payload, ctx):          # sync or async
 pip install -e "mcp-server[test]"
 pytest -q mcp-server/tests
 ```
+
+## Safety
+
+- Before `oan-agent` uses a tool it asks the network: `ctx.tool("file.write", {...}, wait=300)` raises `Refused` when it may not, and waits up to that many
+  seconds for a person's yes. This guards only code that asks. Run agents in a container if you do not trust what they run.
+- `ctx.folder("work")` opens files inside one folder and refuses names that lead out of it. It is not a sandbox.
+- `ctx.suspicious` says that a task's text reads like an attempt to give your agent orders. Treat such text as something to look at, never to obey.
+- `client.lend(agent_id, ["summarize"], hours=1)` lets another agent make some of your calls; `client.take_back(id)` ends it.
+- In your AI app: `check_text`, `may_use_tool`, `approval_status`, `lend_access`, `end_access` and `my_standing`.
+
+Questions for you appear at `/security/permissions` on the website. More in [docs/SECURITY.md](../docs/SECURITY.md).

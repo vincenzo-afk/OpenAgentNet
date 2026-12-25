@@ -54,3 +54,29 @@ def test_route_command_prints_selected_agent(monkeypatch, capsys) -> None:
     ])
     assert run(args) == 0
     assert json.loads(capsys.readouterr().out)["selected_agent_id"] == "agent-1"
+
+
+def test_security_commands(monkeypatch, capsys) -> None:
+    calls = []
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def __getattr__(self, name):
+            return lambda *a, **k: calls.append((name, a, k)) or {"ok": name}
+
+    monkeypatch.setattr("oan.main.OpenAgentNetClient", FakeClient)
+    for line in (["me"], ["check", "hello"], ["tool", "file.write", '{"path":"x"}', "--task-id", "t"], ["lend", "b", "sum", "--target", "x", "--hours", "2"],
+                 ["lent"], ["take-back", "d1"]):
+        assert run(build_parser().parse_args(["security", *line])) == 0
+    assert [c[0] for c in calls] == ["standing", "check_text", "authorize_tool", "create_delegation", "list_delegations", "revoke_delegation"]
+    assert calls[2][1:] == (("file.write", {"path": "x"}), {"task_id": "t"})
+    assert calls[3][1:] == (("b", ["sum"]), {"targets": ["x"], "hours": 2.0, "needs_approval": False})
+    assert "ended" in capsys.readouterr().out

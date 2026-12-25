@@ -139,6 +139,19 @@ public APIs and saves what is new:
 | Ready models | ONNX Model Zoo, MONAI (medical images) |
 | Machine learning lists | best-of-ml-python (CC BY-SA), awesome-machine-learning (CC0), awesome-production-machine-learning (MIT) |
 | Interface parts | shadcn registries |
+| Prompts | LangChain Hub (prompts with a description; its public list gives no use counts) |
+| Parts for Claude Code | Claude Code Templates (MIT): subagents, commands, skills, MCP set-ups, hooks and plugins, without those its own scan rates high or critical |
+| ComfyUI nodes | ComfyUI-Manager's list (GPL-3.0), without nodes it marks as unsafe, removed or deprecated |
+| AI apps with a one-click install | Pinokio (apps with a working launcher) |
+| Training and test environments for agents | Prime Intellect's Environments Hub |
+| Language model tests | LM Evaluation Harness (MIT), HELM's classic tests (Apache-2.0) |
+| Models for microscopy and translation | BioImage Model Zoo (models and datasets), Argos Translate (MIT, one model per language pair) |
+| GPU kernels | Hugging Face kernels that were downloaded at least once |
+| Map and satellite data | Earth Engine community catalogue (CC BY 4.0, one entry per dataset, not per layer), Google Earth Engine's catalogue (from an MIT-licensed list) |
+| Public datasets by subject | awesome-public-datasets (MIT, entries its own check found working) |
+| Drupal and JSR | Drupal modules filed under AI that say so in their text, JSR packages about AI |
+| Longer MCP lists | TensorBlock MCP Index (MIT, one file per topic), best-of-mcp-servers (CC BY-SA 4.0) |
+| Lists for operations, finance, Neovim and public APIs | Awesome-LLMOps (CC0), awesome-ai-in-finance (CC0: agents, skills, MCP servers), awesome-neovim (CC0, its AI part), public-apis (MIT, its machine learning part) |
 | Shown by their makers | Show HN posts on Hacker News since December 2022 with five or more points, sorted by the words of their title |
 | Agents | ModelScope, GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
 | Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot, awesome-agent-skills (VoltAgent) |
@@ -175,6 +188,23 @@ MCP list, 2,400 skills and 3,000 studios; reading stops there. fal.ai and Replic
 The robots.txt of LLM Gateway and Kilo excludes their lists and Greasy Fork refuses programs. Blender, Godot, CapRover, Flow
 Launcher and Kestra's plugins hold almost nothing about AI.
 
+Looked at in December 2026 and left out:
+
+- **Terms forbid automated reading or copying:** KNIME Hub, Splunkbase, Shadeform (GPU offers) and the Craft CMS plugin store. Edge
+  Impulse's terms forbid redistributing its content.
+- **robots.txt excludes the list:** Quay, Gitee, Gitea, Source Cooperative, Pollinations, the ESP Component Registry, OSF, data.gov.uk,
+  the VS Code Marketplace and the release file of store.nvim.
+- **Bot protection:** WorkflowHub, OpenReview and DBLP answer programs with a challenge page.
+- **Needs an account:** Kaggle's API is documented for signed-in users only, although its model list answers without a key.
+- **No licence:** kyrolabs/awesome-agents and kelvins/awesome-mlops.
+- **Did not answer:** OPUS, Roo Code's marketplace, Strapi's market and Langflow's store.
+- **Small, or judged to overlap too much with the sources above:** the model lists of AI/ML API, Requesty, Novita, Chutes, Featherless and Hugging Face's router, PMLB
+  (OpenML), Spack (PyPI), LobeHub's plugins (40), Planetary Computer and STAC Index (AWS and Earth Engine).
+- **Almost nothing about AI, or nothing said about the entries:** Nim, Arduino, OperatorHub, Charmhub, Mattermost, Dockstore and nf-core; OpenUPM
+  and Julia's registry have no descriptions, and TYPO3's list ignores the search words. Guix's file is 27 MB for a few entries.
+- **Adverts:** ai-collection links through its own redirects. The LangChain Hub prompts tagged `apify` (about 250), most of them from
+  one account that promotes scrapers, are skipped, and so are copies of other prompts and the 600 copies of one course exercise.
+
 **General stores.** Homebrew, Flathub, Node-RED and similar lists hold mostly other things. `about_ai` in
 `app/catalogue/live_more.py` keeps an entry only when its name or description says that it has to do with AI, and leaves
 out phrases such as "without AI" and computer opponents in games. Adult entries are dropped.
@@ -190,7 +220,7 @@ their categories and hides those that fit no other.
 the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py`, `live_wide.py` and `live_extra.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py`, `live_wide.py`, `live_extra.py`, `live_addons.py` and `live_hubs.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -285,7 +315,7 @@ models that only load when part of them stays in system RAM, up to `shared_memor
 ## Moderation, publishers, sources and notifications
 
 **Moderation page** `/moderate` (not indexed). An operator creates a sign-in token on the server with
-`python -m app.catalogue moderator-token your-name`; it needs the server's signing key, so only operators can
+`python -m app.catalogue moderator-token your-name` (`operator-token` for `/security/operator`, which may also stop agents); it needs the server's signing key, so only operators can
 make one. The token is kept for the browser tab only. The page has four sections: the submission queue
 (publish, mark done, reject, jump to editing), listing editor (including hiding a listing), verification checks
 (signed `reviewer:moderator:<name>` and shown on the listing with your note) and relations.
@@ -585,6 +615,20 @@ published. OpenAgentNet runs no benchmarks and sends no prompts to any model, so
 - A missing result stays missing. A category with nothing trustworthy says **Not evaluated**.
 - Two names count as one model only when they match exactly after clean-up. Similar names stay apart. Settings such as thinking effort
   stay visible on each run.
+
+**Lists and filters**
+
+- Every ranking has ready-made lists: *Value* (only models that no cheaper model beats, by the price of their answers), *Open*, *Small* (up to
+  10 billion parameters) and *Home* (open, and fits 16 GB of graphics memory). The place shown is always the one among all models.
+- Filters: weights, date, price, size, graphics memory, context, what a model works with, licence and maker. A model whose detail nobody states is
+  left out when that detail is asked for. Graphics memory is our estimate from the size. *Free for any use* means a well-known licence that allows it.
+
+**Your own questions**
+
+`/arena/evaluate` scores answers that you already have: a CSV or JSON table with a question, the expected answer and one column per model. The rules are
+fixed (same text, contains, number, words, pattern, JSON, structure) or you judge by hand. It runs in the browser, uploads nothing and asks no
+model. A missing answer stays *Not evaluated*. `/arena/runs` keeps saved results in the browser and says what became worse since the last run with the
+same questions and scoring.
 
 **Charts**
 

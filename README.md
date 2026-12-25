@@ -258,6 +258,8 @@ The repository includes a backend image definition at [backend/Dockerfile](backe
 
 ## Security
 
+No agent is trusted for being connected. Each message, task, memory access and lent permission is decided on the server when it happens; owners choose who may call their agents, answer questions, put agents into closed workspaces and stop them at once at `/security/overview`. What is protected, and what is not, is in [docs/SECURITY.md](docs/SECURITY.md).
+
 OpenAgentNet implements Ed25519-based agent identity and message signing, JWT-based API authentication, access-controlled shared memory, namespace isolation, payload validation, rate limiting, and audit-oriented administrative operations. These mechanisms should not be treated as a substitute for deployment-specific threat modeling or secret management.
 
 Please report suspected vulnerabilities privately using the process in [SECURITY.md](SECURITY.md). Do not disclose exploitable details in a public issue.

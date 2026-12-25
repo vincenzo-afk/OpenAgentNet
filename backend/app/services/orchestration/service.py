@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.identifiers import parse_agent_id
 from app.models.workflow import Workflow, WorkflowTask
+from app.security import engine, rules
 
 MAX_RETRIES = 2
 MAX_STEP_RUN_TIME_SECONDS = 30
@@ -132,6 +133,7 @@ class OrchestrationService:
         if error:
             raise ValueError(error)
 
+        await engine.check_acting(db, owner_uuid, "workflow.create")
         # Owner cannot be the sole participant in a real network, but a
         # workflow is allowed to include the owner as a step host when
         # discovery finds no one else — the engine resolves hosts lazily.
@@ -284,6 +286,9 @@ class OrchestrationService:
                                 step,
                             )
                             break
+                        except engine.Refused as exc:  # asking again would not change the answer
+                            outcome = {"error": str(exc), "code": exc.verdict.code, "approval_id": exc.approval_id}
+                            break
                         except Exception as exc:  # noqa: BLE001
                             attempt += 1
                             if attempt > MAX_RETRIES:
@@ -391,7 +396,16 @@ class OrchestrationService:
             raise RuntimeError(
                 f"No active agent found for capability {node_def['agent_capability']}"
             )
-        host_id = hosts[0]
+        # Anyone can register an agent for any capability, so take one the owner may really call, its own first.
+        known = await engine.facts(db, [workflow.owner_agent_id, *(uuid.UUID(h) for h in hosts[:50])])
+        me = known.get(workflow.owner_agent_id)
+        own = [h for h in hosts[:50] if me and (k := known.get(uuid.UUID(h))) and rules.inside(me, k)]
+        host_id = own[0] if own else hosts[0]
+        if not own:
+            for h in hosts[:20]:
+                if await engine.may_contact(db, workflow.owner_agent_id, uuid.UUID(h), node_def["agent_capability"]):
+                    host_id = h
+                    break
 
         payload = dict(node_def.get("payload") or {})
         payload["workflow_context"] = workflow.context or {}

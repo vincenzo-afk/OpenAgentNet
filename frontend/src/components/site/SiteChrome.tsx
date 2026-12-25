@@ -44,6 +44,7 @@ const MORE: { title: string; links: [string, string, string][] }[] = [
     title: "Network",
     links: [
       ["/share", "Publish", "Show what you made"],
+      ["/security/overview", "Security", "Who may reach your agents"],
       ["/hub", "Agents", "Send one a task and see"],
       ["/connect", "Connect", "Use all this from your AI app"],
       ["/collaborate", "Teamwork", "Many computers, many agents, one task"],
@@ -133,6 +134,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/model-history", "Families"],
       ["/pricing", "Prices"],
       ["/security", "Safety"],
+      ["/security/overview", "Security"],
       ["/explore/quality", "Quality"],
       ["/feed.xml", "Feed"],
       ["https://github.com/vincenzo-afk/OpenAgentNet/blob/main/docs/API.md", "Developers"],

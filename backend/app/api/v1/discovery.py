@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +47,7 @@ async def discover_agents(
     max_latency_ms: int | None = None,
     language: str | None = None,
     exclude: str | None = None,
-    status: str | None = None,
+    status: Literal["active", "inactive"] | None = None,
     region: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
     sort: str = "trust_score:desc",

@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from app.catalogue import live_addons, live_extra, live_more, live_wide
+from app.catalogue import live_addons, live_extra, live_hubs, live_more, live_wide
 from app.catalogue.connectors import SourceUnavailable, rate_limit_wait
 from app.catalogue.live import Feed, RateLimited, _by_size, _json, _rows
 from app.catalogue.live_registries import (
@@ -416,7 +416,7 @@ MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "openml": _openml, "aws": _aws,
     "lfai": _landscape("lfai", "LF AI & Data Landscape", "landscape.lfaidata.foundation"),
     "cncf": _landscape("cncf", "CNCF Landscape", "landscape.cncf.io"),
-    **live_more.MAKERS, **live_wide.MAKERS, **live_extra.MAKERS, **live_addons.MAKERS,
+    **live_more.MAKERS, **live_wide.MAKERS, **live_extra.MAKERS, **live_addons.MAKERS, **live_hubs.MAKERS,
 }
 
 LOOKUPS: dict[str, dict[str, list[str]]] = {
@@ -433,11 +433,11 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
 for _which, _places in PLACES.items():
     for _category in dict.fromkeys(_places.values()):
         LOOKUPS.setdefault(_category, {})[_which] = [""]
-for _lists in (live_more, live_wide, live_extra, live_addons):
+for _lists in (live_more, live_wide, live_extra, live_addons, live_hubs):
     for _category, _more in _lists.LOOKUPS.items():
         LOOKUPS.setdefault(_category, {}).update(_more)
-BACKGROUND = live_more.BACKGROUND | live_wide.BACKGROUND | live_extra.BACKGROUND | live_addons.BACKGROUND
-MIXED = {**live_more.MIXED, **live_wide.MIXED, **live_extra.MIXED, **live_addons.MIXED}
+BACKGROUND = live_more.BACKGROUND | live_wide.BACKGROUND | live_extra.BACKGROUND | live_addons.BACKGROUND | live_hubs.BACKGROUND
+MIXED = {**live_more.MIXED, **live_wide.MIXED, **live_extra.MIXED, **live_addons.MIXED, **live_hubs.MIXED}
 
 
 def feeds(category: str) -> dict[str, Feed]:

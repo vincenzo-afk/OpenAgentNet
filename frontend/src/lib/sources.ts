@@ -143,6 +143,22 @@ const SOURCES: Record<string, string> = {
   openneuro: "OpenNeuro",
   "cancer-imaging": "The Cancer Imaging Archive",
   "best-of-ml": "Best of ML Python",
+  "free-hub": "Our free hub",
+  "langchain-hub": "LangChain Hub",
+  "claude-templates": "Claude Code Templates",
+  "comfyui-manager": "ComfyUI-Manager",
+  pinokio: "Pinokio",
+  "environments-hub": "Environments Hub",
+  "lm-eval": "LM Evaluation Harness",
+  helm: "HELM",
+  bioimage: "BioImage Model Zoo",
+  "argos-translate": "Argos Translate",
+  "huggingface-kernels": "Hugging Face",
+  "gee-community": "Earth Engine community catalogue",
+  "earth-engine": "Google Earth Engine",
+  "public-datasets": "Awesome Public Datasets",
+  drupal: "Drupal",
+  jsr: "JSR",
 };
 
 export const sourceName = (id: string) => SOURCES[id] ?? label(id);

@@ -50,6 +50,7 @@ class Task(Base):
     ttl_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     envelope_hash: Mapped[str | None] = mapped_column(Text)
     type: Mapped[str] = mapped_column(Text, nullable=False, default="task.request")
+    security: Mapped[dict | None] = mapped_column(JSONB)  # what the checks said about its content (app/security)
 
     __table_args__ = (
         CheckConstraint(

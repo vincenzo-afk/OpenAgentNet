@@ -23,6 +23,8 @@ class MemoryWriteRequest(BaseModel):
     ephemeral: bool = False
     ttl_seconds: int | None = None
     embedding: list[float] | None = None
+    # Where the content came from. Say so for anything the agent did not work out itself.
+    origin: Literal["agent", "message", "web", "document", "tool", "import"] = "agent"
 
 
 class MemoryObjectResponse(BaseModel):
@@ -34,6 +36,8 @@ class MemoryObjectResponse(BaseModel):
     data_type: str
     is_ephemeral: bool
     version: int
+    origin: str = "agent"
+    trust: str = "own"  # own, unverified, pending, verified or rejected
     created_at: datetime
     updated_at: datetime
 

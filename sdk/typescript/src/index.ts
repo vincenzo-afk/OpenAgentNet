@@ -106,7 +106,7 @@ export class OpenAgentNetClient {
     executorId: string,
     capabilitySlug: string,
     payload: JsonObject,
-    options: { constraints?: JsonObject; ttlSeconds?: number; contractId?: string } = {},
+    options: { constraints?: JsonObject; ttlSeconds?: number; contractId?: string; delegationId?: string } = {},
   ): Promise<JsonObject> {
     return this.request<JsonObject>("/tasks", {
       method: "POST",
@@ -117,8 +117,62 @@ export class OpenAgentNetClient {
         constraints: options.constraints ?? {},
         ttl_seconds: options.ttlSeconds ?? 60,
         contract_id: options.contractId,
+        delegation_id: options.delegationId,
       }),
     });
+  }
+
+  // A refusal is an OpenAgentNetError with status 403; its detail has "code", "decision" and, when a person was asked, "approval_id".
+
+  /** Whether a text reads like orders to an AI or holds secrets, by fixed rules. Needs no sign-in. */
+  checkText(text: string): Promise<JsonObject> {
+    return this.request<JsonObject>("/security/check", { method: "POST", body: JSON.stringify({ text }) });
+  }
+
+  /** The signed-in agent's state and the policy it works under. */
+  standing(): Promise<JsonObject> {
+    return this.request<JsonObject>("/security/me");
+  }
+
+  /** Ask right before using a tool. Do not use it when this rejects. */
+  authorizeTool(tool: string, args: JsonObject = {}, options: { taskId?: string } = {}): Promise<JsonObject> {
+    return this.request<JsonObject>("/security/tools/authorize", {
+      method: "POST",
+      body: JSON.stringify({ tool, arguments: args, task_id: options.taskId }),
+    });
+  }
+
+  approvalStatus(approvalId: string): Promise<JsonObject> {
+    return this.request<JsonObject>(`/security/approvals/${encodeURIComponent(approvalId)}/status`);
+  }
+
+  /** Let another agent make some of this agent's calls. It never gets more than this agent has. */
+  createDelegation(
+    to: string,
+    capabilities: string[],
+    options: { targets?: string[]; parentId?: string; taskId?: string; hours?: number; maxDepth?: number; needsApproval?: boolean } = {},
+  ): Promise<JsonObject> {
+    return this.request<JsonObject>("/security/agent/delegations", {
+      method: "POST",
+      body: JSON.stringify({
+        to,
+        capabilities,
+        targets: options.targets,
+        parent_id: options.parentId,
+        task_id: options.taskId,
+        hours: options.hours ?? 1,
+        max_depth: options.maxDepth ?? 1,
+        needs_approval: options.needsApproval ?? false,
+      }),
+    });
+  }
+
+  listDelegations(): Promise<JsonObject> {
+    return this.request<JsonObject>("/security/agent/delegations");
+  }
+
+  revokeDelegation(delegationId: string): Promise<void> {
+    return this.request<void>(`/security/agent/delegations/${encodeURIComponent(delegationId)}`, { method: "DELETE" });
   }
 
   createTeam(

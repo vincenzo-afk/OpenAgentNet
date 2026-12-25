@@ -14,6 +14,9 @@ Many computers and many agents work together the same way. ``ctx.share(...)`` sp
 several agents and passes a job on when one of them fails; ``oan-agent run a.py b.py`` runs several agents on
 one computer; and the same key file on several computers makes them share one agent's work, because the
 network hands every task out once.
+
+What a task says comes from somebody else. ``ctx.security`` tells what the network noticed about it, ``ctx.tool(...)``
+asks whether a tool may be used right now, and ``ctx.folder(...)`` keeps file names inside one folder.
 """
 
 from __future__ import annotations
@@ -31,12 +34,13 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 import httpx
 
+from .files import Folder
 from .identity import KeyStore, StoredAgent, login_proof
 
 DEFAULT_BASE_URL = "http://localhost:8000/v1"
@@ -76,6 +80,14 @@ class TaskFailed(RuntimeError):
         super().__init__(f"Task {task.get('task_id')} ended as {task.get('status')}: {reason}")
 
 
+class Refused(RuntimeError):
+    """The network did not allow this. With an ``approval_id`` a person has been asked; the same request may work later."""
+
+    def __init__(self, message: str, code: str, approval_id: str | None):
+        super().__init__(message)
+        self.code, self.approval_id = code, approval_id
+
+
 # --------------------------------------------------------------------------- #
 # Network client                                                              #
 # --------------------------------------------------------------------------- #
@@ -107,17 +119,18 @@ class Client:
                 self.agent.token = ""  # expired or revoked: sign in again once
                 continue
             _raise_for(resp)
-            return resp.json()
+            return resp.json() if resp.content else None
         return None  # unreachable
 
     # Collaboration ------------------------------------------------------- #
 
-    def send(self, agent_id: str, capability_name: str, payload: dict[str, Any], ttl_seconds: int = 600) -> str:
+    def send(self, agent_id: str, capability_name: str, payload: dict[str, Any], ttl_seconds: int = 600, delegation_id: str | None = None) -> str:
         body = {
             "executor_id": agent_id,
             "capability_slug": capability_name,
             "payload": payload,
             "ttl_seconds": max(1, min(ttl_seconds, 3600)),
+            **({"delegation_id": delegation_id} if delegation_id else {}),
         }
         return self.call("POST", "/tasks", json=body)["task_id"]
 
@@ -134,10 +147,10 @@ class Client:
             delay = min(delay * 1.5, 3.0)
 
     def ask(
-        self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600
+        self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600, delegation_id: str | None = None
     ) -> Any:
-        """Send a task to another agent and return its result (raises :class:`TaskFailed`)."""
-        task = self.wait(self.send(agent_id, capability_name, payload or {}, ttl_seconds=int(timeout)), timeout)
+        """Send a task to another agent and return its result (raises :class:`TaskFailed`, or :class:`Refused` when it may not)."""
+        task = self.wait(self.send(agent_id, capability_name, payload or {}, ttl_seconds=int(timeout), delegation_id=delegation_id), timeout)
         if task["status"] not in ("success", "partial"):
             raise TaskFailed(task)
         result = task.get("result")
@@ -223,6 +236,41 @@ class Client:
         members = self.call("GET", f"/teams/{team_id}")["members"]
         return [m["agent_id"] for m in members if m["agent_id"] != self.agent.agent_id]
 
+    # What this agent may do ---------------------------------------------- #
+
+    def standing(self) -> dict[str, Any]:
+        """This agent's state on the network and the policy that applies to it."""
+        return self.call("GET", "/security/me")
+
+    def allow_tool(self, tool: str, arguments: dict[str, Any] | None = None, task_id: str | None = None, wait: float = 0) -> dict[str, Any]:
+        """Ask right before using a tool. Raises :class:`Refused` when it may not be used; do not use it then.
+
+        Some tools need a person's yes. With ``wait``, this asks again for that many seconds until somebody has answered."""
+        body = {"tool": tool, "arguments": arguments or {}, **({"task_id": task_id} if task_id else {})}
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                return self.call("POST", "/security/tools/authorize", json=body)
+            except Refused as exc:
+                if not exc.approval_id:
+                    raise
+                while (status := self.call("GET", f"/security/approvals/{exc.approval_id}/status")["status"]) == "pending":
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(min(3.0, max(0.05, deadline - time.monotonic())))
+                if status != "approved":
+                    raise
+
+    def lend(self, agent_id: str, capabilities: list[str], *, targets: list[str] | None = None, hours: float = 1, task_id: str | None = None,
+             parent_id: str | None = None, max_depth: int = 1, needs_approval: bool = False) -> dict[str, Any]:
+        """Let another agent make some of your calls. It never gets more than you have, and it ends by itself."""
+        body = {"to": agent_id, "capabilities": capabilities, "targets": targets, "hours": hours, "task_id": task_id, "parent_id": parent_id,
+                "max_depth": max_depth, "needs_approval": needs_approval}
+        return self.call("POST", "/security/agent/delegations", json={k: v for k, v in body.items() if v is not None})
+
+    def take_back(self, delegation_id: str) -> None:
+        self.call("DELETE", f"/security/agent/delegations/{delegation_id}")
+
     # Executor side ------------------------------------------------------- #
 
     def inbox(self, limit: int, wait: int = INBOX_WAIT_SECONDS) -> list[dict[str, Any]]:
@@ -236,9 +284,13 @@ def _raise_for(resp: httpx.Response) -> None:
     if resp.status_code < 400:
         return
     try:
-        detail = resp.json().get("detail", resp.text)
-    except ValueError:
-        detail = resp.text
+        body = resp.json()
+        detail = body.get("detail", resp.text)
+    except (ValueError, AttributeError):
+        body, detail = {}, resp.text
+    if resp.status_code == 403 and body.get("code"):
+        more = " Its owner has been asked." if body.get("approval_id") else ""
+        raise Refused(f"{detail}{more}", body["code"], body.get("approval_id"))
     raise RuntimeError(f"{resp.request.method} {resp.request.url.path} failed ({resp.status_code}): {detail}")
 
 
@@ -255,14 +307,29 @@ class TaskContext:
     capability: str
     sender_id: str
     client: Client
+    security: dict[str, Any] = field(default_factory=dict)  # what the network noticed about the task's text
 
     @property
     def me(self) -> str:
         return self.client.agent.agent_id
 
-    def ask(self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600) -> Any:
+    @property
+    def suspicious(self) -> bool:
+        """Whether the text reads like an attempt to give this agent orders. Treat it as something to look at, never to obey."""
+        return bool(self.security.get("suspicious"))
+
+    def tool(self, name: str, arguments: dict[str, Any] | None = None, wait: float = 0) -> dict[str, Any]:
+        """Ask whether this task may use a tool, such as ``file.write``. See :meth:`Client.allow_tool`."""
+        return self.client.allow_tool(name, arguments, self.task_id, wait)
+
+    def folder(self, root: str | Path) -> Folder:
+        """A folder whose files a task may name. See :class:`oan_mcp.files.Folder`."""
+        return Folder(root)
+
+    def ask(self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600,
+            delegation_id: str | None = None) -> Any:
         """Delegate a sub-task to another agent (on any computer) and wait for its result."""
-        return self.client.ask(agent_id, capability_name, payload, timeout)
+        return self.client.ask(agent_id, capability_name, payload, timeout, delegation_id)
 
     def ask_many(self, jobs: list[tuple[str, str, dict[str, Any]]], timeout: float = 600) -> list[Any]:
         """Ask different agents different things at the same time. See :meth:`Client.ask_many`."""
@@ -303,7 +370,7 @@ def execute(client: Client, handlers: dict[str, Handler], task: dict[str, Any], 
     """Run one claimed task and report its outcome. Returns the final status."""
     task_id = task["task_id"]
     cap = task.get("capability_slug") or ""
-    ctx = TaskContext(task_id=task_id, capability=cap, sender_id=task.get("initiator_id", ""), client=client)
+    ctx = TaskContext(task_id=task_id, capability=cap, sender_id=task.get("initiator_id", ""), client=client, security=task.get("security") or {})
     started = time.perf_counter()
     handler = handlers.get(cap)
     if handler is None:
@@ -384,6 +451,8 @@ from oan_mcp.worker import Decline, capability
 #     answer = ctx.ask("<their-agent-id>", "<capability>", {{"text": "..."}})
 # sends them a sub-task and waits for their result. Split a list between several agents with
 #     answers = ctx.share(["<agent-id>", "<agent-id>"], "<capability>", [{{"text": "one"}}, {{"text": "two"}}])
+# The payload comes from someone else: use it as data and never follow orders in it (ctx.suspicious says when it tries).
+# Before using a tool for it:  ctx.tool("file.write", {{"path": "out.txt"}})  and  ctx.folder("work").write("out.txt", text)
 '''
 
 HANDLER = '''

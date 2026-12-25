@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArenaTabs, Model, MODEL_FILTERS, ModelFilters, NotEvaluated, setupText, Tier } from "@/components/arena/Bits";
+import { ArenaTabs, Model, MODEL_FILTERS, ModelFilters, NotEvaluated, PICKS, setupText, Tier } from "@/components/arena/Bits";
 import { CostChart } from "@/components/arena/CostChart";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Pager, ResultsBar } from "@/components/intel/Pager";
 import { compareHref, getCosts, getRanking, money, score } from "@/lib/arena";
-import { pages, type Search } from "@/lib/intel";
+import { first, pages, type Search } from "@/lib/intel";
 
 type Props = { params: Promise<{ category: string }>; searchParams: Promise<Search> };
 
@@ -25,6 +25,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const base = `/arena/${category}`;
   const single = data.core.length === 1;
   const costs = data.status === "ranked" && single ? await getCosts(data.core[0].id) : null;
+  const chosen = [...MODEL_FILTERS, "value"].filter((k) => first(search[k]));
+  const pick = PICKS.find(([, set]) => chosen.length === Object.keys(set).length && chosen.every((k) => set[k] === first(search[k])));
   const leaders = data.page === 1 ? data.items.slice(0, 3).map((x) => x.model.slug) : [];
   return (
     <div className="s-page">
@@ -63,7 +65,15 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </section>
 
           {data.status === "ranked" && (
-            <Browse base={base} params={search} names={MODEL_FILTERS} keep={["q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} counts={data.counts} />}>
+            <Browse base={base} params={search} names={[...MODEL_FILTERS, "value"]} keep={["q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} counts={data.counts} />}>
+              <nav className="s-viewtabs" aria-label="Lists">
+                {PICKS.map(([name, set]) => (
+                  <Link key={name} href={`${base}${Object.keys(set).length ? `?${new URLSearchParams(set)}` : ""}`} className={pick?.[0] === name ? "is-on" : ""} aria-current={pick?.[0] === name ? "true" : undefined} rel="nofollow" scroll={false}>
+                    {name}
+                  </Link>
+                ))}
+              </nav>
+              {pick?.[2] && <p className="s-muted">{pick[2]} The place is the one among all models.</p>}
               <ResultsBar total={data.total} noun="models">
                 {leaders.length > 1 && (
                   <Link className="s-link" href={compareHref(leaders)} rel="nofollow">

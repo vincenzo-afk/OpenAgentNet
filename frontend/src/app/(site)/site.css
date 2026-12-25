@@ -5375,3 +5375,80 @@ ul.s-tags { list-style: none; padding: 0; }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* security pages */
+.s-safe-rows {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+}
+.s-safe-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.s-safe-rows > li > span:first-child,
+.s-safe-rows > li > label {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.s-safe-rows > li > select,
+.s-safe-rows > li > input {
+  width: 11rem;
+}
+.s-safe-more {
+  margin-top: 1.4rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+}
+.s-safe-more h4 {
+  margin: 0.8rem 0 0;
+}
+.s-safe-more summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.s-safe-steps {
+  margin: 0.8rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.s-safe-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.6rem;
+}
+.s-safe-filters label {
+  flex: 1 1 9rem;
+}
+.s-sure {
+  flex: 1 1 100%;
+  gap: 0.8rem;
+}
+.s-sure p {
+  margin: 0;
+}
+.s-safe-more .s-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+}
+.s-safe-more legend {
+  margin-bottom: 0.6rem;
+}
+.s-count-grid + .s-warn {
+  margin-top: 1.6rem;
+}

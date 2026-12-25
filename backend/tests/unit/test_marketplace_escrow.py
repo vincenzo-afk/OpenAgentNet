@@ -43,7 +43,7 @@ class _DB:
 
 
 def _listing(seller_id: uuid.UUID) -> MarketplaceListing:
-    return MarketplaceListing(id=uuid.uuid4(), agent_id=seller_id, title="Summarizer")
+    return MarketplaceListing(id=uuid.uuid4(), agent_id=seller_id, title="Summarizer", is_public=True)
 
 
 def _escrow(buyer_id: uuid.UUID, seller_id: uuid.UUID, status: str = "held") -> MarketplaceEscrow:

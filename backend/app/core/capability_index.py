@@ -52,7 +52,7 @@ async def sync_agent(
             else:
                 await redis.zrem(_index_key(name), str(agent_id))
     except Exception:
-        logger.warning("Unable to synchronize capability index for %s", agent_id, exc_info=True)
+        logger.warning("Unable to synchronize capability index for %s", str(agent_id).replace("\r", "").replace("\n", ""), exc_info=True)
 
 
 async def remove_agent(agent_id: uuid.UUID | str) -> None:

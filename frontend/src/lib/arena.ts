@@ -21,6 +21,13 @@ export interface ModelCard {
   context: number | null;
   vram_gb: number | null;
 }
+/** What the catalogue knows a model can do. Null means that nobody stated it, not that it cannot. */
+export interface Abilities {
+  modalities: string[] | null;
+  tools: true | null;
+  hardware: string[] | null;
+  formats: string[] | null;
+}
 export interface Track {
   id: string;
   benchmark: string;
@@ -153,7 +160,7 @@ export interface Place {
   others: Row[];
   percentile: number | null;
 }
-export interface ModelPage extends ModelCard {
+export interface ModelPage extends ModelCard, Abilities {
   hf: string | null;
   catalogue: string | null;
   access: string | null;
@@ -168,7 +175,7 @@ export interface ModelPage extends ModelCard {
   history: (Row & { benchmark: string; unit: string; gone_at: string })[];
 }
 export interface Comparison {
-  models: (ModelCard & { leads: number; hf: string | null })[];
+  models: (ModelCard & Abilities & { leads: number; hf: string | null })[];
   rows: { track: Track; categories: string[]; shared: number; leader: string | null; close: boolean; results: Record<string, Row> }[];
   shared: number;
   profile: { category: string; tests: number; places: Record<string, number> }[];
@@ -195,11 +202,11 @@ async function get<T>(path: string): Promise<T | null | undefined> {
 }
 
 /** The filters on models that every list understands. */
-export const FILTERS = ["q", "maker", "access", "max_price", "since", "max_params"];
+export const FILTERS = ["q", "maker", "access", "max_price", "since", "max_params", "max_vram", "min_context", "takes", "terms"];
 const e = encodeURIComponent;
 
 export const getArena = () => get<Overview>("");
-export const getRanking = (category: string, p: Search) => get<Ranking>(`/categories/${e(category)}${qs(p, [...FILTERS, "page"])}`);
+export const getRanking = (category: string, p: Search) => get<Ranking>(`/categories/${e(category)}${qs(p, [...FILTERS, "value", "page"])}`);
 export const getBenchmarks = (p: Search) => get<Paged<BenchmarkCard>>(`/benchmarks${qs(p, ["q", "category", "tier", "sort", "page"])}`);
 export const getBenchmark = (slug: string, p: Search) => get<BenchmarkPage>(`/benchmarks/${e(slug)}${qs(p, [...FILTERS, "track", "every", "page"])}`);
 export const getModels = (p: Search, extra: Record<string, number> = {}) =>

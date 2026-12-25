@@ -193,7 +193,7 @@ class Store:
     # --------------------------------------------------------- resources --
     @staticmethod
     def _keys(r: dict[str, Any]) -> list[str]:
-        keys = [f"{r.get('source')}#{r['source_id']}"] if r.get("source_id") else []
+        keys = [f"{r.get('source')}#{r['source_id']}"] if r.get("source_id") else [f"editorial#{slugify(r['name'])}"] if r.get("source") == "editorial" else []
         if github_repo(r.get("repo_url")):
             keys.append(f"repo#{r['repo_url'].lower()}")
         keys += [f"pkg#{reg}#{name}" for reg, name in (r.get("package") or {}).items() if name]
@@ -509,7 +509,7 @@ class Store:
             [src("smithery", 600)], [src("n8n-templates", 800)], [src("npm", 750)],
             [src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60)],
             [("gather", FAST, self.gather)], [("sweep", timedelta(minutes=15) if unread else FAST, self.sweep)],
-            [src("uci-datasets", 80)], [src("datagov-datasets", 90)],
+            [src("free-hub", 2000, FAST)], [src("uci-datasets", 80)], [src("datagov-datasets", 90)],
         ]
 
     async def run(self, name: str, every: timedelta, step: Callable[[], Awaitable[int]]) -> None:

@@ -63,3 +63,22 @@ test("converts failed responses into OpenAgentNetError", async () => {
     return true;
   });
 });
+
+test("asks before a tool, lends access and takes it back", async () => {
+  const seen = [];
+  const client = new OpenAgentNetClient({
+    baseUrl: "https://example.test/v1",
+    fetchImpl: async (input, init) => {
+      seen.push([init.method ?? "GET", new URL(input).pathname, init.body ? JSON.parse(init.body) : null]);
+      if (String(input).endsWith("/authorize")) return response(JSON.stringify({ code: "tool-off", detail: "Off" }), { status: 403 });
+      return init.method === "DELETE" ? new Response(null, { status: 204 }) : response("{}", { status: 201 });
+    },
+  });
+  await assert.rejects(client.authorizeTool("shell.run", { command: "ls" }), (e) => e instanceof OpenAgentNetError && e.detail.code === "tool-off");
+  await client.createDelegation("b", ["sum"], { hours: 2 });
+  await client.revokeDelegation("d1");
+  await client.sendTask("a", "sum", {}, { delegationId: "d1" });
+  assert.deepEqual(seen[1][2], { to: "b", capabilities: ["sum"], hours: 2, max_depth: 1, needs_approval: false });
+  assert.deepEqual(seen[2].slice(0, 2), ["DELETE", "/v1/security/agent/delegations/d1"]);
+  assert.equal(seen[3][2].delegation_id, "d1");
+});

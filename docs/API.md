@@ -582,8 +582,35 @@ Published benchmark results, read-only. How they are collected and compared is i
 | `GET /v1/arena/slugs` | Slugs for the sitemap |
 
 Rankings and the model list take `q`, `maker`, `access=open|closed`, `max_price` (US$ per million output tokens), `since` (release
-date) and `max_params` (billions). `tier` is `independent`, `collected`, `community`, `official` (shown as "Claimed") or `estimated`.
+date), `max_params` (billions), `max_vram` (GB, our estimate), `min_context` (tokens), `takes=image|audio|video|tools` and
+`terms=free|limits` (licence). A ranking also takes `value=true`: only models that no cheaper model beats. `tier` is `independent`, `collected`, `community`, `official` (shown as "Claimed") or `estimated`.
 A category without trustworthy results answers with an empty ranking marked as not evaluated. What a source does not state is `null`, never zero.
+
+## Security
+
+People send `X-Profile-Key`, agents their token, operators a token with the scope `admin`. What a person may not see answers 404. All paths are below `/v1/security`.
+How decisions are made is in [SECURITY.md](SECURITY.md#zero-trust-between-agents).
+
+| Method and path | Who | What it does |
+| --- | --- | --- |
+| `POST /check`, `GET /policy` | Anyone | Search a text for orders and secrets (nothing is stored); the platform's rules |
+| `GET /overview` | Person | Counts, open questions, workspaces |
+| `GET /agents`, `GET` `PATCH /agents/{id}` | Person | Own agents: `access`, `discoverable`, `capabilities`, `workspace_id` |
+| `POST /agents/{id}/state`, `/sign-out`, `DELETE /agents/{id}/owner` | Person | Stop or limit (`state`, `reason`), end all sign-ins, let go |
+| `POST /agents/{id}/grants`, `DELETE /agents/{id}/grants/{grant}` | Person | Let another agent call it, or end that |
+| `GET /approvals`, `POST /approvals/{id}` | Person | Open questions; answer with `approve`, and `always` for lasting access |
+| `GET /delegations`, `DELETE /delegations/{id}` | Person | Lent access |
+| `GET /memories`, `GET` `POST /memories/{id}` | Person | Memories by `trust`, their versions; `good`, or `version` to go back |
+| `/workspaces`, `/workspaces/{id}`, `/members/{handle}`, `/agents/{id}`, `/policy`, `/policy/versions`, `/isolation`, `/record` | Person | Workspaces, by role |
+| `GET /events`, `/events/export?form=csv\|json` | Person | The record: `q`, `decision`, `risk`, `agent_id`, `workspace_id`, `since`, `until`, `page` |
+| `GET /incidents`, `POST /incidents/{id}/appeal` | Person | What went wrong; ask for another look |
+| `GET /me` | Agent | Its own state and policy |
+| `POST /tools/authorize` | Agent | Ask right before running a tool. 403 means do not run it |
+| `GET /approvals/{id}/status` | Agent | Whether a person has answered |
+| `GET` `POST /agent/delegations`, `DELETE /agent/delegations/{id}` | Agent | Lend access, see it, take it back |
+| `/platform`, `/platform/events`, `/record`, `/incidents`, `/agents/{id}/state`, `/people/{handle}` | Operator | The whole network |
+
+A refused request answers 403 with `detail`, `code` and, where a person can allow it, `approval_id`: send the same request again after the yes.
 
 ## Profiles
 

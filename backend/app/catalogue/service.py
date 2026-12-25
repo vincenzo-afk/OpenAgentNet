@@ -23,7 +23,7 @@ from app.catalogue.identity import (
 )
 from app.catalogue import facts, semantic
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
-from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, COMMON_FACETS, validate_attributes
+from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, COMMON_FACETS, FREE_GPU, validate_attributes
 from app.models.catalogue import (
     CatalogueRelation,
     CatalogueVersion,
@@ -265,6 +265,13 @@ def _fits_first(parsed: ParsedQuery):
     return [*named, fit.desc().nulls_last()]
 
 
+def _free_first(parsed: ParsedQuery):
+    """Asked for free GPUs, the ones without an end date come before trials and those one applies for."""
+    if "free_gpu" not in parsed.filters:
+        return None
+    return [case({how: n for n, how in enumerate(FREE_GPU)}, value=R.attributes["free_gpu"].astext, else_=len(FREE_GPU))]
+
+
 def _standing():
     """``facts.standing`` in SQL."""
     per: dict[int, list[str]] = {}
@@ -327,8 +334,8 @@ async def search(
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
         relaxed = True
 
-    exact_total, order = total, _order(sort, score, _fits_first(parsed), parsed.category)
-    if 0 < total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
+    exact_total, order = total, _order(sort, score, _fits_first(parsed) or _free_first(parsed), parsed.category)
+    if 0 < total < BROADEN_BELOW and understand and parsed.understood and "free_gpu" not in parsed.filters and (words := typed_words(q)):
         # Many listings do not state every attribute: after the exact matches, list those with the typed words.
         broad = ParsedQuery(text=words, category=category, filters=dict(filters or {}), ranges=dict(ranges or {}))
         broad_conds, broad_score = build_conditions(broad, subcategory=subcategory)
@@ -573,6 +580,8 @@ async def _find_duplicate(db: AsyncSession, rec: dict[str, Any]) -> CatalogueRes
     for registry, name in (rec.get("package") or {}).items():
         if name:
             conds.append(R.package.contains({registry: name}))
+    if rec["source"] == "editorial" and not rec.get("source_id"):  # the starter set has no numbers, only names
+        conds.append(and_(R.source == "editorial", R.name == rec["name"]))
     hf = (rec.get("attributes") or {}).get("hf_id")
     if hf:
         conds.append(R.attributes.contains({"hf_id": hf}))

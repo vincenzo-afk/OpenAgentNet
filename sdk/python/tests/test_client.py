@@ -68,3 +68,26 @@ def test_http_errors_raise_sdk_exception() -> None:
 
     assert error.value.status_code == 404
     assert error.value.detail == {"detail": "missing"}
+
+
+def test_security_calls_reach_the_right_places_and_refusals_say_why() -> None:
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.read() or b"null")
+        seen.append((request.method, request.url.path, body))
+        if request.url.path.endswith("/authorize"):
+            return httpx.Response(403, json={"detail": "Ask first", "code": "tool-approval", "approval_id": "q1"})
+        return httpx.Response(204) if request.method == "DELETE" else httpx.Response(200, json={})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        client = OpenAgentNetClient("https://example.test/v1", client=http_client)
+        with pytest.raises(OpenAgentNetError) as no:
+            client.authorize_tool("file.write", {"path": "x"}, task_id="t")
+        client.create_delegation("b", ["sum"], hours=2)
+        client.revoke_delegation("d1")
+        client.send_task("a", "sum", {}, delegation_id="d1")
+    assert no.value.status_code == 403 and no.value.detail["approval_id"] == "q1"
+    assert seen[0] == ("POST", "/v1/security/tools/authorize", {"tool": "file.write", "arguments": {"path": "x"}, "task_id": "t"})
+    assert seen[1][2] == {"to": "b", "capabilities": ["sum"], "hours": 2, "max_depth": 1, "needs_approval": False}
+    assert seen[2][:2] == ("DELETE", "/v1/security/agent/delegations/d1") and seen[3][2]["delegation_id"] == "d1"

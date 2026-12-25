@@ -34,6 +34,8 @@ from app.core.identifiers import parse_agent_id
 from app.models.agent import Agent
 from app.models.task import Task
 from app.models.trust import Dispute, Endorsement, TrustRecord
+from app.security import engine, events
+from app.security.rules import inside
 from app.services.trust.components import get_trust_components
 
 logger = logging.getLogger(__name__)
@@ -183,6 +185,11 @@ class TrustService:
         to_uuid = parse_agent_id(to_agent_id)
         if not from_uuid or not to_uuid:
             raise ValueError("Invalid agent id")
+        if from_uuid == to_uuid:  # the same agent can be written in more than one way
+            raise ValueError("Cannot self-endorse")
+        await engine.check_acting(db, from_uuid, "trust.endorse")
+        known = await engine.facts(db, (from_uuid, to_uuid))
+        related = to_uuid in known and inside(known[from_uuid], known[to_uuid])
 
         # Ensure the endorsed agent has a trust record so endorsement events and
         # anomaly timelines are visible before any task outcome occurs.
@@ -195,7 +202,8 @@ class TrustService:
         # Endorser's trust score weights the endorsement (transitive trust).
         endorser = await self._get_record(db, from_uuid)
         endorser_score = float(endorser.trust_score) if endorser else 0.5
-        weight = endorser_score if endorser_score >= 0.3 else 0.0
+        # Praise from one's own agents says nothing about how others were served.
+        weight = endorser_score if endorser_score >= 0.3 and not related else 0.0
 
         existing = await db.execute(
             select(Endorsement).where(
@@ -348,6 +356,8 @@ class TrustService:
             target_type="agent",
             payload={"anomaly_type": anomaly_type, **payload},
         )
+        await events.record_refusal(operation="trust.anomaly", subject=anomaly_type, actor=agent_id, decision="ALLOW", code="unusual", risk="medium",
+                                    reason="Unusual, and worth a look by a person. Nothing was changed because of it.")
         try:
             from app.core import nats_client
             await nats_client.publish_event(
@@ -366,8 +376,13 @@ class TrustService:
         reason: str,
         task_id: str | None = None,
     ) -> dict[str, Any]:
-        if reported_agent_id == reporter_agent_id:
+        if parse_agent_id(reported_agent_id) == parse_agent_id(reporter_agent_id):
             raise ValueError("Cannot report yourself")
+        await engine.check_acting(db, uuid.UUID(reporter_agent_id), "trust.flag")
+        waiting = await db.execute(select(Dispute.id).where(Dispute.reported_agent_id == uuid.UUID(reported_agent_id), Dispute.status == "open",
+                                                            Dispute.reporter_agent_id == uuid.UUID(reporter_agent_id)).limit(1))
+        if waiting.scalar_one_or_none():
+            raise ValueError("Your report about this agent is still being looked at")
 
         dispute = Dispute(
             reported_agent_id=uuid.UUID(reported_agent_id),

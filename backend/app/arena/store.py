@@ -66,7 +66,8 @@ def _day(value: Any) -> str | None:
 def fact(slug: str, name: str, attributes: Doc | None, license_: str | None, released: Any) -> Doc:
     a = attributes or {}
     return {"slug": slug, "name": name, "hf": a.get("hf_id"), "license": license_, "released": _day(released), "params_b": a.get("parameters_b"),
-            "context": a.get("context_window"), "vram_gb": a.get("min_vram_gb")}
+            "context": a.get("context_window"), "vram_gb": a.get("min_vram_gb"), "modalities": a.get("modalities") or None, "tools": a.get("tool_calling") or None,
+            "hardware": a.get("hardware") or None, "formats": sorted({*(a.get("quantizations") or ()), *(a.get("inference_engines") or ())}) or None}
 
 
 def price(p: Any) -> Doc:

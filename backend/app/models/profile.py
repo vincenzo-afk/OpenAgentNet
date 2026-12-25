@@ -23,6 +23,7 @@ class Profile(Base):
     interests: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)  # catalogue category slugs
     chat_key: Mapped[str | None] = mapped_column(Text)  # public key for sealed messages; none means messages are off
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # by a moderator
+    suspended: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")  # by an operator; its agents stop too
     reports: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)  # reasons, never shown in public
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     __table_args__ = (Index("ix_profiles_created", "created_at"),)

@@ -34,7 +34,9 @@ from app.core.nats_client import (
 from app.core.outbound import post_json
 from app.models.agent import Agent
 from app.models.task import Task
+from app.security import engine, events, rules
 from app.services.messaging import MessagingService
+from app.services.messaging.service import _pushable
 from app.services.trust import TrustService
 
 logger = logging.getLogger(__name__)
@@ -84,6 +86,8 @@ async def deliver_task_http(task: Task, recipient_endpoint: str) -> str:
             "payload": task.payload,
             "constraints": {**task.constraints, "ttl_seconds": task.ttl_seconds},
         },
+        "from": f"did:oan:{task.from_agent_id}",
+        "security": getattr(task, "security", None),
         "timestamp": task.created_at.isoformat() if task.created_at else utcnow().isoformat(),
     }
     try:
@@ -95,6 +99,11 @@ async def deliver_task_http(task: Task, recipient_endpoint: str) -> str:
     except Exception:
         logger.exception("HTTP delivery to %s failed", recipient_endpoint)
         return "queued"
+
+
+async def still_allowed(db, task: Task) -> str | None:
+    """Why a waiting task may no longer be delivered: either side may have been stopped or cut off since it was sent."""
+    return await engine.no_longer(db, task.from_agent_id, task.to_agent_id)
 
 
 async def task_delivery_worker(session_factory) -> None:
@@ -130,6 +139,14 @@ async def task_delivery_worker(session_factory) -> None:
                         task.completed_at = utcnow()
                         await _record_terminal_outcome(db, task)
                         continue
+                    if reason := await still_allowed(db, task):
+                        task.status = "cancelled"
+                        task.error_code = "NOT_ALLOWED"
+                        task.error_message = reason
+                        task.completed_at = utcnow()
+                        continue
+                    if not _pushable(agent.endpoint):
+                        continue  # it has no address: the task waits in its inbox until it is fetched or runs out
                     outcome = await deliver_task_http(task, agent.endpoint)
                     # 'delivered' means the agent accepted the envelope over
                     # HTTP; map it to 'running' — 'delivered' is not a valid
@@ -169,16 +186,9 @@ async def ttl_expiry_worker(session_factory) -> None:
     while True:
         try:
             async with factory() as db:
-                settings = get_settings()
-                result = await db.execute(
-                    select(Task).where(
-                        Task.status.in_(["pending", "queued"]),
-                        Task.created_at
-                        <= utcnow()
-                        - __import__("datetime").timedelta(seconds=settings.heartbeat_interval_seconds),
-                    )
-                )
-                expired = result.scalars().all()
+                now = utcnow()
+                result = await db.execute(select(Task).where(Task.status.in_(["pending", "acked"])))
+                expired = [t for t in result.scalars().all() if (now - t.created_at).total_seconds() > (t.ttl_seconds or 60)]
                 for task in expired:
                     task.status = "timeout"
                     task.error_code = "TIMEOUT"
@@ -214,30 +224,27 @@ async def inbox_forwarding_handler(db_session_factory) -> callable:
     """Return an async handler that forwards NATS inbox envelopes to HTTP."""
 
     async def handler(envelope: dict) -> None:
-        to = envelope.get("to", "")
-        from app.core.identifiers import parse_agent_id
-
-        resolved = parse_agent_id(to)
-        if not resolved:
+        # Anything could be on the wire. Only a task the network itself accepted and that still waits is passed on,
+        # with the database's word for who it is from and for, and under the same rules as over HTTP.
+        try:
+            task_id = uuid.UUID(str(envelope.get("message_id")))
+        except ValueError:
             return
         from app.core.database import get_session_factory
 
         factory = db_session_factory or get_session_factory()
         async with factory() as db:
-            result = await db.execute(select(Agent).where(Agent.id == resolved))
-            agent = result.scalar_one_or_none()
-            if not agent:
+            task = (await db.execute(select(Task).where(Task.id == task_id).with_for_update(skip_locked=True))).scalar_one_or_none()
+            if task is None or task.status != "pending" or await still_allowed(db, task):
                 return
-            await deliver_task_http_from_envelope(envelope, agent.endpoint)
+            agent = await db.get(Agent, task.to_agent_id)
+            if agent is None or not _pushable(agent.endpoint):
+                return
+            if await deliver_task_http(task, agent.endpoint) == "delivered":
+                task.status = "running"
+                await db.commit()
 
     return handler
-
-
-async def deliver_task_http_from_envelope(envelope: dict, endpoint: str) -> str:
-    try:
-        return "delivered" if await post_json(endpoint, envelope, timeout=30.0) < 300 else "queued"
-    except Exception:
-        return "queued"
 
 
 async def nats_inbox_listener(session_factory) -> None:
@@ -267,8 +274,8 @@ async def nats_inbox_listener(session_factory) -> None:
             if sub is None:
                 try:
                     sub = await _jetstream.pull_subscribe(
-                        "oan.messages.+.inbox",
-                        durable="inbox_listener_worker",
+                        "oan.messages.*.inbox",
+                        durable="inbox_forwarder",
                         stream="OAN_TASKS",
                     )
                     pass
@@ -365,6 +372,24 @@ async def catalogue_refresh_worker(session_factory) -> None:
             await enricher.client.aclose()
 
 
+async def retention_worker() -> None:
+    """Once a day, remove security events past their age and tokens that ended anyway."""
+    from sqlalchemy import delete
+
+    from app.models.security import RevokedToken
+
+    while True:
+        try:
+            async with events.session() as db:
+                if (days := get_settings().security_event_days) > 0:
+                    await events.forget(db, days)
+                await db.execute(delete(RevokedToken).where(RevokedToken.expires_at < utcnow()))
+                await db.commit()
+        except Exception:
+            logger.exception("Removing old security rows failed")
+        await asyncio.sleep(86400)
+
+
 async def start_background_workers(session_factory=None) -> None:
     """Kick off all maintenance loops."""
     from app.core.database import get_session_factory
@@ -375,6 +400,7 @@ async def start_background_workers(session_factory=None) -> None:
     asyncio.create_task(heartbeat_worker(factory))
     asyncio.create_task(nats_inbox_listener(factory))
     asyncio.create_task(workflow_dispatch_worker(factory))
+    asyncio.create_task(retention_worker())
     if get_settings().catalogue_refresh_interval_hours > 0:
         asyncio.create_task(catalogue_refresh_worker(factory))
     try:

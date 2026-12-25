@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.database import get_db, get_redis
 from app.core.identifiers import parse_agent_id
 from app.core.security import decode_token, is_token_revoked, is_token_void
+from app.security import identity
 
 security = HTTPBearer()
 
@@ -32,6 +33,13 @@ async def get_current_subject(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has been revoked",
         )
+    # Asked of the database each time, so stopping an agent or its owner works at once and without Redis.
+    try:
+        reason = await identity.refusal(payload)
+    except identity.Unknown as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Your sign-in cannot be checked right now. Try again shortly.") from exc
+    if reason:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, reason)
     return payload
 
 
@@ -54,7 +62,10 @@ async def get_optional_subject(request: Request) -> dict | None:
     jti = payload.get("jti")
     if (jti and await is_token_revoked(jti)) or await is_token_void(payload):
         return None
-    return payload
+    try:
+        return None if await identity.refusal(payload) else payload
+    except identity.Unknown:
+        return None
 
 
 OPERATOR_SCOPES = frozenset({"admin", "catalogue:moderate", "catalogue:publish"})

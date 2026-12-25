@@ -46,7 +46,7 @@ class SqlStore:
     @staticmethod
     def _p(r: Profile) -> Doc:
         return {"handle": r.handle, "name": r.name, "bio": r.bio, "links": r.links, "interests": r.interests, "chat_key": r.chat_key,
-                "hidden": r.hidden, "reports": r.reports, "created_at": r.created_at.isoformat()}
+                "hidden": r.hidden, "suspended": r.suspended, "reports": r.reports, "created_at": r.created_at.isoformat()}
 
     @staticmethod
     def _e(r: ProfileEntry) -> Doc:

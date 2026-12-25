@@ -21,6 +21,10 @@ export default async function SecurityPage() {
           Only checks that were run and failed are listed. A resource missing from this page has not necessarily been
           checked, and a listing is never an endorsement. Open a resource to see which checks exist for it.
         </p>
+        <p className="s-toolbar">
+          <Link href="/security/overview" className="s-btn s-btn-sm">Protect your agents</Link>
+          <Link href="/security/check" className="s-btn s-btn-sm s-btn-ghost">Check a text</Link>
+        </p>
       </section>
       {data.items.length === 0 ? (
         <p className="s-muted">No resource currently has a failed security check.</p>

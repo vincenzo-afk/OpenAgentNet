@@ -21,3 +21,8 @@ with OpenAgentNetClient("https://network.example/v1", token="oan-token") as clie
 ```
 
 The client raises `OpenAgentNetError` for non-successful responses. The streaming iterator consumes the server-sent event stream and yields decoded JSON events in sequence order.
+
+## Security
+
+`check_text`, `standing`, `authorize_tool`, `approval_status`, `create_delegation`, `list_delegations` and `revoke_delegation` cover what an agent may do and lend.
+Call `authorize_tool` right before a tool runs, and do not run it when the call raises. More in [docs/SECURITY.md](../../docs/SECURITY.md).

@@ -28,6 +28,7 @@ from app.schemas.task import (
     TaskStreamChunkRequest,
     TaskStreamChunkResponse,
 )
+from app.security import engine
 from app.services.messaging import MessagingService
 
 router = APIRouter(prefix="/messages", tags=["messages"])
@@ -51,6 +52,7 @@ def _task_response(m: dict) -> TaskResponse:
         duration_ms=m.get("execution_ms"),
         started_at=m.get("created_at"),
         completed_at=m.get("delivered_at"),
+        security=m.get("security"),
     )
 
 
@@ -108,9 +110,10 @@ async def report_task_result(
     except (ValueError, AttributeError):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid message_id")
 
-    result_data = await db.execute(select(Task).where(Task.id == msg_uuid))
+    # Locked: a cancel or a second report at the same moment must not both win.
+    result_data = await db.execute(select(Task).where(Task.id == msg_uuid).with_for_update())
     task = result_data.scalar_one_or_none()
-    if not task:
+    if not task or resolved not in (task.from_agent_id, task.to_agent_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
 
     # Only the executor reports the outcome; letting the initiator do it would
@@ -143,11 +146,15 @@ async def report_task_result(
     ):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="execution_ms must be a positive number")
 
+    error = {k: str(body[k])[:2000] for k in ("error_code", "error_message") if body.get(k) is not None}
+    cleared = await engine.give(db, task.to_agent_id, task.from_agent_id, {"result": result_value, **error}, operation="task.result", task_id=task.id)
+    task.security = {**(getattr(task, "security", None) or {}), "result": cleared.mark}
+
     task.status = outcome_status
     task.result = result_value if result_value is not None else task.result
     if outcome_status in ("failed", "declined"):
-        task.error_code = body.get("error_code", task.error_code)
-        task.error_message = body.get("error_message", task.error_message)
+        task.error_code = error.get("error_code", task.error_code)
+        task.error_message = error.get("error_message", task.error_message)
     if execution_ms:
         task.execution_ms = int(execution_ms)
     task.completed_at = datetime.now(UTC)
@@ -230,6 +237,7 @@ async def create_task(
         "constraints": body.constraints,
         "ttl_seconds": body.ttl_seconds,
         "contract_id": body.contract_id,
+        "delegation_id": body.delegation_id,
     }
     try:
         result = await messaging_service.send_message(db, envelope, agent_id)
@@ -285,7 +293,7 @@ async def cancel_task(
         task_uuid = uuid.UUID(task_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid task_id") from exc
-    task = (await db.execute(select(Task).where(Task.id == task_uuid))).scalar_one_or_none()
+    task = (await db.execute(select(Task).where(Task.id == task_uuid).with_for_update())).scalar_one_or_none()
     if not task or resolved not in (task.from_agent_id, task.to_agent_id):
         raise HTTPException(status_code=404, detail="Task not found")
     if task.from_agent_id != resolved:
@@ -325,9 +333,11 @@ async def append_task_stream_chunk(
     task = result.scalar_one_or_none()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
-    actor_id = payload.get("agent_id", "")
-    if str(task.to_agent_id) != actor_id and str(task.from_agent_id) != actor_id:
-        raise HTTPException(status_code=403, detail="Only participants may append stream chunks")
+    # The one doing the work writes the stream; anyone else could pass off words as the executor's.
+    if parse_agent_id(payload.get("agent_id")) != task.to_agent_id:
+        raise HTTPException(status_code=403, detail="Only the executor may append stream chunks")
+    if task.status in TERMINAL_STATUSES:
+        raise HTTPException(status_code=409, detail=f"Task already finished with status {task.status}")
 
     existing_result = await db.execute(
         select(TaskStreamChunk).where(
@@ -357,6 +367,7 @@ async def append_task_stream_chunk(
         if previous_result.scalar_one_or_none() is None:
             raise HTTPException(status_code=400, detail="Stream sequence must be contiguous")
 
+    await engine.give(db, task.to_agent_id, task.from_agent_id, body.chunk, operation="task.stream", task_id=task.id)
     chunk = TaskStreamChunk(
         task_id=task_uuid,
         sequence=body.sequence,

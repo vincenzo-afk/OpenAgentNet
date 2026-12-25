@@ -40,6 +40,7 @@ async def write_memory(
             embedding=body.embedding,
             scope=body.scope,
             team_id=body.team_id,
+            origin=body.origin,
         )
         return MemoryObjectResponse(**result)
     except ValueError as e:
@@ -107,6 +108,7 @@ async def update_memory(
             embedding=body.embedding,
             scope=body.scope,
             team_id=body.team_id,
+            origin=body.origin,
         )
         return MemoryObjectResponse(**result)
     except ValueError as e:

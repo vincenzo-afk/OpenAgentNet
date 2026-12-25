@@ -24,6 +24,7 @@ from app.schemas.federation import (
     RegistryPeerCreate,
     RegistrySyncRequest,
 )
+from app.security import engine
 
 
 def utcnow() -> datetime:
@@ -138,6 +139,9 @@ class FederationService:
         if agent and not agent.is_federated:
             # A local record is authoritative and must never be overwritten by a peer.
             return False
+        if agent and agent.origin_registry_id != peer.registry_id:
+            return False  # nor may one peer speak for the agents of another
+        stopped = agent is not None and await engine.is_stopped(db, agent.id)
         if not agent:
             agent = Agent(
                 id=parsed_id,
@@ -158,7 +162,8 @@ class FederationService:
         agent.display_name = record.display_name
         agent.version = record.version
         agent.description = record.description
-        agent.status = record.status
+        if not stopped:  # what was stopped here stays stopped, whatever its home says
+            agent.status = record.status
         agent.region = record.region
         agent.endpoint = str(record.endpoint).rstrip("/")
         agent.health_endpoint = str(record.health_endpoint).rstrip("/") if record.health_endpoint else None
@@ -192,7 +197,8 @@ class FederationService:
         previous_registry = agent.origin_registry_id
         agent.region = request.target_region
         agent.origin_registry_id = request.target_registry_id
-        agent.status = "active"
+        if not await engine.is_stopped(db, agent.id):
+            agent.status = "active"
         agent.is_federated = request.target_registry_id != get_settings().registry_id
         agent.updated_at = utcnow()
         await db.flush()

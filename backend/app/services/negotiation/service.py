@@ -13,6 +13,8 @@ from app.models.agent import Agent
 from app.models.negotiation import Negotiation
 from app.models.negotiation_round import NegotiationRound
 from app.models.task_contract import TaskContract
+from app.security import engine
+from app.security.rules import may_reach
 
 # Phase 3 state machine: proposed -> countered <-> (counter loops) -> accepted | declined | expired
 # Only the negotiation TARGET may accept, counter, or decline. The requester created it.
@@ -93,6 +95,11 @@ class NegotiationService:
             raise ValueError("Invalid or identical agent ids")
         if await db.get(Agent, tgt_uuid) is None:
             raise LookupError("Target agent not found")
+        # A proposal is how one asks to work together, so it needs no access yet; it may not reach an isolated or stopped agent.
+        known = await engine.facts(db, (req_uuid, tgt_uuid))
+        await engine.settle(db, [may_reach(known[req_uuid], known[tgt_uuid])], known[req_uuid], known[tgt_uuid], "negotiation.propose",
+                            proposal.get("capability", ""), "")
+        await engine.give(db, req_uuid, tgt_uuid, proposal, operation="negotiation.propose")
 
         negotiation = Negotiation(
             requester_id=req_uuid,
@@ -145,6 +152,14 @@ class NegotiationService:
             await db.flush()
         return count
 
+    @staticmethod
+    async def _others_turn(db: AsyncSession, negotiation: Negotiation, actor: uuid.UUID) -> None:
+        """Nobody agrees to their own offer: that would make a contract the other side never saw."""
+        last = (await db.execute(select(NegotiationRound.actor_id).where(NegotiationRound.negotiation_id == negotiation.id)
+                                 .order_by(NegotiationRound.round_number.desc()).limit(1))).scalar_one_or_none()
+        if last is None or last == actor:
+            raise ValueError("The other side has to answer this offer")
+
     async def respond(
         self,
         db: AsyncSession,
@@ -160,7 +175,7 @@ class NegotiationService:
         except (ValueError, AttributeError):
             raise ValueError("Invalid negotiation id")
 
-        result = await db.execute(select(Negotiation).where(Negotiation.id == neg_uuid))
+        result = await db.execute(select(Negotiation).where(Negotiation.id == neg_uuid).with_for_update())
         negotiation = result.scalar_one_or_none()
         if not negotiation:
             raise ValueError("Negotiation not found")
@@ -180,6 +195,10 @@ class NegotiationService:
                 f"Invalid transition: {negotiation.status} -> {decision}"
             )
 
+        if decision in ("accepted", "countered"):
+            await self._others_turn(db, negotiation, actor_uuid)
+        other = negotiation.target_id if role == "requester" else negotiation.requester_id
+        await engine.give(db, actor_uuid, other, response, operation="negotiation.respond")
         round_number = negotiation.round_count + 1 if decision == "countered" else negotiation.round_count
 
         contract = None

@@ -6,6 +6,7 @@
     python -m app.catalogue update --every 60          # everything, on a schedule
     python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
     python -m app.catalogue moderator-token alice      # sign-in token for the /moderate page
+    python -m app.catalogue operator-token alice       # sign-in token for /security/operator and /moderate; may stop any agent
     python -m app.catalogue derive                     # work out filter facts again for saved listings
     python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
     python -m app.catalogue papers --limit 300         # recent AI papers from the arXiv API
@@ -190,6 +191,7 @@ def main() -> None:
     sub.add_parser("vapid-keys", help="generate keys for browser push notifications")
     mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
     mod.add_argument("name")
+    sub.add_parser("operator-token", help="issue an admin token, which may also stop agents and suspend people (needs the server's signing key)").add_argument("name")
     for name in INTEL_COMMANDS:
         cmd = sub.add_parser(name)
         cmd.add_argument("--limit", type=int, default=100)
@@ -216,6 +218,11 @@ def main() -> None:
         from app.core.security import create_access_token
 
         print(create_access_token(subject=f"moderator:{args.name}", scopes=["catalogue:moderate"]))
+        return
+    if args.cmd == "operator-token":
+        from app.core.security import create_access_token
+
+        print(create_access_token(subject=f"operator:{args.name}", scopes=["admin"]))
         return
     if args.cmd == "update":
         from app.catalogue import updater

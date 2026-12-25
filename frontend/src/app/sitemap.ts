@@ -6,7 +6,7 @@ import { FREE_BASE, getEvents, getFreeSlugs, getPapers, getPrompts } from "@/lib
 export const revalidate = 3600;
 
 const STATIC = ["", "/explore", "/hub", "/published", "/share", "/collaborate", "/connect", "/explore/submit", "/hardware", "/collections", "/stack", "/publishers", "/explore/quality",
-  "/news", "/new", "/research", "/releases", "/trends", "/prompts", "/model-history", "/hackathons", "/conferences", "/free-apis", "/free-compute", "/reports", "/announcements", "/pricing", "/security", "/arena", "/arena/speed", "/arena/progress", "/models", "/benchmarks", "/compare/models"];
+  "/news", "/new", "/research", "/releases", "/trends", "/prompts", "/model-history", "/hackathons", "/conferences", "/free-apis", "/free-compute", "/reports", "/announcements", "/pricing", "/security", "/arena", "/arena/speed", "/arena/progress", "/arena/evaluate", "/models", "/benchmarks", "/compare/models"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [data, cols, pubs, papers, prompts, events, free, arena] = await Promise.all([

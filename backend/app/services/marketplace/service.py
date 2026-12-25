@@ -14,6 +14,7 @@ from app.models.marketplace import MarketplaceEscrow, MarketplaceListing, Market
 from app.models.task import Task
 from app.models.trust import TrustRecord
 from app.core.nats_client import publish_event
+from app.security import engine
 
 VALID_ACCESS_TIERS = ("free", "paid", "invite_only")
 ESCROW_STATUSES = ("held", "released", "refunded", "disputed")
@@ -315,6 +316,10 @@ class MarketplaceService:
             raise ValueError("Listing not found")
         if listing.agent_id == buyer_id:
             raise ValueError("Buyer cannot escrow funds for its own listing")
+        await engine.check_acting(db, buyer_id, "escrow.create")
+        invited = listing.is_public and listing.access_tier != "invite_only"
+        if not invited and not await engine.granted(db, buyer_id, listing.agent_id, None):
+            raise ValueError("Listing not found" if not listing.is_public else "This listing is by invitation of its owner")
 
         task_uuid = None
         if task_id:
@@ -372,6 +377,11 @@ class MarketplaceService:
         self._authorize_escrow_participant(escrow, actor_agent_id)
         if escrow.status != "held":
             raise ValueError(f"Escrow cannot be released from status '{escrow.status}'")
+        actor = parse_agent_id(actor_agent_id)
+        if escrow.task_id is None and actor != escrow.buyer_agent_id:
+            raise PermissionError("Only the buyer may release an escrow that is not tied to a finished task")
+        if actor is not None:
+            await engine.check_acting(db, actor, "escrow.release")
         if escrow.task_id:
             task_result = await db.execute(select(Task).where(Task.id == escrow.task_id))
             task = task_result.scalar_one_or_none()
