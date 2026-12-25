@@ -15,6 +15,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from sqlalchemy import Text, and_, cast, func, or_, select
@@ -96,7 +97,7 @@ def parse_arxiv(xml_text: str) -> list[dict[str, Any]]:
     if "<!DOCTYPE" in head or "<!ENTITY" in xml_text.upper():
         raise SourceUnavailable("arxiv: response contained a DTD")
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_text)  # nosec B314
     except ET.ParseError as exc:
         raise SourceUnavailable("arxiv: response was not valid XML") from exc
     out = []
@@ -253,6 +254,49 @@ async def refresh_scholar(db: AsyncSession, client: httpx.AsyncClient | None = N
             found += 1
         elif resp.status_code == 404:
             paper.scholar = {"checked_at": _now().isoformat(), "not_found": True}
+        await asyncio.sleep(delay)
+    await db.commit()
+    return {"checked": len(rows), "found": found, "errors": errors}
+
+
+CROSSREF_API = "https://api.crossref.org/works"
+CROSSREF_TYPES = {"journal-article": "journal", "proceedings-article": "conference", "posted-content": "preprint"}
+
+
+def parse_crossref(msg: dict[str, Any]) -> dict[str, Any]:
+    """The venue and paper type a Crossref record states. Nothing is inferred."""
+    titles = [t for t in msg.get("container-title") or [] if isinstance(t, str) and t.strip()]
+    kind = CROSSREF_TYPES.get(msg.get("type") or "")
+    return {"venue": " ".join(titles[0].split())[:300] if titles else None, "paper_type": kind}
+
+
+async def refresh_crossref(db: AsyncSession, client: httpx.AsyncClient | None = None, limit: int = 50,
+                           delay: float = 0.5) -> dict[str, Any]:
+    """Fill the journal or conference of papers that have a publisher DOI and no venue yet.
+    arXiv's own DOIs (10.48550/...) are skipped: they name the preprint server, not a venue."""
+    client = client or httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT})
+    rows = (await db.execute(
+        select(ResearchPaper).where(ResearchPaper.doi.is_not(None), ResearchPaper.venue.is_(None),
+                                    ~ResearchPaper.doi.ilike("10.48550/%"))
+        .order_by(ResearchPaper.published_at.desc().nulls_last()).limit(limit)
+    )).scalars().all()
+    found, errors = 0, []
+    for paper in rows:
+        try:
+            resp = await client.get(f"{CROSSREF_API}/{quote(paper.doi, safe='/')}")
+        except httpx.HTTPError as exc:
+            errors.append(f"crossref: {exc.__class__.__name__}")
+            break
+        if resp.status_code == 429:
+            errors.append("crossref: rate limited")
+            break
+        if resp.status_code == 200:
+            info = parse_crossref(resp.json().get("message") or {})
+            if info["venue"]:
+                paper.venue = info["venue"]
+                if info["paper_type"]:
+                    paper.paper_type = info["paper_type"]
+                found += 1
         await asyncio.sleep(delay)
     await db.commit()
     return {"checked": len(rows), "found": found, "errors": errors}

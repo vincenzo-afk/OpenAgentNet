@@ -412,7 +412,8 @@ export default async function ResourcePage({ params }: Props) {
             <h2>Verification</h2>
             <p className="s-hint">
               {r.verification.passed} of {r.verification.total} checks done. Being listed does not mean a resource is safe,
-              endorsed or production-ready.
+              endorsed or production-ready.{" "}
+              <Link href={`/security/${r.slug}`}>Security report</Link>
             </p>
             <ul className="s-checks">
               {r.verification.checks.map((c) => (

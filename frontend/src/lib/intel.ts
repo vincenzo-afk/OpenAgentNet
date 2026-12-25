@@ -334,3 +334,14 @@ export const getAnnouncements = (params: Search) =>
     `/intel/announcements${qs(params, ["publisher", "q", "page"])}`,
     900,
   );
+
+export type SecurityReport = {
+  slug: string;
+  name: string;
+  flagged: number;
+  checked: number;
+  notice: string;
+  checks: { key: string; state: "passed" | "failed" | "not checked"; note: string | null; checked_at: string | null }[];
+};
+export const getSecurityFlagged = () => get<{ items: SecurityReport[] }>(`/catalogue/security`, 900);
+export const getSecurityReport = (slug: string) => get<SecurityReport>(`/catalogue/security/${encodeURIComponent(slug)}`, 900);

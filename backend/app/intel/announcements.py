@@ -55,7 +55,7 @@ def _date(text: str | None) -> datetime | None:
 def parse_feed(xml_text: str, limit: int = 30) -> list[dict[str, Any]]:
     if re.search(r"<!DOCTYPE[^>]*\[", xml_text[:2000], re.I) or "<!ENTITY" in xml_text[:5000]:
         raise ValueError("feed declares entities; refused")
-    root = ET.fromstring(xml_text)
+    root = ET.fromstring(xml_text)  # nosec B314
     out: list[dict[str, Any]] = []
     for item in root.iter("item"):  # RSS 2.0
         title, link = (item.findtext("title") or "").strip(), (item.findtext("link") or "").strip()

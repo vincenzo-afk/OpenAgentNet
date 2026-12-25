@@ -69,7 +69,7 @@ def install_cmd(dk: str, registry: str, name: str, volume: str) -> list[str]:
 
 
 def test_cmd(dk: str, registry: str, name: str, volume: str) -> list[str]:
-    base = [dk, "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", *LIMITS,
+    base = [dk, "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", *LIMITS,  # nosec B108
             "-v", f"{volume}:/pkgs:ro"]
     if registry == "pypi":
         return [*base, PY_IMAGE, "python", "-c", PY_IMPORT, name]
