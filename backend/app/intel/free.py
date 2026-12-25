@@ -229,13 +229,43 @@ LABELS = {"type": TYPES, "access": ACCESS, "status": STATUS, "modality": MODALIT
           "card": {"needed": "Needed", "not-needed": "Not needed", "unknown": "Not stated"}}
 
 
+_FILLER = set("a an and any are can do find for get give have how i in is me my need of on or platform platforms provider providers "
+              "service services some that the to use want what where which who with without api apis ai".split())
+
+
+def understand(q: str) -> tuple[Callable[[dict[str, Any]], bool], list[str]]:
+    """What a search asks for, as a test of one entry, and the words a name should hold.
+
+    "free" and "free gpu" are taken at their word, and "image generator" asks for services that create images.
+    """
+    from app.catalogue.query import wish
+
+    said = [w for w in dict.fromkeys(re.split(r"[^\w.+-]+", q.lower())) if w]
+    makes, q = wish(q)
+    words = [w for w in dict.fromkeys(re.split(r"[^\w.+-]+", q.lower())) if w and w not in _FILLER]
+    if makes:
+        words = [w for w in words if w not in ("model", "models", "ai", "generator", "generators")]
+    elif not words:
+        words = said  # nothing but small words: look for them as they are
+    free_only = "free" in words
+    rest = [w for w in words if w not in ("free", makes)]
+    free_gpu = free_only and bool({"gpu", "gpus"} & set(rest))
+    if free_gpu:
+        rest = [w for w in rest if w not in ("gpu", "gpus")]
+
+    def fits(e: dict[str, Any]) -> bool:
+        return (all(w in e["_text"] or w.removesuffix("s") in e["_text"] for w in rest) and (not makes or makes in e["modalities"])
+                and (not free_only or _lasting(e)) and (not free_gpu or e["free_gpu"] is True))
+    return fits, rest
+
+
 def listing(hub: str, *, q: str = "", want: str | None = None, sort: str = "fit", page: int = 1, per_page: int = 24,
             **chosen: str | None) -> dict[str, Any]:
     """One page of a hub. Each filter's counts take every *other* filter into account."""
     everything = [e for e in entries() if e["hub"] == hub]
-    words = [w for w in re.split(r"[^\w.+-]+", q.lower()) if w]
+    fits, words = understand(q)
     asked = QUESTIONS[hub].get(want or "")
-    base = [e for e in everything if all(w in e["_text"] for w in words) and (not asked or asked[1](e))]
+    base = [e for e in everything if fits(e) and (not asked or asked[1](e))]
     picks = {k: v for k in FACETS if (v := chosen.get(k))}
 
     def match(e: dict[str, Any], skip: str = "") -> bool:
@@ -268,30 +298,18 @@ def listing(hub: str, *, q: str = "", want: str | None = None, sort: str = "fit"
     }
 
 
-_FILLER = set("a an and any are can do find for get give have how i in is me my need of on or platform platforms provider providers "
-              "service services some that the to use want what where which who with without api apis ai".split())
-
-
 def search(q: str, limit: int = 3) -> dict[str, Any]:
-    """The hub entries that fit a site-wide search. "free" and "free gpu" are taken at their word."""
+    """The hub entries that fit a site-wide search. The counts are what each hub shows for the same words."""
     from app.catalogue.query import wish
 
-    makes, q = wish(q)  # "image generating models" asks for services that create images
-    words = [w for w in dict.fromkeys(re.split(r"[^\w.+-]+", q.lower())) if w and w not in _FILLER]
-    if makes:
-        words = [w for w in words if w not in ("model", "models", "ai", "generator", "generators")] + [makes]
-    free_only = "free" in words
-    rest = [w for w in words if w not in ("free", makes)]
-    free_gpu = free_only and bool({"gpu", "gpus"} & set(rest))
-    if free_gpu:
-        rest = [w for w in rest if w not in ("gpu", "gpus")]
-    if not words:
+    if not wish(q)[0] and not any(w and w not in _FILLER for w in re.split(r"[^\w.+-]+", q.lower())):
         return {"items": [], "hubs": []}
-    found = [e for e in entries() if e["status"] == "active" and all(w in e["_text"] or w.removesuffix("s") in e["_text"] for w in rest)
-             and (not makes or makes in e["modalities"]) and (not free_only or _lasting(e)) and (not free_gpu or e["free_gpu"] is True)]
+    fits, rest = understand(q)
+    every = [e for e in entries() if fits(e)]
+    found = [e for e in every if e["status"] == "active"]
     found.sort(key=lambda e: (0 if rest and all(w in e["_name"] for w in rest) else 1, _worth(e)))
     return {"items": [_show(e) for e in found[:limit]],
-            "hubs": [{"hub": h, "count": n} for h in HUBS if (n := sum(e["hub"] == h for e in found))]}
+            "hubs": [{"hub": h, "count": n} for h in HUBS if (n := sum(e["hub"] == h for e in every))]}
 
 
 def detail(slug: str) -> dict[str, Any] | None:

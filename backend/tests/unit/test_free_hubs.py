@@ -190,3 +190,13 @@ def test_site_search_finds_hub_entries_and_takes_free_gpu_at_its_word():
     found = free.search("where can I get a free GPU?")
     assert found["items"] and all(e["free_gpu"] and e["is_free"] for e in found["items"])
     assert free.search("")["items"] == free.search("zzqqxx")["items"] == free.search("the for a")["items"] == []
+
+
+def test_a_hub_shows_as_many_as_the_site_search_promised():
+    for q in ("image generator", "image generating models", "free gpu", "speech to text", "llama", "google colab"):
+        found = free.search(q)
+        assert found["hubs"], q
+        for h in found["hubs"]:
+            assert free.listing(h["hub"], q=q)["total"] == h["count"], q
+    assert free.listing("api", q="zzqqxx")["total"] == 0
+    assert free.listing("api", q="")["total"] == free.listing("api")["summary"]["all"]
