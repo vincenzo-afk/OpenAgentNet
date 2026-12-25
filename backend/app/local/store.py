@@ -81,7 +81,7 @@ def _lean(row: dict[str, Any]) -> Row:
 FAST, SLOW = timedelta(hours=1), timedelta(hours=12)
 THIN = 1000  # categories with fewer listings than this are read ahead faster
 KEPT_FOR_THIN = 20_000  # room that only those categories may fill once the rest has reached the limit
-MAX_GATHERED = 180_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
+MAX_GATHERED = 205_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
 KEPT_FOR_AGENTS = int(os.environ.get("OAN_LOCAL_AGENTS", 75_000))  # agents have room of their own beside that
 SECTIONS = ("resources", "relations", "papers", "releases", "events", "news", "prices", "prompts", "snapshots",
             "clicks", "runs", "places")

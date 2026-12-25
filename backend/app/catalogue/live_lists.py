@@ -13,10 +13,11 @@ from typing import Any
 
 import httpx
 
+from app.catalogue import live_more
 from app.catalogue.connectors import SourceUnavailable, rate_limit_wait
 from app.catalogue.live import Feed, RateLimited, _by_size, _json, _rows
 from app.catalogue.live_registries import (
-    FILE_SECONDS, Rows, _all_at_once, _file, _licence, _link, _record, _repo, _slice, _text, _walk, _when,
+    FILE_SECONDS, Rows, _all_at_once, _file, _licence, _link, _plain, _record, _repo, _slice, _text, _walk, _when,
 )
 
 
@@ -249,12 +250,6 @@ def map_dify(p: dict[str, Any], category: str) -> dict[str, Any] | None:
                    subcategories=["Model APIs" if category == "providers" else "Automation"], tags=["dify", "plugin"])
 
 
-def _plain(markdown: Any) -> str:
-    """API descriptions are written in Markdown: links keep their words, headings and emphasis lose their marks."""
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", str(markdown or ""))
-    return _text(re.sub(r"(?m)^\s*(#+|[-=*]{3,}\s*$)|\*\*|`", " ", text))
-
-
 def slim_apis(data: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     for key, api in data.items():
@@ -421,6 +416,7 @@ MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "openml": _openml, "aws": _aws,
     "lfai": _landscape("lfai", "LF AI & Data Landscape", "landscape.lfaidata.foundation"),
     "cncf": _landscape("cncf", "CNCF Landscape", "landscape.cncf.io"),
+    **live_more.MAKERS,
 }
 
 LOOKUPS: dict[str, dict[str, list[str]]] = {
@@ -437,19 +433,23 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
 for _which, _places in PLACES.items():
     for _category in dict.fromkeys(_places.values()):
         LOOKUPS.setdefault(_category, {})[_which] = [""]
+for _category, _more in live_more.LOOKUPS.items():
+    LOOKUPS.setdefault(_category, {}).update(_more)
 
 
 def feeds(category: str) -> dict[str, Feed]:
     from app.catalogue import live_agents
 
     big = {key: live_agents.MAKERS[key](words, category) for key, words in live_agents.LOOKUPS.items()} if category == "agents" else {}
-    return big | {key: MAKERS[key](words, category) for key, words in LOOKUPS.get(category, {}).items()}
+    return big | {key: MAKERS[key](words, category) for key, words in LOOKUPS.get(category, {}).items()
+                  if key not in live_more.BACKGROUND}
 
 
 def everything() -> dict[str, Feed]:
     """Without a category: the lists that are not mainly copies of what other sources already give."""
     picks = (("agents", "a2a"), ("agents", "lobe"), ("skills", "askills"), ("plugins", "aplugins"), ("plugins", "gemini"),
-             ("mcp-servers", "ghmcp"), ("integrations", "apis"), ("integrations", "dify"), ("datasets", "openml"))
+             ("mcp-servers", "ghmcp"), ("integrations", "apis"), ("integrations", "dify"), ("datasets", "openml"),
+             ("skills", "prompts"), ("workflows", "comfytpl"), ("tools", "brew"), ("tools", "flathub"), ("integrations", "composio"))
     return {key: MAKERS[key](LOOKUPS[category][key], category) for category, key in picks}
 
 
@@ -458,8 +458,9 @@ WHOLE: tuple[tuple[str, str], ...] = (
     ("mcp-servers", "mcp"), ("workflows", "n8n"), ("skills", "claw"), ("integrations", "pieces"), ("integrations", "nodes"),
     ("workflows", "comfy"), ("providers", "modelsdev"), ("mcp-servers", "cline"), ("integrations", "hacs"),
     ("plugins", "obsidian"), ("mcp-servers", "docker_ns"), ("agents", "apify"), ("mcp-servers", "apify"),
-    *((category, key) for category, keys in LOOKUPS.items() for key in keys if key not in PLACES),
-    ("", "lfai"), ("", "cncf"),
+    *((category, key) for category, keys in LOOKUPS.items() for key in keys
+      if key not in PLACES and key not in live_more.MIXED),
+    ("", "lfai"), ("", "cncf"), *(("", key) for key in live_more.MIXED),
 )
 PAGES = {"models:big": 40}  # of a hundred models each; everything else is read to the end
 
@@ -468,7 +469,7 @@ def whole() -> dict[str, Feed]:
     from app.catalogue import live, live_agents
 
     known = {c: live.feeds(c) for c in {c for c, _ in WHOLE if c}}
-    lists = {f"{c}:{key}": known[c][key] if c else MAKERS[key]([""], "") for c, key in WHOLE}
+    lists = {f"{c}:{key}": known[c].get(key) or MAKERS[key](LOOKUPS[c][key], c) if c else MAKERS[key]([""], "") for c, key in WHOLE}
     agents = {f"agents:{key}": live_agents.MAKERS[key](words, "agents")
               for key, words in (live_agents.LOOKUPS | live_agents.DEEP).items()}
     return agents | lists
