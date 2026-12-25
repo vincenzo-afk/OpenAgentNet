@@ -97,7 +97,7 @@ def parse_arxiv(xml_text: str) -> list[dict[str, Any]]:
     if "<!DOCTYPE" in head or "<!ENTITY" in xml_text.upper():
         raise SourceUnavailable("arxiv: response contained a DTD")
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_text)  # nosec B314
     except ET.ParseError as exc:
         raise SourceUnavailable("arxiv: response was not valid XML") from exc
     out = []

@@ -855,7 +855,7 @@ class DifyTemplates(TemplateFolder):
             if not base.isascii():  # non-Latin names lose characters in the slug; keep them distinct
                 import hashlib
 
-                slug += "-" + hashlib.sha1(str(entry.get("path")).encode()).hexdigest()[:6]
+                slug += "-" + hashlib.sha1(str(entry.get("path")).encode(), usedforsecurity=False).hexdigest()[:6]
             record["slug"] = slug
             record["publisher"] = "svcvit"
             record["information_status"] = "community"
