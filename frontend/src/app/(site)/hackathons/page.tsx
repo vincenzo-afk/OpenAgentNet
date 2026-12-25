@@ -30,6 +30,10 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
           <Link href="/hackathons/submit" className="s-link">
             List an event
           </Link>
+          . Writing a paper instead? See{" "}
+          <Link href="/conferences" className="s-link">
+            conference deadlines
+          </Link>
           .
         </p>
       </section>

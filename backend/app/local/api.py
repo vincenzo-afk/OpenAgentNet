@@ -9,19 +9,20 @@ import math
 import re
 from collections import Counter
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, insights, live, security, service
+from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, slugify
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
-from app.intel import announcements, feed, hackathons, papers, pricing, prompts, releases, trends
+from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
 from app.local.store import Row, Store, default_path, now
 
 EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
@@ -519,6 +520,17 @@ async def list_papers(q: str = "", topic: str | None = None, author: str | None 
                       sort: str = "newest", page: int = 1) -> dict[str, Any]:
     return _paper_page(_papers(q, topic, author, has_code, paper_type, since_days, min_citations, institution, venue,
                                new_code, sort), page)
+
+
+@app.get("/v1/intel/conferences")
+async def list_conferences(view: Literal["open", "upcoming", "past"] = "open",
+                           q: Annotated[str, Query(max_length=100)] = "",
+                           page: Annotated[int, Query(ge=1, le=200)] = 1) -> dict[str, Any]:
+    """AI conferences with submission deadlines, from two open lists."""
+    try:
+        return await conferences.listing(view, q, page)
+    except SourceUnavailable as exc:
+        raise HTTPException(503, "The conference list cannot be reached right now") from exc
 
 
 @app.get("/v1/intel/papers/live")

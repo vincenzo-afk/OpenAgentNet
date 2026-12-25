@@ -86,6 +86,9 @@ class Store:
             for name in ("resources", "papers", "releases", "events", "news", "prompts"):
                 setattr(self, name, {k: Row(v) for k, v in getattr(self, name).items()})
             self.prices = [Row(p) for p in self.prices]
+            for e in self.events.values():
+                if e.format == "in-person":  # the word sources used before; the filter says "offline"
+                    e.format = "offline"
         self._index = {}
         for r in self.resources.values():
             if r.source == "npm" and str(r.publisher).lower() == "github actions":  # saved before this was corrected

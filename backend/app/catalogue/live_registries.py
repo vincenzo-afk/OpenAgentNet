@@ -28,35 +28,48 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
     "datasets": {"msd": [""], "zenodo": ["machine learning", "natural language processing", "computer vision",
                                          "deep learning", "speech corpus", "benchmark dataset"]},
     "agents": {"claw": ["agents"], "nuget": ["ai-agent", "agents"], "packagist": ["ai-agent", "agent"],
-               "docker": ["ai agent"], "wp": ["ai-agent"], "gems": ["ai agent"], "hex": ["agent"]},
+              "docker": ["ai agent"], "wp": ["ai-agent"], "gems": ["ai agent"], "hex": ["agent"],
+              "conda": ["langgraph", "crewai", "autogen", "pydantic-ai", "smolagents"]},
     "browsers": {"firefox": ["ai browser", "ai agent"], "docker": ["browser automation"]},
     "mcp-servers": {"docker_ns": ["mcp"], "nuget": ["mcp", "mcp-server"], "packagist": ["mcp", "mcp-server"],
-                    "gems": ["mcp"], "hex": ["mcp"], "wp": ["mcp"], "jetbrains": ["mcp"], "helm": ["mcp"]},
+                   "gems": ["mcp"], "hex": ["mcp"], "wp": ["mcp"], "jetbrains": ["mcp"], "helm": ["mcp"],
+                   "cline": [""], "conda": ["mcp"]},
     "tools": {"firefox": ["chatgpt", "ai summary", "ai writing", "ai translate"], "packagist": ["openai", "ai"],
               "nuget": ["openai", "ai"], "gems": ["openai", "chatgpt"], "hex": ["openai"]},
     "skills": {"claw": [""]},
-    "workflows": {"docker": ["n8n", "comfyui"], "helm": ["n8n", "workflow ai"]},
+    "workflows": {"docker": ["n8n", "comfyui"], "helm": ["n8n", "workflow ai"], "comfy": [""]},
     "coding-agents": {"jetbrains": ["ai coding", "copilot", "ai assistant", "code generation"], "docker": ["coding agent"]},
-    "frameworks": {"nuget": ["semantic-kernel", "langchain"], "packagist": ["langchain", "llm"], "gems": ["langchain"],
-                   "hex": ["langchain", "llm"]},
+    "frameworks": {"nuget": ["semantic-kernel", "langchain"], "packagist": ["langchain", "llm"],
+                  "gems": ["langchain"], "hex": ["langchain", "llm"],
+                  "conda": ["langchain", "haystack", "llama-index"]},
     "sdks": {"nuget": ["llm", "chatgpt", "anthropic"], "packagist": ["chatgpt", "anthropic", "gemini"],
-             "gems": ["llm", "anthropic", "gemini ai"], "hex": ["llm", "anthropic"]},
+            "gems": ["llm", "anthropic", "gemini ai"], "hex": ["llm", "anthropic"],
+            "conda": ["openai", "llm", "anthropic"], "rlang": ["llm", "openai"]},
     "low-code": {"docker": ["flowise", "dify", "langflow"], "helm": ["flowise", "dify"]},
-    "integrations": {"pieces": [""], "nodes": [""], "wp": ["openai", "chatgpt"]},
-    "tooling": {"helm": ["mlflow", "machine learning"], "docker": ["mlflow", "fine-tuning"]},
+    "integrations": {"pieces": [""], "nodes": [""], "wp": ["openai", "chatgpt"], "hacs": [""]},
+    "tooling": {"helm": ["mlflow", "machine learning"], "docker": ["mlflow", "fine-tuning"],
+               "conda": ["mlflow", "transformers", "peft"], "rlang": ["machine learning", "deep learning"]},
     "plugins": {"wp": ["ai", "chatbot", "artificial-intelligence"], "jetbrains": ["ai", "llm"],
-                "firefox": ["ai", "llm", "claude", "gemini"]},
+               "firefox": ["ai", "llm", "claude", "gemini"], "obsidian": [""]},
     "harness": {"docker": ["agent sandbox", "code interpreter"]},
     "local-inference": {"docker": ["ollama", "llama.cpp", "vllm"], "helm": ["ollama", "llm", "vllm"],
-                        "nuget": ["llama", "ollama"], "gems": ["ollama"], "hex": ["ollama"], "packagist": ["ollama"]},
+                       "nuget": ["llama", "ollama"], "gems": ["ollama"], "hex": ["ollama"], "packagist": ["ollama"],
+                       "conda": ["llama", "ollama", "onnxruntime"]},
     "vector-databases": {"helm": ["vector database", "qdrant", "milvus"], "docker": ["vector database"],
-                         "nuget": ["vector-database", "qdrant"], "packagist": ["embeddings"]},
-    "rag": {"nuget": ["rag"], "docker": ["rag"], "packagist": ["rag"]},
-    "observability": {"helm": ["langfuse", "llm observability"], "docker": ["langfuse"]},
-    "providers": {"docker": ["litellm", "llm gateway"], "helm": ["litellm", "llm gateway"]},
+                        "nuget": ["vector-database", "qdrant"], "packagist": ["embeddings"],
+                        "conda": ["qdrant", "milvus", "faiss", "chroma", "weaviate"]},
+    "rag": {"nuget": ["rag"], "docker": ["rag"], "packagist": ["rag"],
+           "conda": ["sentence-transformers", "llama-index"]},
+    "observability": {"helm": ["langfuse", "llm observability"], "docker": ["langfuse"],
+                     "conda": ["langfuse", "langsmith"]},
+    "providers": {"docker": ["litellm", "llm gateway"], "helm": ["litellm", "llm gateway"], "modelsdev": [""]},
     "ui": {"docker": ["open webui", "chat ui"], "helm": ["open webui", "librechat"]},
+    "compute": {"terraform": ["gpu", "sagemaker", "bedrock", "vertex", "openai"]},
+    "evaluation": {"conda": ["ragas", "deepeval", "lm-eval", "trulens"], "nuget": ["llm-evaluation"]},
+    "security": {"conda": ["guardrails", "garak"], "nuget": ["guardrails"], "packagist": ["prompt-injection"]},
     "voice": {"nuget": ["speech-recognition", "text-to-speech"], "firefox": ["text to speech ai"],
-              "docker": ["whisper", "text to speech"], "wp": ["text-to-speech"]},
+             "docker": ["whisper", "text to speech"], "wp": ["text-to-speech"],
+             "conda": ["whisper", "speechbrain", "silero"]},
 }
 
 
@@ -116,11 +129,12 @@ def _walk(source: str, host: str, words: list[str],
 _whole: dict[str, tuple[float, Any]] = {}
 
 
-async def _all_at_once(client: httpx.AsyncClient, source: str, url: str) -> Any:
-    """Lists that are served in one piece are fetched once and paged here."""
+async def _all_at_once(client: httpx.AsyncClient, source: str, url: str, slim: Callable[[Any], Any] = lambda x: x,
+                       keep: float = CACHE_SECONDS) -> Any:
+    """Lists that are served in one piece are fetched once and paged here. ``slim`` drops what is not needed."""
     hit = _whole.get(url)
-    if hit is None or time.monotonic() - hit[0] > CACHE_SECONDS:
-        hit = _whole[url] = (time.monotonic(), (await _json(client, source, url, {}))[0])
+    if hit is None or time.monotonic() - hit[0] > keep:
+        hit = _whole[url] = (time.monotonic(), slim((await _json(client, source, url, {}))[0]))
     return hit[1]
 
 
@@ -526,11 +540,187 @@ def map_zenodo(x: dict[str, Any], category: str) -> dict[str, Any] | None:
                    released_at=_when(meta.get("publication_date")))
 
 
+# ----------------------------------------------- lists published as one file --
+FILE_SECONDS = 6 * 3600  # these are several megabytes and change slowly
+
+
+def _file(source: str, host: str, url: str, slim: Callable[[Any], list[dict[str, Any]]],
+          mapper: Callable[[dict[str, Any], str], dict[str, Any] | None]) -> Callable[[list[str], str], Feed]:
+    def make(words: list[str], category: str) -> Feed:
+        async def fetch(client: httpx.AsyncClient, _: str, q: str, page: int) -> Rows:
+            rows, more = _slice(_rows(await _all_at_once(client, source, url, slim, FILE_SECONDS)), q, page)
+            return [mapper(x, category) for x in rows], more
+        return _walk(source, host, words, fetch)
+    return make
+
+
+def slim_providers(data: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for p in data.values():
+        models = p.get("models") or {}
+        rows.append({"id": p.get("id"), "name": p.get("name"), "doc": p.get("doc"), "npm": p.get("npm"),
+                     "api": p.get("api"), "count": len(models), "open": sum(bool(m.get("open_weights")) for m in models.values()),
+                     "description": " ".join(str(m.get("name")) for m in models.values())[:2000]})  # searched, not shown
+    return sorted(rows, key=lambda p: -p["count"])
+
+
+def map_provider(p: dict[str, Any], category: str) -> dict[str, Any] | None:
+    pid, n, doc = p.get("id"), int(p.get("count") or 0), _link(p.get("doc"))
+    if not pid or not p.get("name") or not n:
+        return None
+    url = f"https://models.dev/providers/{pid}"
+    compatible = p.get("npm") == "@ai-sdk/openai-compatible"
+    return _record("models-dev", pid, p["name"], category, url, docs_url=doc, api_url=_link(p.get("api")),
+                   website_url=doc or url, publisher=p["name"], subcategories=["Model APIs"], popularity=n,
+                   summary=f"Serves {n} model{'s' if n != 1 else ''} through an API"
+                           + (f", {p['open']} of them with open weights" if p.get("open") else "")
+                           + (". Works with OpenAI-compatible clients." if compatible else "."),
+                   attributes={"openai_compatible": True} if compatible else {}, tags=["model api"])
+
+
+def slim_cline(data: Any) -> list[dict[str, Any]]:
+    return sorted(_rows(data), key=lambda x: -int(x.get("downloadCount") or 0))
+
+
+def map_cline(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    link = _link(x.get("githubUrl"))
+    if not link or not x.get("mcpId") or not x.get("name"):
+        return None
+    repo = None if "/tree/" in link else _repo(link)  # one repository can hold many servers, each its own listing
+    return _record("cline", x["mcpId"], x["name"], category, link, repo_url=repo, website_url=None if repo else link, summary=_text(x.get("description")),
+                   publisher=x.get("author"), tags=[str(t).lower() for t in x.get("tags") or []][:12],
+                   popularity=int(x.get("downloadCount") or 0), released_at=_when(x.get("createdAt")))
+
+
+def slim_hacs(data: dict[str, Any]) -> list[dict[str, Any]]:
+    keep = ("full_name", "description", "stargazers_count", "last_version", "topics")
+    rows = [{"name": x.get("manifest_name"), **{k: x.get(k) for k in keep}} for x in data.values()
+            if _AI_WORDS.search(f"{x.get('manifest_name')} {x.get('description')}")]
+    return sorted(rows, key=lambda x: -int(x["stargazers_count"] or 0))
+
+
+def map_hacs(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    full = x.get("full_name")
+    if not full or "/" not in full or not x.get("description"):
+        return None
+    url = f"https://github.com/{full}"
+    return _record("home-assistant", full, x.get("name") or full.split("/")[1], category, url, repo_url=url,
+                   subcategories=["Automation"], summary=_text(x["description"]), publisher=full.split("/")[0],
+                   version=x.get("last_version"), popularity=int(x.get("stargazers_count") or 0),
+                   tags=["home assistant", *(str(t).lower() for t in x.get("topics") or [])][:12])
+
+
+def slim_obsidian(data: Any) -> list[dict[str, Any]]:
+    return [x for x in _rows(data) if _AI_WORDS.search(f"{x.get('name')} {x.get('description')}")]
+
+
+def map_obsidian(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    pid, repo = x.get("id"), x.get("repo")
+    if not pid or not repo or not x.get("name"):
+        return None
+    url = f"https://obsidian.md/plugins?id={pid}"
+    return _record("obsidian", pid, f"{x['name']} for Obsidian", category, url, website_url=url,
+                   repo_url=_repo(f"https://github.com/{repo}"), summary=_text(x.get("description")),
+                   subcategories=["AI app plugins"], publisher=x.get("author"),
+                   attributes={"host": ["other"]} if category == "plugins" else {}, tags=["obsidian"])
+
+
+# --------------------------------------------- Python, R, Terraform, ComfyUI --
+def _conda(words: list[str], category: str) -> Feed:
+    """conda-forge packages. The search returns every owner at once; the community channel is the maintained one."""
+    async def fetch(client: httpx.AsyncClient, word: str, q: str, page: int) -> Rows:
+        data, _ = await _json(client, "conda-forge", "https://api.anaconda.org/search", {"name": word})
+        return [map_conda(x, category) for x in _rows(data) if x.get("owner") == "conda-forge"], False
+    return _walk("conda-forge", "api.anaconda.org", words, fetch)
+
+
+def map_conda(p: dict[str, Any], category: str) -> dict[str, Any] | None:
+    name, about = p.get("name"), _text(p.get("summary"))
+    if not name or not about:
+        return None
+    home = p.get("home")
+    repo = _repo(p.get("dev_url")) or _repo(home)
+    return _record("conda-forge", name, name, category, f"https://anaconda.org/conda-forge/{name}", summary=about,
+                   repo_url=repo, website_url=_link(home) if not _repo(home) else None, docs_url=_link(p.get("doc_url")),
+                   publisher=repo.split("/")[3] if repo else None, package={"conda": name}, pricing="free",
+                   install=f"conda install -c conda-forge {name}", version=p.get("latest_version"),
+                   license=_licence(p.get("license")), tags=["python"])
+
+
+def _r_universe(words: list[str], category: str) -> Feed:
+    async def fetch(client: httpx.AsyncClient, word: str, q: str, page: int) -> Rows:
+        data, _ = await _json(client, "R-universe", "https://r-universe.dev/api/search", {
+            "q": f"{word} {q}".strip(), "limit": 50, "skip": page * 50})
+        rows = _rows(data, "results")
+        return [map_r(x, category) for x in rows], len(rows) == 50
+    return _walk("R-universe", "r-universe.dev", words, fetch)
+
+
+def map_r(p: dict[str, Any], category: str) -> dict[str, Any] | None:
+    name, user = p.get("Package"), p.get("_user")
+    if not name or not user or not p.get("Title"):
+        return None
+    url = f"https://{user}.r-universe.dev/{name}"
+    return _record("r-universe", name, name, category, url, website_url=url, summary=_text(p["Title"]),
+                   description=_text(p.get("Description"), 2000) or None, publisher=(p.get("maintainer") or {}).get("name"),
+                   package={"r": name}, pricing="free", tags=["r"], popularity=int(p.get("stars") or 0))
+
+
+def _terraform(words: list[str], category: str) -> Feed:
+    async def fetch(client: httpx.AsyncClient, word: str, q: str, page: int) -> Rows:
+        data, _ = await _json(client, "Terraform Registry", "https://registry.terraform.io/v1/modules/search", {
+            "q": f"{word} {q}".strip(), "limit": 50, "offset": page * 50})
+        return [map_terraform(x, category) for x in _rows(data, "modules")], bool((data.get("meta") or {}).get("next_offset"))
+    return _walk("Terraform Registry", "registry.terraform.io", words, fetch)
+
+
+def map_terraform(m: dict[str, Any], category: str) -> dict[str, Any] | None:
+    parts = [m.get(k) for k in ("namespace", "name", "provider")]
+    downloads = int(m.get("downloads") or 0)
+    if not all(parts) or not m.get("description") or downloads < 100:
+        return None
+    mid = "/".join(parts)
+    url = f"https://registry.terraform.io/modules/{mid}"
+    return _record("terraform", mid, f"{m['name']} Terraform module for {m['provider']}", category, url, website_url=url,
+                   repo_url=_repo(m.get("source")), summary=_text(m["description"]), publisher=m["namespace"],
+                   version=m.get("version"), tags=["terraform", str(m["provider"]).lower()], popularity=downloads,
+                   released_at=_when(m.get("published_at")))
+
+
+def _comfy(words: list[str], category: str) -> Feed:
+    async def fetch(client: httpx.AsyncClient, _: str, q: str, page: int) -> Rows:
+        base = "https://api.comfy.org/nodes"
+        data, _resp = await _json(client, "ComfyUI Registry", f"{base}/search" if q else base, {
+            "limit": 50, "page": page + 1, **({"search": q} if q else {})})
+        rows = _rows(data, "nodes")
+        return [map_comfy(x, category) for x in rows], len(rows) == 50
+    return _walk("ComfyUI Registry", "api.comfy.org", words, fetch)
+
+
+def map_comfy(n: dict[str, Any], category: str) -> dict[str, Any] | None:
+    nid, downloads = n.get("id"), int(n.get("downloads") or 0)
+    if not nid or not n.get("description") or downloads < 500 or n.get("status") not in (None, "NodeStatusActive"):
+        return None  # undescribed and hardly used packs are mostly experiments
+    url = f"https://registry.comfy.org/nodes/{nid}"
+    return _record("comfyui", nid, n.get("name") or nid, category, url, website_url=url, repo_url=_repo(n.get("repository")),
+                   summary=_text(n["description"]), publisher=(n.get("publisher") or {}).get("name"), pricing="free",
+                   version=(n.get("latest_version") or {}).get("version"), tags=["comfyui", "custom nodes"],
+                   popularity=downloads, released_at=_when(n.get("created_at")))
+
+
 MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "claw": _claw, "pieces": _pieces, "nodes": _nodes, "nuget": _nuget, "packagist": _packagist, "gems": _gems,
     "hex": _hex, "docker": _docker, "docker_ns": _docker_namespace, "helm": _helm, "jetbrains": _jetbrains,
     "wp": _wordpress, "firefox": _firefox, "ms": lambda _, c: _modelscope("models"),
     "msd": lambda _, c: _modelscope("datasets"), "or": _openrouter, "zenodo": _zenodo,
+    "conda": _conda, "rlang": _r_universe, "terraform": _terraform, "comfy": _comfy,
+    "modelsdev": _file("models.dev", "models.dev", "https://models.dev/api.json", slim_providers, map_provider),
+    "cline": _file("Cline Marketplace", "api.cline.bot", "https://api.cline.bot/v1/mcp/marketplace", slim_cline, map_cline),
+    "hacs": _file("Home Assistant (HACS)", "data-v2.hacs.xyz", "https://data-v2.hacs.xyz/integration/data.json", slim_hacs,
+                  map_hacs),
+    "obsidian": _file("Obsidian", "raw.githubusercontent.com",
+                      "https://raw.githubusercontent.com/obsidianmd/obsidian-releases/HEAD/community-plugins.json",
+                      slim_obsidian, map_obsidian),
 }
 
 
@@ -542,7 +732,8 @@ def feeds(category: str) -> dict[str, Feed]:
 EVERYTHING = (("skills", "claw"), ("integrations", "pieces"), ("integrations", "nodes"), ("models", "ms"),
               ("models", "or"), ("datasets", "zenodo"), ("mcp-servers", "docker_ns"), ("plugins", "wp"),
               ("plugins", "jetbrains"), ("plugins", "firefox"), ("tools", "packagist"), ("tools", "nuget"),
-              ("local-inference", "docker"), ("local-inference", "helm"))
+              ("local-inference", "docker"), ("local-inference", "helm"), ("providers", "modelsdev"),
+              ("workflows", "comfy"), ("integrations", "hacs"), ("plugins", "obsidian"))
 
 
 def everything() -> dict[str, Feed]:

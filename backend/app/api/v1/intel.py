@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db_session, require_scope
-from app.intel import feed, hackathons, papers, prompts, releases, trends
+from app.catalogue.connectors import SourceUnavailable
+from app.intel import conferences, feed, hackathons, papers, prompts, releases, trends
 from app.models.intel import Hackathon, Prompt, ResearchPaper
 
 router = APIRouter(prefix="/intel", tags=["intel"])
@@ -65,8 +66,6 @@ async def older_papers(db: DB, q: Annotated[str, Query(max_length=200)] = "", to
 
 
 async def _arxiv(q: str, topic: str | None, cursor: str) -> tuple[list[dict[str, Any]], str | None]:
-    from app.catalogue.connectors import SourceUnavailable
-
     try:
         return await papers.older(q, topic, cursor or None)
     except SourceUnavailable as exc:
@@ -83,6 +82,17 @@ async def community_news(q: Annotated[str, Query(max_length=200)] = "",
         return await live.news(q, cursor)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/conferences")
+async def list_conferences(view: Literal["open", "upcoming", "past"] = "open",
+                           q: Annotated[str, Query(max_length=100)] = "",
+                           page: Annotated[int, Query(ge=1, le=200)] = 1) -> dict[str, Any]:
+    """AI conferences with submission deadlines, from two open lists."""
+    try:
+        return await conferences.listing(view, q, page)
+    except SourceUnavailable as exc:
+        raise HTTPException(503, "The conference list cannot be reached right now") from exc
 
 
 @router.get("/papers/{slug}")
