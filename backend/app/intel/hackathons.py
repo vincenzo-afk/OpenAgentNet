@@ -98,7 +98,7 @@ async def search(db: AsyncSession, *, view: str = "upcoming", q: str = "", count
         if val:
             conds.append(func.lower(col) == val.lower())
     if fmt:
-        conds.append(H.format == fmt)
+        conds.append(H.format.in_(("offline", "in-person")) if fmt == "offline" else H.format == fmt)
     if organizer_type:
         conds.append(H.organizer_type == organizer_type)
     for col, val in ((H.students, students), (H.individuals, individuals), (H.beginner_friendly, beginner),
@@ -282,7 +282,7 @@ class DevpostHackathons:
         return {
             "name": item["title"], "organizer": item.get("organization_name") or "Devpost",
             "organizer_type": "company", "description": "", "url": item["url"],
-            "registration_url": item["url"], "format": "online" if online else "in-person",
+            "registration_url": item["url"], "format": "online" if online else "offline",
             "city": None if online else loc or None,
             "starts_at": start, "ends_at": end, "submission_deadline": end, "registration_deadline": None,
             "themes": [t["name"].lower() for t in item.get("themes") or [] if t.get("name")][:10],
@@ -348,7 +348,7 @@ class UnstopHackathons:
         return {
             "name": item["title"], "organizer": org.get("name") or "Unstop", "organizer_type": None,
             "description": "", "url": item["seo_url"], "registration_url": item["seo_url"],
-            "format": "online" if region == "online" else "in-person",
+            "format": "online" if region == "online" else "offline",
             "starts_at": None, "ends_at": _parse_iso(item.get("end_date")),
             "submission_deadline": _parse_iso(item.get("end_date")), "registration_deadline": _parse_iso(req.get("end_regn_dt")),
             "themes": [t for t in skills if t][:10], "prize": prize, "team_size": size,
@@ -428,7 +428,7 @@ class HackClubHackathons:
         return {
             "name": str(item["name"])[:200], "organizer": "Listed by Hack Club", "organizer_type": "community",
             "description": "", "url": url, "registration_url": url,
-            "format": "online" if online else "hybrid" if item.get("hybrid") else "in-person",
+            "format": "online" if online else "hybrid" if item.get("hybrid") else "offline",
             "city": None if online else item.get("city"), "country": None if online else item.get("country"),
             "starts_at": _parse_iso(item.get("start")), "ends_at": _parse_iso(item.get("end")),
             "submission_deadline": None, "registration_deadline": None, "themes": [], "prize": None,
@@ -454,6 +454,8 @@ def track_changes(row: Any, new: dict[str, Any]) -> list[dict[str, Any]]:
         if f not in new:
             continue
         old, cur = _plain(getattr(row, f, None)), _plain(new[f])
+        if f == "format" and old == "in-person":
+            old = "offline"  # the word sources used before; the filter and the submission form say "offline"
         if old != cur and not (old is None and cur is None):
             out.append({"at": at, "field": f, "old": old, "new": cur})
     return out

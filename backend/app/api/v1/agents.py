@@ -30,7 +30,7 @@ messaging_service = MessagingService()
 )
 async def register_agent(
     body: RegistrationRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
 ):
     try:
         result = await registry_service.register(
@@ -54,7 +54,7 @@ async def register_agent(
 
 @router.get("/agents/me", response_model=AgentResponse)
 async def get_my_agent(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(get_current_subject)],
 ):
     """Return the profile of the agent that owns the presented JWT."""
@@ -72,7 +72,7 @@ async def get_my_agent(
 @router.get("/agents/{agent_id}/versions", response_model=AgentVersionListResponse)
 async def list_agent_versions(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("discovery:read"))],
     limit: int = Query(50, ge=1, le=200),
 ):
@@ -85,7 +85,7 @@ async def list_agent_versions(
 @router.get("/agents/{agent_id}/diff", response_model=AgentVersionDiffResponse)
 async def diff_agent_versions(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("discovery:read"))],
     from_revision: int = Query(..., ge=1),
     to_revision: int = Query(..., ge=1),
@@ -101,7 +101,7 @@ async def diff_agent_versions(
 @router.get("/agents/{agent_id}", response_model=AgentResponse)
 async def get_agent(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(get_current_subject)],
 ):
     agent = await registry_service.get_agent(db, agent_id)
@@ -117,7 +117,7 @@ async def get_agent(
 async def update_agent(
     agent_id: str,
     body: AgentUpdateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
     updates = body.model_dump(exclude_unset=True)
@@ -134,7 +134,7 @@ async def update_agent(
 @router.delete("/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def deregister_agent(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
     try:
@@ -148,7 +148,7 @@ async def deregister_agent(
 
 @router.get("/agents", response_model=AgentListResponse)
 async def list_agents(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("admin"))],
     status_filter: str | None = Query(None, alias="status"),
     limit: int = Query(20, ge=1, le=100),
@@ -163,7 +163,7 @@ async def list_agents(
 @router.post("/agents/{agent_id}/heartbeat")
 async def send_heartbeat(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
     try:
@@ -180,7 +180,7 @@ async def send_heartbeat(
 async def rotate_key(
     agent_id: str,
     body: dict,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("agent:update"))],
 ):
     new_public_key = body.get("public_key", "")

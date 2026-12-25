@@ -11,7 +11,7 @@ const LINKS = [
   { href: "/research", label: "Research" },
   { href: "/releases", label: "Releases", also: ["/model-history"] },
   { href: "/trends", label: "Trends" },
-  { href: "/hackathons", label: "Hackathons" },
+  { href: "/hackathons", label: "Hackathons", also: ["/conferences"] },
   { href: "/hub", label: "Hub", also: ["/agents/", "/share", "/collaborate", "/connect", "/dashboard"] },
 ];
 
@@ -48,6 +48,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/prompts", "Prompt library"],
       ["/datasets", "Datasets"],
       ["/hackathons", "Hackathons"],
+      ["/conferences", "Conference deadlines"],
       ["/following", "Following"],
     ],
   },

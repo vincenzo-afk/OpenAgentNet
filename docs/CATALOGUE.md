@@ -123,11 +123,12 @@ public APIs and saves what is new:
 | Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images |
 | Datasets | Hugging Face, ModelScope, Zenodo |
 | Agent skills | ClawHub (entries its own scan marks as suspicious are left out) |
-| MCP servers | MCP Registry, Docker's `mcp` images, and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify |
-| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex |
-| Images and charts | Docker Hub (described images with 1,000+ pulls), Artifact Hub |
-| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons |
+| Model providers | models.dev |
+| MCP servers | MCP Registry, Cline Marketplace, Docker's `mcp` images, and the package registries below |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS) |
+| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe |
+| Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian |
 | Apps | Hugging Face Spaces |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
@@ -144,6 +145,10 @@ key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over ca
 Papers continue the same way from arXiv (`/v1/intel/papers/live`), and community news
 from Hacker News, DEV and Lobsters (`/v1/intel/news/live`, not stored). Releases and hackathons
 end when the saved ones have been shown.
+
+**Conference deadlines.** `/conferences` and `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`
+show dates from two MIT-licensed lists, `ccfddl/ccf-deadlines` (its AI and graphics groups) and
+`huggingface/ai-deadlines`. They are read twice a day and held in memory, not stored.
 
 **Reading ahead.** `python -m app.catalogue gather --rounds 3` reads a few batches per
 category from the same sources without anyone scrolling. `update --every` does this on every

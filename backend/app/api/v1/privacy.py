@@ -21,7 +21,7 @@ privacy_service = PrivacyProofService()
 async def create_privacy_proof(
     task_id: str,
     body: TaskPrivacyProofCreateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("messages:send"))],
 ):
     try:
@@ -42,7 +42,7 @@ async def create_privacy_proof(
 @router.get("/{task_id}/privacy-proof/verify", response_model=TaskPrivacyProofVerificationResponse)
 async def verify_privacy_proof(
     task_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
 ):
     try:
         return await privacy_service.verify(db, task_id)

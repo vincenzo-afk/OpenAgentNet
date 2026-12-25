@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.identifiers import parse_agent_id
+from app.models.agent import Agent
 from app.models.negotiation import Negotiation
 from app.models.negotiation_round import NegotiationRound
 from app.models.task_contract import TaskContract
@@ -90,6 +91,8 @@ class NegotiationService:
         tgt_uuid = parse_agent_id(target_id)
         if not req_uuid or not tgt_uuid or req_uuid == tgt_uuid:
             raise ValueError("Invalid or identical agent ids")
+        if await db.get(Agent, tgt_uuid) is None:
+            raise LookupError("Target agent not found")
 
         negotiation = Negotiation(
             requester_id=req_uuid,

@@ -50,6 +50,12 @@ FEEDS: dict[str, str] = {
     "Qdrant": "https://qdrant.tech/blog/index.xml",
     "Weaviate": "https://weaviate.io/blog/rss.xml",
     "Cloudflare": "https://blog.cloudflare.com/tag/ai/rss/",
+    "Google Cloud": "https://cloudblog.withgoogle.com/products/ai-machine-learning/rss/",
+    "Meta Engineering": "https://engineering.fb.com/category/ai-research/feed/",
+    "n8n": "https://blog.n8n.io/rss/",
+    "JetBrains AI": "https://blog.jetbrains.com/ai/feed/",
+    "Weights & Biases": "https://wandb.ai/fully-connected/rss.xml",
+    "CMU Machine Learning": "https://blog.ml.cmu.edu/feed/",
 }
 # Independent reporting on AI: headline and link only, always labelled as press rather than as an announcement.
 PRESS: dict[str, str] = {
@@ -64,6 +70,15 @@ PRESS: dict[str, str] = {
     "The Register": "https://www.theregister.com/software/ai_ml/headlines.atom",
     "IEEE Spectrum": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
     "Simon Willison": "https://simonwillison.net/tags/ai.atom",
+    "ZDNET": "https://www.zdnet.com/topic/artificial-intelligence/rss.xml",
+    "MarkTechPost": "https://www.marktechpost.com/feed/",
+    "The New Stack": "https://thenewstack.io/category/ai/feed/",
+    "SiliconANGLE": "https://siliconangle.com/category/ai/feed/",
+    "Import AI": "https://importai.substack.com/feed",
+    "Latent Space": "https://www.latent.space/feed",
+    "Last Week in AI": "https://lastweekin.ai/feed",
+    "Ahead of AI": "https://magazine.sebastianraschka.com/feed",
+    "Interconnects": "https://www.interconnects.ai/feed",
 }
 ALL_FEEDS = {**FEEDS, **PRESS}
 ATOM = "{http://www.w3.org/2005/Atom}"

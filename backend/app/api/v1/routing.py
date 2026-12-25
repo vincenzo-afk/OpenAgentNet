@@ -16,7 +16,7 @@ routing_service = RoutingService()
 @router.post("/route", response_model=RoutingResponse)
 async def route_task(
     body: RoutingRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict, Depends(require_scope("tasks:initiate"))],
 ):
     result = await routing_service.route(

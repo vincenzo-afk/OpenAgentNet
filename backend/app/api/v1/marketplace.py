@@ -27,7 +27,7 @@ marketplace_service = MarketplaceService()
 )
 async def create_listing(
     body: MarketplaceListingRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:create"))],
 ):
     try:
@@ -41,7 +41,7 @@ async def create_listing(
 @router.get("/listings/{listing_id}", response_model=MarketplaceListingResponse)
 async def get_listing(
     listing_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict | None, Depends(get_optional_subject)],
 ):
     listing = await marketplace_service.get_listing(db, listing_id)
@@ -52,7 +52,7 @@ async def get_listing(
 
 @router.get("/listings", response_model=MarketplaceSearchResponse)
 async def search_listings(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict | None, Depends(get_optional_subject)],
     capability: str | None = None,
     min_trust_score: float | None = None,
@@ -80,7 +80,7 @@ async def search_listings(
 @router.put("/listings", response_model=MarketplaceListingResponse)
 async def update_listing(
     body: MarketplaceListingRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:update"))],
 ):
     try:
@@ -95,7 +95,7 @@ async def update_listing(
 async def update_tier(
     listing_id: str,
     body: TierUpdateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:update"))],
 ):
     agent_id = payload.get("agent_id", "")
@@ -116,7 +116,7 @@ async def update_tier(
 @router.get("/listings/{listing_id}/metering")
 async def get_metering(
     listing_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict | None, Depends(get_optional_subject)],
     agent_id: str | None = None,
 ):
@@ -132,7 +132,7 @@ async def get_metering(
 )
 async def create_escrow(
     body: MarketplaceEscrowCreateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:escrow"))],
 ):
     try:
@@ -155,7 +155,7 @@ async def create_escrow(
 @router.get("/escrows/{escrow_id}", response_model=MarketplaceEscrowResponse)
 async def get_escrow(
     escrow_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:escrow"))],
 ):
     try:
@@ -173,7 +173,7 @@ async def get_escrow(
 @router.post("/escrows/{escrow_id}/release", response_model=MarketplaceEscrowResponse)
 async def release_escrow(
     escrow_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:escrow"))],
 ):
     try:
@@ -190,7 +190,7 @@ async def release_escrow(
 async def dispute_escrow(
     escrow_id: str,
     body: MarketplaceEscrowActionRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:escrow"))],
 ):
     try:
@@ -209,7 +209,7 @@ async def dispute_escrow(
 async def refund_escrow(
     escrow_id: str,
     body: MarketplaceEscrowActionRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
@@ -225,7 +225,7 @@ async def refund_escrow(
 @router.post("/webhooks/billing", status_code=status.HTTP_202_ACCEPTED)
 async def billing_webhook(
     body: BillingWebhookRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     _payload: Annotated[dict | None, Depends(get_optional_subject)],
 ):
     try:
@@ -239,7 +239,7 @@ async def billing_webhook(
 
 @router.delete("/listings", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_listing(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("marketplace:delete"))],
 ):
     agent_id = payload.get("agent_id", "")

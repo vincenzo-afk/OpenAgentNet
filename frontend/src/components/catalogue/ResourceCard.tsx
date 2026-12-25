@@ -45,6 +45,12 @@ export function popularityText(r: Card): string | null {
     modelscope: "downloads",
     "modelscope-datasets": "downloads",
     zenodo: "downloads",
+    "models-dev": "models",
+    cline: "downloads",
+    "home-assistant": "GitHub stars",
+    "r-universe": "GitHub stars",
+    terraform: "downloads",
+    comfyui: "downloads",
   };
   if (unit[r.source] && r.popularity > 0) return `${formatCount(r.popularity)} ${unit[r.source]}`;
   if (stars > 0) return `${formatCount(stars)} GitHub stars`;
@@ -80,6 +86,14 @@ const SOURCES: Record<string, string> = {
   "modelscope-datasets": "ModelScope",
   openrouter: "OpenRouter",
   zenodo: "Zenodo",
+  "models-dev": "models.dev",
+  cline: "Cline Marketplace",
+  "home-assistant": "Home Assistant (HACS)",
+  obsidian: "Obsidian",
+  "conda-forge": "conda-forge",
+  "r-universe": "R-universe",
+  terraform: "Terraform Registry",
+  comfyui: "ComfyUI Registry",
   "open-vsx": "Open VSX",
   crates: "crates.io",
   editorial: "Our editors",

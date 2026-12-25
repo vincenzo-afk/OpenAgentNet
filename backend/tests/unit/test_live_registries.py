@@ -41,6 +41,23 @@ SAMPLES = [
         "description": "<p>Data &amp; notes</p>"}}, "datasets"), 4),
 ]
 
+SAMPLES += [
+    (reg.map_provider(reg.slim_providers({"p": {"id": "p", "name": "P", "doc": "https://p.example", "npm": "@ai-sdk/openai-compatible",
+                                                "models": {"a": {"name": "A", "open_weights": True}, "b": {"name": "B"}}}})[0],
+                      "providers"), 2),
+    (reg.map_cline({"mcpId": "m", "name": "M", "githubUrl": "https://github.com/o/r/tree/main/src/m", "downloadCount": 4},
+                   "mcp-servers"), 4),
+    (reg.map_hacs({"name": "H", "full_name": "o/h", "description": "Local LLM", "stargazers_count": 5}, "integrations"), 5),
+    (reg.map_obsidian({"id": "x", "name": "X", "description": "AI notes", "repo": "o/x", "author": "A"}, "plugins"), 0),
+    (reg.map_conda({"name": "langchain", "summary": "LLM apps", "home": "https://github.com/a/langchain", "license": "MIT"},
+                   "frameworks"), 0),
+    (reg.map_r({"Package": "ellmer", "Title": "Chat with LLMs", "_user": "tidyverse", "stars": 3,
+                "maintainer": {"name": "H", "email": "private@example.org"}}, "sdks"), 3),
+    (reg.map_terraform({"namespace": "n", "name": "gpu", "provider": "aws", "description": "d", "downloads": 200}, "compute"), 200),
+    (reg.map_comfy({"id": "c", "name": "C", "description": "d", "downloads": 900, "repository": "https://github.com/o/c"},
+                   "workflows"), 900),
+]
+
 
 @pytest.fixture(autouse=True)
 def clean():
@@ -69,6 +86,16 @@ def test_records_read_well():
     assert by["zenodo"]["summary"] == "Data & notes"
     assert by["openrouter"]["attributes"] == {"availability": ["hosted"], "modalities": ["text"], "context_window": 1000,
                                               "tool_calling": True}
+
+
+def test_file_lists_keep_what_matters():
+    by = {r["source"]: r for r, _ in SAMPLES}
+    assert by["models-dev"]["summary"] == ("Serves 2 models through an API, 1 of them with open weights. "
+                                           "Works with OpenAI-compatible clients.")
+    assert by["cline"]["repo_url"] is None and by["cline"]["website_url"]  # servers sharing a repository stay apart
+    assert "private@example.org" not in str(by["r-universe"])
+    assert [x["name"] for x in reg.slim_hacs({"1": {"manifest_name": "Lamp", "description": "Light"},
+                                              "2": {"manifest_name": "Chat", "description": "Uses an LLM"}})] == ["Chat"]
 
 
 @pytest.mark.parametrize("record", [
@@ -163,5 +190,5 @@ async def test_local_store_remembers_places_and_stops_when_full(tmp_path, monkey
 def test_hack_club_events():
     e = HackClubHackathons.map({"id": "x", "name": "Hacks", "website": "https://h.example", "city": "Pune",
                                 "country": "India", "start": "2027-04-17T08:00:00.000Z", "virtual": False})
-    assert e["format"] == "in-person" and e["city"] == "Pune" and e["starts_at"].year == 2027 and e["students"]
+    assert e["format"] == "offline" and e["city"] == "Pune" and e["starts_at"].year == 2027 and e["students"]
     assert HackClubHackathons.map({"id": "x", "name": "Hacks", "website": "http://h.example"}) is None

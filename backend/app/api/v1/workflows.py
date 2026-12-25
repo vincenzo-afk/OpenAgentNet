@@ -20,7 +20,7 @@ orchestration_service = OrchestrationService()
 @router.post("", response_model=WorkflowResponse, status_code=status.HTTP_201_CREATED)
 async def create_workflow(
     body: WorkflowCreateRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("delegate:workflow"))],
 ):
     try:
@@ -39,7 +39,7 @@ async def create_workflow(
 @router.get("/{workflow_id}", response_model=WorkflowResponse)
 async def get_workflow(
     workflow_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("delegate:workflow"))],
 ):
     workflow = await orchestration_service.get_workflow(db, workflow_id)
@@ -50,7 +50,7 @@ async def get_workflow(
 
 @router.get("", response_model=WorkflowListResponse)
 async def list_workflows(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("delegate:workflow"))],
     limit: int = 20,
     offset: int = 0,

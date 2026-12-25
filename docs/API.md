@@ -544,4 +544,6 @@ batch from public sources. Pass the returned `cursor` back to continue; `null` m
 
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
 
+Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
+
 News: `GET /v1/intel/announcements?kind=official|press&publisher=&q=&page=`.

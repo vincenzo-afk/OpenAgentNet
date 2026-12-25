@@ -43,7 +43,7 @@ async def health_check():
 
 
 @router.get("/ready")
-async def readiness_check(db: Annotated[AsyncSession, Depends(get_db_session)]):
+async def readiness_check(db: Annotated[AsyncSession, Depends(get_db_session, scope="function")]):
     """Report dependency readiness for orchestration probes."""
     checks: dict[str, str] = {}
     try:
@@ -75,7 +75,7 @@ async def readiness_check(db: Annotated[AsyncSession, Depends(get_db_session)]):
 
 @router.get("/admin/agents")
 async def admin_list_agents(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
     status_filter: str | None = None,
     limit: int = 20,
@@ -91,7 +91,7 @@ async def admin_list_agents(
 async def suspend_agent(
     agent_id: str,
     body: SuspendRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
@@ -123,7 +123,7 @@ async def suspend_agent(
 @router.post("/admin/agents/{agent_id}/reinstate")
 async def reinstate_agent(
     agent_id: str,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
@@ -135,7 +135,7 @@ async def reinstate_agent(
 
 @router.get("/admin/audit", response_model=AuditListResponse)
 async def get_audit_logs(
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
     payload: Annotated[dict, Depends(require_scope("admin"))],
     agent_id: str | None = None,
     event_type: str | None = None,
@@ -191,7 +191,7 @@ async def get_audit_logs(
 @router.post("/auth/refresh", response_model=TokenRefreshResponse)
 async def refresh_token(
     body: TokenRefreshRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
 ):
     payload = decode_token(body.refresh_token)
     if not payload or payload.get("type") != "refresh":
@@ -238,7 +238,7 @@ async def _claim_auth_signature(signature: str) -> bool:
 @router.post("/auth/token", response_model=KeyAuthResponse)
 async def issue_token_with_key(
     body: KeyAuthRequest,
-    db: Annotated[AsyncSession, Depends(get_db_session)],
+    db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
 ):
     """Exchange an Ed25519 signature for a new access token.
 

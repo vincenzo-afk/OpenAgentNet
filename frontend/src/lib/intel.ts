@@ -255,6 +255,30 @@ export interface EventDetail extends EventCard {
 export const getEvents = (q: string) => get<Paged<EventCard> & { view: string }>(`/intel/hackathons${q}`, 600);
 export const getEvent = (slug: string) => get<EventDetail>(`/intel/hackathons/${encodeURIComponent(slug)}`, 600);
 
+export interface ConferenceDeadline {
+  kind: string;
+  label: string;
+  date: string;
+  time: string;
+  timezone: string;
+  at: string | null;
+}
+export interface Conference {
+  slug: string;
+  name: string;
+  full_name: string;
+  url: string | null;
+  city: string | null;
+  country: string | null;
+  dates: string | null;
+  starts_on: string | null;
+  deadlines: ConferenceDeadline[];
+  next_deadline: ConferenceDeadline | null;
+  topics: string[];
+  note: string;
+}
+export const getConferences = (q: string) => get<Paged<Conference> & { view: string; sources: { name: string; url: string }[] }>(`/intel/conferences${q}`, 3600);
+
 export const PHASE_TEXT: Record<string, string> = {
   upcoming: "Upcoming",
   "registration-open": "Registration open",

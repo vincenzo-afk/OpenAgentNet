@@ -24,7 +24,7 @@ from app.core.dependencies import get_db_session, require_scope
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
 
 router = APIRouter(prefix="/catalogue", tags=["catalogue"])
-DB = Annotated[AsyncSession, Depends(get_db_session)]
+DB = Annotated[AsyncSession, Depends(get_db_session, scope="function")]
 
 
 def parse_facet_params(

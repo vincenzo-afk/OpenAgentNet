@@ -126,9 +126,13 @@ export default async function ResourcePage({ params }: Props) {
         {r.publisher && (
           <p className="s-res-pub">
             by{" "}
-            <Link href={`/publishers/${publisherSlug(r.publisher)}`} className="s-link">
-              {r.publisher}
-            </Link>
+            {publisherSlug(r.publisher) ? (
+              <Link href={`/publishers/${publisherSlug(r.publisher)}`} className="s-link">
+                {r.publisher}
+              </Link>
+            ) : (
+              r.publisher
+            )}
           </p>
         )}
         <p className="s-lead">{r.summary}</p>
