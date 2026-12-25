@@ -6,6 +6,7 @@
     python -m app.catalogue update --every 60          # everything, on a schedule
     python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
     python -m app.catalogue moderator-token alice      # sign-in token for the /moderate page
+    python -m app.catalogue derive                     # work out filter facts again for saved listings
     python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
     python -m app.catalogue papers --limit 300         # recent AI papers from the arXiv API
     python -m app.catalogue citations --limit 100      # citation counts from OpenAlex
@@ -61,6 +62,13 @@ async def run_embed() -> dict:
         raise SystemExit("Set CATALOGUE_EMBEDDING_URL (e.g. http://localhost:11434/v1 for Ollama) first.")
     async with get_session_factory()() as db:
         return await semantic.embed_missing(db)
+
+
+async def run_derive() -> dict[str, int]:
+    from app.catalogue import facts
+
+    async with get_session_factory()() as db:
+        return await facts.derive_saved(db)
 
 
 async def run_refresh(limit: int, days: int, links: bool) -> dict:
@@ -153,7 +161,7 @@ async def run_gather(rounds: int) -> dict:
             await db.commit()
         return created
 
-    return {"created": await live.harvest(save, _places, rounds)}
+    return {"created": await live.harvest(save, _places, rounds) + await live.sweep(save, _places)}
 
 
 def main() -> None:
@@ -169,6 +177,7 @@ def main() -> None:
     ref.add_argument("--no-links", action="store_true")
     gat = sub.add_parser("gather", help="read ahead from every source that endless lists use")
     gat.add_argument("--rounds", type=int, default=3, help="batches per category")
+    sub.add_parser("derive", help="work out missing filter facts again for every saved listing")
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
     upd = sub.add_parser("update", help="run every source once, or keep running with --every")
     upd.add_argument("--every", type=int, metavar="MINUTES", help="repeat the fast steps this often")
@@ -204,6 +213,8 @@ def main() -> None:
         return
     if args.cmd == "embed":
         job = run_embed()
+    elif args.cmd == "derive":
+        job = run_derive()
     elif args.cmd == "seed":
         job = seed()
     elif args.cmd == "ingest":

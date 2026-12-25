@@ -18,7 +18,7 @@ import httpx
 
 from app.catalogue.connectors import _parse_dt
 from app.catalogue.identity import normalize_url, slugify
-from app.catalogue.live import _AI_WORDS, CACHE_SECONDS, Feed, Page, _json, _kept, _rows
+from app.catalogue.live import _AI_WORDS, CACHE_SECONDS, Feed, Page, _get, _json, _kept, _rows
 
 Rows = tuple[list[dict[str, Any] | None], bool]  # mapped records, whether another page follows
 
@@ -130,11 +130,11 @@ _whole: dict[str, tuple[float, Any]] = {}
 
 
 async def _all_at_once(client: httpx.AsyncClient, source: str, url: str, slim: Callable[[Any], Any] = lambda x: x,
-                       keep: float = CACHE_SECONDS) -> Any:
+                       keep: float = CACHE_SECONDS, text: bool = False) -> Any:
     """Lists that are served in one piece are fetched once and paged here. ``slim`` drops what is not needed."""
     hit = _whole.get(url)
     if hit is None or time.monotonic() - hit[0] > keep:
-        hit = _whole[url] = (time.monotonic(), slim((await _json(client, source, url, {}))[0]))
+        hit = _whole[url] = (time.monotonic(), slim((await _get(client, source, url, None)).text if text else (await _json(client, source, url, None))[0]))
     return hit[1]
 
 

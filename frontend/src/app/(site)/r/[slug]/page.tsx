@@ -90,7 +90,8 @@ export default async function ResourcePage({ params }: Props) {
     r.source === "huggingface" && r.source_id ? getPricesForHf(r.source_id) : Promise.resolve(null),
   ]);
   const board = r.attributes?.leaderboard as Board | undefined;
-  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks", "leaderboard"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+  const derived = Array.isArray(r.attributes?.derived) ? (r.attributes.derived as string[]) : [];
+  const specs = Object.entries(r.attributes).filter(([k, v]) => !["hf_id", "arxiv_ids", "base_model", "base_relation", "benchmarks", "leaderboard", "derived"].includes(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -334,11 +335,20 @@ export default async function ResourcePage({ params }: Props) {
               <dl className="s-specs">
                 {specs.map(([k, v]) => (
                   <div key={k}>
-                    <dt>{facetLabels.get(k) || k.replace(/_/g, " ")}</dt>
+                    <dt>
+                      {facetLabels.get(k) || k.replace(/_/g, " ")}
+                      {derived.includes(k) && "*"}
+                    </dt>
                     <dd>{formatValue(v)}</dd>
                   </div>
                 ))}
               </dl>
+              {derived.length > 0 && (
+                <p className="s-note">
+                  * Worked out by us from the listing&apos;s name, description, size or registry, not stated by the source as data. It can be
+                  wrong; check the official page.
+                </p>
+              )}
             </section>
           )}
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { hardwareMatch, label, type Params } from "@/lib/catalogue";
+import { hardwareMatch, label, type HardwareMatch, type Params } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
   title: "Which AI models can my computer run? — OpenAgentNet",
@@ -13,6 +13,27 @@ export const metadata: Metadata = {
 const DEVICES = ["cpu", "nvidia-gpu", "amd-gpu", "apple-silicon"];
 const TASKS = ["chat", "coding", "reasoning", "vision", "embedding", "reranking", "stt", "tts", "image-generation"];
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+
+const BEST = { fp16: "fits at full precision (16-bit)", q8: "fits at 8-bit", q4: "fits at 4-bit" };
+
+function Fits({ items }: { items: HardwareMatch["items"] }) {
+  return (
+    <ul className="s-hw-list">
+      {items.map((m) => (
+        <li key={m.slug}>
+          <Link href={`/r/${m.slug}`} className="s-link">
+            {m.name}
+          </Link>
+          <span>
+            {Number(m.attributes.parameters_b).toLocaleString()}B parameters · ~{m.estimate.q4_gb} GB at 4-bit · ~{m.estimate.fp16_gb} GB at 16-bit
+            {m.estimate.best_fit && <b> · {BEST[m.estimate.best_fit]}</b>}
+          </span>
+          <span className="s-muted">{m.license || label(m.license_class)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default async function HardwarePage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
@@ -30,13 +51,14 @@ export default async function HardwarePage({ searchParams }: { searchParams: Pro
     data = await hardwareMatch(qs);
     if (data === undefined) return <Unavailable />;
   }
+  const withRam = data?.with_ram ?? [];
 
   return (
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Hardware match</span>
         <h1>What can my machine run?</h1>
-        <p className="s-lead">Tell us your memory. We list open models that should load, with memory estimates for each.</p>
+        <p className="s-lead">Tell us your memory. We list the most capable open models that should load, largest first, with memory estimates for each.</p>
         <form action="/hardware" className="s-hw-form">
           <label>
             Device
@@ -80,22 +102,18 @@ export default async function HardwarePage({ searchParams }: { searchParams: Pro
             About {data.usable_memory_gb} GB usable · models up to ~{data.max_parameters_b}B parameters at 4-bit.
           </p>
           <p className="s-note">{data.assumptions}</p>
-          {data.items.length ? (
-            <ul className="s-hw-list">
-              {data.items.map((m) => (
-                <li key={m.slug}>
-                  <Link href={`/r/${m.slug}`} className="s-link">
-                    {m.name}
-                  </Link>
-                  <span>
-                    ~{m.estimate.q4_gb} GB at 4-bit · ~{m.estimate.fp16_gb} GB at 16-bit
-                    {m.estimate.fits_fp16 ? " (fits at full precision)" : ""}
-                  </span>
-                  <span className="s-muted">{m.license || label(m.license_class)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
+          {data.items.length > 0 && <Fits items={data.items} />}
+          {withRam.length > 0 && (
+            <>
+              <h2>Larger, using system RAM as well</h2>
+              <p className="s-note">
+                These need more than your GPU holds. Runtimes such as llama.cpp can keep part of the model in RAM (up to about{" "}
+                {data.shared_memory_gb} GB together), which works but is much slower.
+              </p>
+              <Fits items={withRam} />
+            </>
+          )}
+          {!data.items.length && !withRam.length && (
             <p className="s-empty">
               No listed model fits. Try <Link href="/explore/models">browsing all models</Link>.
             </p>

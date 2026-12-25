@@ -155,7 +155,7 @@ def test_local_api_serves_loaded_data_and_refuses_writes(local):
     found = c.get("/v1/catalogue/resources", params={"q": "coding"}).json()
     assert found["exact_total"] == 1 and [i["name"] for i in found["items"]] == ["Other-1B", "Notes-1B"]
     for slug2 in ("hf-org-notes-1b", "hf-org-other-1b"):
-        del s.resources[slug2]
+        del s.resources[slug2], s.by_category["models"][slug2]
     for tag, age in (("v1", 2), ("v2", 1)):
         s.releases[tag] = Row(id=tag, slug=slug, tag=tag, title=None, notes=None, url="https://x/" + tag, kind="release",
                               source="github", flags=[], published_at=datetime.now(UTC) - timedelta(hours=age),

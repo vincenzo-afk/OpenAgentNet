@@ -165,15 +165,19 @@ async def test_harvest_goes_on_where_it_stopped(monkeypatch):
     saved = await live.harvest(save, places, rounds=2, pause=0)
     assert ("voice", "old") in asked and ("voice", "voice+") in asked and ("rag", "") in asked
     assert places["voice"] == "voice+" and places["ui"] == "" and places["rag"] == "rag+"
-    assert saved == 2 * len(BY_SLUG) - 2  # one category ended early, one round went to the broken place
+    # one category ended early, one round went to the broken place, and models get a single round
+    assert saved == 2 * len(BY_SLUG) - 3 and asked.count(("models", "models+")) == 0
+    assert await live.harvest(save, {}, rounds=1, thin={"rag"}, pause=0) == len(BY_SLUG) + 2
+    assert await live.harvest(save, {}, rounds=1, thin={"rag"}, only_thin=True, pause=0) == 3
 
 
 @pytest.mark.asyncio
 async def test_local_store_remembers_places_and_stops_when_full(tmp_path, monkeypatch):
     from app.local import store as local
 
-    async def fake(save, places):
-        places["voice"] = "here"
+    async def fake(save, places, thin, only_thin):
+        assert "voice" in thin
+        places["voice"] = "only thin" if only_thin else "here"
         return await save([SAMPLES[0][0], SAMPLES[0][0], {"name": ""}])
 
     monkeypatch.setattr(live, "harvest", fake)
@@ -184,7 +188,12 @@ async def test_local_store_remembers_places_and_stops_when_full(tmp_path, monkey
     again.load()
     assert again.places == {"voice": "here"}
     monkeypatch.setattr(local, "MAX_GATHERED", 1)
-    assert await again.gather() == 0
+    assert await again.sweep() == 0 and again.places["voice"] == "here"
+    await again.gather()  # small categories still have room of their own
+    assert again.places["voice"] == "only thin"
+    monkeypatch.setattr(local, "KEPT_FOR_THIN", 0)
+    again.places.clear()
+    assert await again.gather() == 0 and not again.places
 
 
 def test_hack_club_events():

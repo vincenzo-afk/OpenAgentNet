@@ -25,11 +25,14 @@ export function SearchBox({
   action = "/explore",
   large = false,
   examples = false,
+  keep = "",
 }: {
   initial?: string;
   action?: string;
   large?: boolean;
   examples?: boolean;
+  /** Filters already chosen, as a query string: a new search stays inside them. */
+  keep?: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initial);
@@ -66,7 +69,11 @@ export function SearchBox({
   const go = (s?: Suggestion) => {
     setOpen(false);
     if (s) router.push(s.type === "category" ? `/explore/${s.slug}` : `/r/${s.slug}`);
-    else router.push(q.trim() ? `${action}?q=${encodeURIComponent(q.trim())}` : action);
+    else {
+      const qs = new URLSearchParams(keep);
+      if (q.trim()) qs.set("q", q.trim());
+      router.push(qs.size ? `${action}?${qs}` : action);
+    }
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -92,6 +99,9 @@ export function SearchBox({
   return (
     <div className={`s-usearch ${large ? "is-large" : ""}`}>
       <form role="search" onSubmit={onSubmit} action={action}>
+        {[...new URLSearchParams(keep)].map(([k, v], i) => (
+          <input key={i} type="hidden" name={k} value={v} />
+        ))}
         <span aria-hidden>⌕</span>
         <input
           name="q"

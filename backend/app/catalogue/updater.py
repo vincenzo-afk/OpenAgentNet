@@ -17,7 +17,7 @@ SLOW_SECONDS = 12 * 3600
 
 
 def steps() -> list[Step]:
-    from app.catalogue.__main__ import run_gather, run_ingest, run_intel, run_refresh
+    from app.catalogue.__main__ import run_derive, run_gather, run_ingest, run_intel, run_refresh
 
     def src(name: str, limit: int, fast: bool = False) -> Step:
         return (name, fast, lambda: run_ingest(name, limit))
@@ -38,6 +38,7 @@ def steps() -> list[Step]:
         src("uci-datasets", 200), src("datagov-datasets", 90),
         intel("releases", 350, True), intel("changelogs", 100), intel("citations", 200), intel("scholar", 50),
         intel("crossref", 100), ("refresh", False, lambda: run_refresh(300, 7, True)),
+        ("derive", False, run_derive),
     ]
 
 

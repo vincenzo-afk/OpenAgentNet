@@ -100,7 +100,7 @@ async def test_agent_all_still_grants_agent_scopes():
 
 # ------------------------------------------------- compare / hardware / collections
 
-from app.catalogue import extras  # noqa: E402
+from app.catalogue import extras, facts  # noqa: E402
 from app.catalogue.identity import slugify  # noqa: E402
 from app.catalogue.seed_data import SEED  # noqa: E402
 
@@ -116,8 +116,8 @@ def test_compare_rows_mark_differences():
 
 
 def test_memory_estimates_and_budget():
-    est = extras.memory_estimate(7)
-    assert est == {"q4_gb": 5.2, "fp16_gb": 15.0}
+    est = facts.memory_estimate(7)
+    assert est == {"q4_gb": 5.2, "q8_gb": 8.7, "fp16_gb": 15.0}
     assert extras.usable_memory("nvidia-gpu", 32, 8) == 8
     assert extras.usable_memory("cpu", 16, None) == 12
     assert extras.usable_memory("nvidia-gpu", 16, None) == 12  # no VRAM given: fall back to RAM

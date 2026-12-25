@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterator
@@ -19,10 +20,11 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 
-from app.catalogue import live, service
+from app.catalogue import facts, live, service
 from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
 from app.catalogue.identity import build_search_text, github_repo, slugify
 from app.catalogue.seed_data import RELATIONS, SEED
+from app.catalogue.taxonomy import BY_SLUG
 from app.intel import announcements, hackathons, leaderboard, papers, pricing, prompts, releases
 
 log = logging.getLogger("openagentnet.local")
@@ -53,7 +55,9 @@ def _decode(obj: dict[str, Any]) -> Any:
 
 
 FAST, SLOW = timedelta(hours=1), timedelta(hours=12)
-MAX_GATHERED = 40_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
+THIN = 1000  # categories with fewer listings than this are read ahead faster
+KEPT_FOR_THIN = 20_000  # room that only those categories may fill once the rest has reached the limit
+MAX_GATHERED = 160_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
 SECTIONS = ("resources", "relations", "papers", "releases", "events", "news", "prices", "prompts", "snapshots",
             "clicks", "runs", "places")
 
@@ -74,7 +78,8 @@ class Store:
         self.runs: dict[str, dict[str, Any]] = {}
         self.places: dict[str, str] = {}  # where background gathering stopped, per category
         self._index: dict[str, str] = {}
-        self._dirty = False
+        self.by_category: dict[str, dict[str, Row]] = {}
+        self._dirty = self._writing = False
 
     # ------------------------------------------------------------ saving --
     def load(self) -> None:
@@ -89,7 +94,7 @@ class Store:
             for e in self.events.values():
                 if e.format == "in-person":  # the word sources used before; the filter says "offline"
                     e.format = "offline"
-        self._index = {}
+        self._index, self.by_category = {}, {}
         for r in self.resources.values():
             if r.source == "npm" and str(r.publisher).lower() == "github actions":  # saved before this was corrected
                 r.publisher = NpmPackages.maker(r.name, None, r.repo_url)
@@ -103,8 +108,14 @@ class Store:
 
     async def save_gently(self) -> None:
         """Save in small steps, so that requests are answered while a large catalogue is written."""
-        for _ in self._saving():
-            await asyncio.sleep(0)
+        if self._writing:  # one at a time; what changed since is written by the next save
+            return
+        self._writing = True
+        try:
+            for _ in self._saving():
+                await asyncio.sleep(0)
+        finally:
+            self._writing = False
 
     def _saving(self) -> Iterator[None]:
         if not self._dirty:
@@ -123,7 +134,7 @@ class Store:
                         text = json.dumps(str(x[0])) + ": " + json.dumps(x[1], default=_encode) if keyed else json.dumps(
                             x, default=_encode)
                         f.write((", " if n else "") + text)
-                        if n % 100 == 99:
+                        if n % 25 == 24:
                             yield
                     f.write("}" if keyed else "]")
                     yield
@@ -148,6 +159,8 @@ class Store:
     def _remember(self, r: Row) -> None:
         for key in self._keys(r):
             self._index.setdefault(key, r.slug)
+        for c in r.categories:
+            self.by_category.setdefault(c, {})[r.slug] = r
 
     def upsert(self, record: dict[str, Any]) -> Row:
         """The same merge rules as ``catalogue.service.upsert``: one listing per project, first source kept."""
@@ -180,7 +193,10 @@ class Store:
                 if new not in (None, "") and (same or r.get(key) in (None, "")):
                     r[key] = new
             r.categories = list(dict.fromkeys([*r.categories, *rec["categories"]]))
-            r.attributes = {**r.attributes, **rec["attributes"]} if same else {**rec["attributes"], **r.attributes}
+            r.attributes = facts.merge(r.attributes, rec["attributes"], same)
+            r.subcategories = list(dict.fromkeys([*(r.subcategories or []), *rec["subcategories"]]))
+            if (rec.get("maintenance_status") or "unknown") != "unknown":
+                r.maintenance_status = rec["maintenance_status"]
             r.tags = sorted(set(r.tags) | set(rec["tags"]))[:30]
             r.package = {**(rec.get("package") or {}), **(r.package or {})}
             r.popularity = int(rec.get("popularity") or 0) if same else max(r.popularity, int(rec.get("popularity") or 0))
@@ -305,9 +321,10 @@ class Store:
         self._dirty = True
         return [self.papers[p["slug"]] for p in found]
 
-    async def gather(self) -> int:
+    async def gather(self, whole: bool = False) -> int:
         """Listings that scrolling would find, read ahead of time until the catalogue is large enough for one process."""
-        if len(self.resources) >= MAX_GATHERED:
+        full = len(self.resources) >= MAX_GATHERED
+        if full and (whole or len(self.resources) >= MAX_GATHERED + KEPT_FOR_THIN):
             return 0
 
         async def save(records: list[dict[str, Any]]) -> int:
@@ -317,7 +334,28 @@ class Store:
                     self.upsert(record)
             return len(self.resources) - before
 
-        return await live.harvest(save, self.places)
+        if whole:
+            return await live.sweep(save, self.places, full=lambda: len(self.resources) >= MAX_GATHERED)
+        held = Counter(c for r in self.resources.values() for c in r.categories)
+        return await live.harvest(save, self.places, thin={c for c in BY_SLUG if held[c] < THIN},
+                                  only_thin=full)
+
+    async def work_out_facts(self) -> int:
+        """Listings saved under older rules get their filter facts again, a few at a time between requests."""
+        if (self.runs.get("facts") or {}).get("version") == facts.VERSION:
+            return 0
+        rows = list(self.resources.values())
+        for n, r in enumerate(rows):
+            facts.derive(r)
+            if n % 20 == 19:
+                await asyncio.sleep(0)
+        self.runs["facts"] = {"at": now(), "version": facts.VERSION, "count": len(rows), "ok_at": now(), "error": None}
+        self._dirty = True
+        return len(rows)
+
+    async def sweep(self) -> int:
+        """Registries that can be read to the end."""
+        return await self.gather(whole=True)
 
     async def fetch_events(self) -> int:
         total, errors = 0, []
@@ -408,7 +446,7 @@ class Store:
             [("hackathons", FAST, self.fetch_events)],
             [src("smithery", 600)], [src("n8n-templates", 800)], [src("npm", 750)],
             [src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60)],
-            [("gather", FAST, self.gather)],
+            [("gather", FAST, self.gather)], [("sweep", FAST, self.sweep)],
             [src("uci-datasets", 80)], [src("datagov-datasets", 90)],
         ]
 
@@ -435,13 +473,14 @@ class Store:
 
         if not self.resources:
             await self.seed()
+        await self.work_out_facts()
         await asyncio.gather(*(lane(s) for s in self.lanes()))
         await self.save_gently()
 
     async def keep_fresh(self) -> None:
         async def autosave() -> None:
             while True:
-                await asyncio.sleep(120)
+                await asyncio.sleep(300)
                 await self.save_gently()
 
         saver = asyncio.create_task(autosave())

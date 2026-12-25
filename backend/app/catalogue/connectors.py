@@ -21,7 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import service
 from app.catalogue.identity import normalize_url, slugify
+from app.catalogue.taxonomy import BY_SLUG
 
+ACTIVE_DAYS, STALE_DAYS = 180, 730  # since the last push; the same limits as in enrich.py
 log = logging.getLogger(__name__)
 USER_AGENT = "OpenAgentNet-Catalogue/0.1 (+https://github.com/vincenzo-afk/OpenAgentNet)"
 
@@ -1103,6 +1105,23 @@ class GitHubTopics(Connector):
             raise SourceUnavailable(f"{self.name}: {len(failed)} of {len(self.topics)} topics failed: "
                                     + "; ".join(failed[:5]))
 
+    @staticmethod
+    def language(repo: dict[str, Any], category: str) -> dict[str, list[str]]:
+        """GitHub's main language, where the category has that filter (a dataset's languages are human ones)."""
+        facet = BY_SLUG[category].facet("languages") if category in BY_SLUG else None
+        name = str(repo.get("language") or "").lower()
+        if not name or not facet or not facet.options or name in ("html", "css", "jupyter notebook", "shell", "mdx"):
+            return {}
+        return {"languages": [name if name in facet.options else "other"]}
+
+    @staticmethod
+    def upkeep(pushed: Any) -> str:
+        at = _parse_dt(pushed)
+        if at is None:
+            return "unknown"
+        days = (datetime.now(UTC) - at).days
+        return "active" if days <= ACTIVE_DAYS else "maintained" if days <= STALE_DAYS else "unmaintained"
+
     @classmethod
     def map(cls, repo: dict[str, Any], topic: str, place: tuple[str, str] | None = None) -> dict[str, Any] | None:
         full = repo.get("full_name")
@@ -1124,7 +1143,8 @@ class GitHubTopics(Connector):
             "license": spdx if spdx and spdx != "noassertion" else None,
             "pricing": "unknown",
             "tags": [t for t in (repo.get("topics") or []) if t != topic][:12],
-            "attributes": {"github_stars": int(repo.get("stargazers_count") or 0)},
+            "attributes": {"github_stars": int(repo.get("stargazers_count") or 0), **cls.language(repo, category)},
+            "maintenance_status": cls.upkeep(repo.get("pushed_at")),
             "popularity": int(repo.get("stargazers_count") or 0),
             "source": "github",
             "source_id": full,

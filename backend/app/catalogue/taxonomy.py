@@ -118,7 +118,7 @@ CATEGORIES: tuple[Category, ...] = (
             ),
             Facet("parameters_b", "Parameters", "range", unit="B"),
             Facet("context_window", "Context window", "range", unit="tokens"),
-            Facet("min_vram_gb", "Minimum VRAM", "range", unit="GB"),
+            Facet("min_vram_gb", "Memory needed at 4-bit", "range", unit="GB"),
             Facet("hardware", "Runs on", "multi", ("cpu", "nvidia-gpu", "amd-gpu", "apple-silicon", "edge")),
             Facet("quantizations", "Quantization", "multi", ("gguf", "gptq", "awq", "exl2", "mlx", "int8", "fp8")),
             Facet("inference_engines", "Inference engine", "multi",
