@@ -6,8 +6,9 @@
     tasks=coding, hardware=cpu, text="best"
 
 The parser only extracts what it recognises with confidence; everything else
-stays as free text for full-text search. Callers apply the filters and fall
-back to text-only search when they over-constrain the result.
+stays as free text for full-text search. Callers apply the filters. When these
+leave less than a page of results, listings that contain the typed words follow
+the exact matches, because many listings do not state every attribute.
 """
 
 from __future__ import annotations
@@ -126,6 +127,15 @@ def _has(text: str, phrase: str) -> bool:
 
 def _remove(text: str, phrase: str) -> str:
     return re.sub(rf"(?<![\w-]){re.escape(phrase)}(?![\w-])", " ", text)
+
+
+# With fewer exact matches than this, a search also lists what matches the typed words.
+BROADEN_BELOW = 24
+
+
+def typed_words(raw: str) -> str:
+    """The words as typed, without filler such as "best" or "for"."""
+    return " ".join(w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", (raw or "").lower()) if w not in _STOP)
 
 
 def parse_query(raw: str, category: str | None = None) -> ParsedQuery:

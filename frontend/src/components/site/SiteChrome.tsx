@@ -6,11 +6,11 @@ import { ReactNode, useEffect, useState } from "react";
 
 const LINKS = [
   { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/news", label: "News", also: ["/announcements"] },
   { href: "/new", label: "New" },
   { href: "/research", label: "Research" },
   { href: "/releases", label: "Releases", also: ["/model-history"] },
   { href: "/trends", label: "Trends" },
-  { href: "/prompts", label: "Prompts" },
   { href: "/hackathons", label: "Hackathons" },
   { href: "/hub", label: "Hub", also: ["/agents/", "/share", "/collaborate", "/connect", "/dashboard"] },
 ];
@@ -34,6 +34,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
   {
     title: "Intelligence",
     links: [
+      ["/news", "AI news"],
       ["/new", "New this week"],
       ["/research", "Research papers"],
       ["/releases", "Release tracker"],

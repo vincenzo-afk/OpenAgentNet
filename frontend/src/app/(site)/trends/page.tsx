@@ -72,6 +72,59 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         options={[["models", "Models"], ["agents", "Agents"], ["mcp-servers", "MCP servers"], ["coding-agents", "Coding agents"], ["frameworks", "Frameworks"], ["local-inference", "Inference engines"], ["datasets", "Datasets"]]}
       />
 
+      {(t.hub_trending?.length ?? 0) > 0 && (
+        <section className="s-res-section">
+          <h2>Trending on Hugging Face now</h2>
+          <p className="s-muted">Ordered by Hugging Face&apos;s own trending score, read {day(t.hub_trending![0].read_on)}.</p>
+          <div className="s-itable-wrap">
+            <table className="s-itable">
+              <thead>
+                <tr><th>Name</th><th>Type</th><th>Score</th><th>Likes</th><th>Created</th></tr>
+              </thead>
+              <tbody>
+                {t.hub_trending!.map((r) => (
+                  <tr key={r.slug}>
+                    <td>
+                      <Link href={`/r/${r.slug}`}>{r.name}</Link> <span className="s-muted">{r.publisher}</span>
+                    </td>
+                    <td>{r.resource_type}</td>
+                    <td>{r.score.toLocaleString("en-GB")}</td>
+                    <td>{r.likes?.toLocaleString("en-GB") ?? "—"}</td>
+                    <td className="s-muted">{day(r.released_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {(t.breakout_repositories?.length ?? 0) > 0 && (
+        <section className="s-res-section">
+          <h2>New repositories climbing fastest</h2>
+          <p className="s-muted">Created on GitHub in the last 30 days, by average stars per day since creation.</p>
+          <div className="s-itable-wrap">
+            <table className="s-itable">
+              <thead>
+                <tr><th>Repository</th><th>Stars per day</th><th>Stars</th><th>Age</th></tr>
+              </thead>
+              <tbody>
+                {t.breakout_repositories!.map((r) => (
+                  <tr key={r.slug}>
+                    <td>
+                      <Link href={`/r/${r.slug}`}>{r.name}</Link> <span className="s-muted">{r.resource_type.replace(/-/g, " ")}</span>
+                    </td>
+                    <td>{r.stars_per_day.toLocaleString("en-GB")}</td>
+                    <td>{r.stars.toLocaleString("en-GB")}</td>
+                    <td className="s-muted">{r.age_days} day{r.age_days === 1 ? "" : "s"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="s-res-section">
         <h2>Rising: popularity growth</h2>
         {rising.length ? (
@@ -152,7 +205,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
             </tbody>
           </table>
         ) : (
-          <p className="s-empty">No papers loaded yet.</p>
+          <p className="s-empty">Not enough papers loaded yet to compare this window with the one before it.</p>
         )}
       </section>
 

@@ -3,6 +3,7 @@
     python -m app.catalogue seed                       # load the editorial starter set
     python -m app.catalogue ingest huggingface --limit 200
     python -m app.catalogue ingest mcp-registry --limit 500
+    python -m app.catalogue update --every 60          # everything, on a schedule
     python -m app.catalogue refresh --limit 100        # GitHub/PyPI/npm metadata + link checks
     python -m app.catalogue moderator-token alice      # sign-in token for the /moderate page
     python -m app.catalogue embed                      # meaning-based search (needs CATALOGUE_EMBEDDING_URL)
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 from datetime import timedelta
 
 from app.catalogue import service
@@ -140,6 +142,8 @@ def main() -> None:
     ref.add_argument("--older-than-days", type=int, default=7)
     ref.add_argument("--no-links", action="store_true")
     sub.add_parser("embed", help="compute embeddings for meaning-based search")
+    upd = sub.add_parser("update", help="run every source once, or keep running with --every")
+    upd.add_argument("--every", type=int, metavar="MINUTES", help="repeat the fast steps this often")
     sub.add_parser("vapid-keys", help="generate keys for browser push notifications")
     mod = sub.add_parser("moderator-token", help="issue a catalogue:moderate token (needs the server's signing key)")
     mod.add_argument("name")
@@ -160,6 +164,12 @@ def main() -> None:
         from app.core.security import create_access_token
 
         print(create_access_token(subject=f"moderator:{args.name}", scopes=["catalogue:moderate"]))
+        return
+    if args.cmd == "update":
+        from app.catalogue import updater
+
+        logging.basicConfig(level=logging.INFO)
+        print(json.dumps(asyncio.run(updater.run(args.every)), indent=2, default=str))
         return
     if args.cmd == "embed":
         job = run_embed()

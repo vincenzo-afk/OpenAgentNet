@@ -21,6 +21,7 @@ export function popularityText(r: Card): string | null {
   const stars = Number(r.attributes?.github_stars);
   const unit: Record<string, string> = {
     huggingface: "downloads",
+    "huggingface-datasets": "downloads",
     npm: "downloads / month",
     smithery: "uses",
     "n8n-templates": "views",

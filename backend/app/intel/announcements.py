@@ -34,7 +34,38 @@ FEEDS: dict[str, str] = {
     "GitHub": "https://github.blog/feed/",
     "Ollama": "https://ollama.com/blog/rss.xml",
     "Qwen": "https://qwenlm.github.io/blog/index.xml",
+    "Google Research": "https://research.google/blog/rss/",
+    "Microsoft Research": "https://www.microsoft.com/en-us/research/feed/",
+    "Apple ML Research": "https://machinelearning.apple.com/rss.xml",
+    "Ai2": "https://allenai.org/rss.xml",
+    "EleutherAI": "https://blog.eleuther.ai/index.xml",
+    "BAIR": "https://bair.berkeley.edu/blog/feed.xml",
+    "PyTorch": "https://pytorch.org/feed/",
+    "TensorFlow": "https://blog.tensorflow.org/feeds/posts/default",
+    "NVIDIA Developer": "https://developer.nvidia.com/blog/feed/",
+    "Model Context Protocol": "https://blog.modelcontextprotocol.io/index.xml",
+    "Together AI": "https://www.together.ai/blog/rss.xml",
+    "Replicate": "https://replicate.com/blog/rss",
+    "ElevenLabs": "https://elevenlabs.io/blog/rss.xml",
+    "Qdrant": "https://qdrant.tech/blog/index.xml",
+    "Weaviate": "https://weaviate.io/blog/rss.xml",
+    "Cloudflare": "https://blog.cloudflare.com/tag/ai/rss/",
 }
+# Independent reporting on AI: headline and link only, always labelled as press rather than as an announcement.
+PRESS: dict[str, str] = {
+    "TechCrunch": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "The Verge": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "Ars Technica": "https://arstechnica.com/ai/feed/",
+    "Wired": "https://www.wired.com/feed/tag/ai/latest/rss",
+    "MIT Technology Review": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    "MIT News": "https://news.mit.edu/rss/topic/artificial-intelligence2",
+    "The Decoder": "https://the-decoder.com/feed/",
+    "The Guardian": "https://www.theguardian.com/technology/artificialintelligenceai/rss",
+    "The Register": "https://www.theregister.com/software/ai_ml/headlines.atom",
+    "IEEE Spectrum": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+    "Simon Willison": "https://simonwillison.net/tags/ai.atom",
+}
+ALL_FEEDS = {**FEEDS, **PRESS}
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 
@@ -78,7 +109,7 @@ def parse_feed(xml_text: str, limit: int = 30) -> list[dict[str, Any]]:
 async def refresh(db: AsyncSession, client: httpx.AsyncClient | None = None, delay: float = 0.5) -> dict[str, Any]:
     client = client or httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     new, errors = 0, []
-    for publisher, url in FEEDS.items():
+    for publisher, url in ALL_FEEDS.items():
         try:
             resp = await client.get(url)
             resp.raise_for_status()
@@ -91,20 +122,23 @@ async def refresh(db: AsyncSession, client: httpx.AsyncClient | None = None, del
             new += (await db.execute(stmt)).rowcount or 0
         await asyncio.sleep(delay)
     await db.commit()
-    return {"feeds": len(FEEDS), "new": new, "errors": errors}
+    return {"feeds": len(ALL_FEEDS), "new": new, "errors": errors}
 
 
 def row(a: A) -> dict[str, Any]:
     return {"publisher": a.publisher, "title": a.title, "url": a.url, "feed_url": a.feed_url,
+            "kind": "press" if a.publisher in PRESS else "official",
             "published_at": a.published_at.isoformat() if a.published_at else None,
             "discovered_at": a.discovered_at.isoformat()}
 
 
-async def recent(db: AsyncSession, *, publisher: str | None = None, q: str = "", page: int = 1,
-                 per_page: int = 40) -> dict[str, Any]:
+async def recent(db: AsyncSession, *, publisher: str | None = None, kind: str | None = None, q: str = "",
+                 page: int = 1, per_page: int = 40) -> dict[str, Any]:
     conds = []
     if publisher:
         conds.append(func.lower(A.publisher) == publisher.lower())
+    if kind:
+        conds.append(A.publisher.in_(list(PRESS)) if kind == "press" else A.publisher.not_in(list(PRESS)))
     if q:
         conds.append(A.title.ilike(f"%{q}%"))
     when = func.coalesce(A.published_at, A.discovered_at)
@@ -112,7 +146,7 @@ async def recent(db: AsyncSession, *, publisher: str | None = None, q: str = "",
     rows = (await db.execute(select(A).where(*conds).order_by(when.desc())
                              .offset((page - 1) * per_page).limit(per_page))).scalars().all()
     return {"items": [row(a) for a in rows], "total": int(total), "page": page, "per_page": per_page,
-            "publishers": sorted(FEEDS)}
+            "publishers": sorted(PRESS if kind == "press" else FEEDS if kind == "official" else ALL_FEEDS)}
 
 
 async def since(db: AsyncSession, publishers: list[str], when: datetime, limit: int = 20) -> list[dict[str, Any]]:

@@ -100,6 +100,7 @@ export interface SearchResult {
     ranges: Record<string, [number | null, number | null]>;
   };
   relaxed: boolean;
+  exact_total?: number;
   total: number;
   page: number;
   per_page: number;

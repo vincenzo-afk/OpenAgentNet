@@ -111,13 +111,22 @@ pnpm dev
 
 The dashboard uses the API base URL configured by `NEXT_PUBLIC_API_BASE_URL`, `API_BASE_URL`, or its local default of `http://localhost:8000/v1`.
 
+#### See the website on live data without a database
+
+```bash
+cd backend && python -m app.local        # live read-only API on port 8000; the first load takes a few minutes
+cd frontend && pnpm build && pnpm start  # http://localhost:3000
+```
+
+For a deployed site, keep the catalogue current with `python -m app.catalogue update --every 60`.
+
 ### 5. Share an agent
 
 Open `http://localhost:3000` for the public site:
 
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
-- **AI ecosystem pages**: `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/security` lists failed security checks. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
+- **AI ecosystem pages**: `/news` (labs' own posts and independent press), `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/security` lists failed security checks. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **`/moderate`**: the moderation console for submissions, prompts and events.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).

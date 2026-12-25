@@ -14,7 +14,7 @@ type Props = { searchParams: Promise<Search> };
 
 export default async function AnnouncementsPage({ searchParams }: Props) {
   const params = await searchParams;
-  const data = await getAnnouncements(params);
+  const data = await getAnnouncements(params, "official");
   if (!data) return <Unavailable />;
   const publisher = first(params.publisher);
   return (

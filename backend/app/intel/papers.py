@@ -10,6 +10,7 @@ the abstract shown is the authors' own.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -27,6 +28,7 @@ from app.catalogue.identity import normalize_url
 from app.models.catalogue import CatalogueResource
 from app.models.intel import ResearchPaper
 
+log = logging.getLogger(__name__)
 ARXIV_API = "https://export.arxiv.org/api/query"
 OPENALEX_API = "https://api.openalex.org/works"
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -152,24 +154,21 @@ class ArxivConnector:
         self.delay = delay
 
     async def fetch(self, categories: tuple[str, ...] = DEFAULT_ARXIV_CATEGORIES, limit: int = 200,
-                    query: str | None = None) -> list[dict[str, Any]]:
+                    query: str | None = None, page_size: int = 100) -> list[dict[str, Any]]:
         search = " OR ".join(f"cat:{c}" for c in categories)
         if query:
             search = f"({search}) AND all:{query}"
         papers: list[dict[str, Any]] = []
-        start, page = 0, min(100, limit)
+        start, page = 0, min(page_size, limit)
         while start < limit:
             try:
-                resp = await self.client.get(ARXIV_API, params={
-                    "search_query": search, "sortBy": "submittedDate", "sortOrder": "descending",
-                    "start": start, "max_results": page,
-                })
-            except httpx.HTTPError as exc:
-                raise SourceUnavailable(f"arxiv: {exc.__class__.__name__}") from exc
-            if resp.status_code == 429 or resp.status_code >= 500:
-                raise SourceUnavailable(f"arxiv: HTTP {resp.status_code}")
-            if resp.status_code >= 400:
-                raise SourceUnavailable(f"arxiv: HTTP {resp.status_code}")
+                resp = await self._page({"search_query": search, "sortBy": "submittedDate", "sortOrder": "descending",
+                                         "start": start, "max_results": page})
+            except SourceUnavailable as exc:
+                if not papers:
+                    raise
+                log.warning("%s after %d papers; keeping those", exc, len(papers))
+                break
             batch = parse_arxiv(resp.text)
             papers.extend(batch)
             if len(batch) < page:
@@ -177,6 +176,22 @@ class ArxivConnector:
             start += page
             await asyncio.sleep(self.delay)
         return papers[:limit]
+
+
+    async def _page(self, params: dict[str, Any]) -> httpx.Response:
+        """One result page. arXiv often answers 5xx on deep pages and recovers a few seconds later."""
+        for attempt in (1, 2, 3):
+            try:
+                resp = await self.client.get(ARXIV_API, params=params)
+                error = f"HTTP {resp.status_code}" if resp.status_code >= 400 else None
+            except httpx.HTTPError as exc:
+                resp, error = None, exc.__class__.__name__
+            if error is None:
+                return resp
+            if attempt == 3 or (resp is not None and resp.status_code < 500):
+                break
+            await asyncio.sleep(self.delay * 2 * attempt)
+        raise SourceUnavailable(f"arxiv: {error}")
 
 
 def _search_text(p: dict[str, Any]) -> str:

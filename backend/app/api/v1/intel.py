@@ -82,10 +82,10 @@ async def list_releases(
     db: DB, days: Annotated[int, Query(ge=1, le=365)] = 30, category: str | None = None,
     flag: Literal["breaking", "security", "deprecation", "migration"] | None = None,
     prereleases: bool = False, publisher: str | None = None,
-    slugs: Annotated[str | None, Query(max_length=4000)] = None, page: Page = 1,
+    slugs: Annotated[str | None, Query(max_length=4000)] = None, latest: bool = False, page: Page = 1,
 ) -> dict[str, Any]:
     return await releases.recent(db, days=days, category=category, flag=flag, include_prereleases=prereleases,
-                                 publisher=publisher, slugs=slugs.split(",") if slugs else None, page=page)
+                                 publisher=publisher, slugs=slugs.split(",") if slugs else None, latest=latest, page=page)
 
 
 @router.get("/releases/compare")
@@ -542,8 +542,9 @@ async def prices_for_hf(hf_id: str, db: DB) -> dict[str, Any]:
 
 # ----------------------------------------------------------- announcements --
 @router.get("/announcements")
-async def list_announcements(db: DB, publisher: str | None = None, q: Annotated[str, Query(max_length=200)] = "",
+async def list_announcements(db: DB, publisher: str | None = None,
+                             kind: Literal["official", "press"] | None = None, q: Annotated[str, Query(max_length=200)] = "",
                              page: Page = 1) -> dict[str, Any]:
     from app.intel import announcements
 
-    return await announcements.recent(db, publisher=publisher, q=q, page=page)
+    return await announcements.recent(db, publisher=publisher, kind=kind, q=q, page=page)

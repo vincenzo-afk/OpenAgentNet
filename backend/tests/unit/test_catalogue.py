@@ -157,6 +157,8 @@ class _Res:
     def scalar(self):
         return self.value
 
+    scalar_one = scalar
+
     def scalars(self):
         return self
 
@@ -202,7 +204,7 @@ def _resource(**kw):
 
 @pytest.mark.asyncio
 async def test_search_builds_valid_postgres_sql_with_facets():
-    db = _CompilingDB(totals=[2], rows=[_resource()])
+    db = _CompilingDB(totals=[2, 2], rows=[_resource()])
     out = await service.search(
         db, q="3B coding models on cpu", filters={"pricing": ["free"]}, with_facets=True
     )
@@ -220,6 +222,26 @@ async def test_search_relaxes_to_plain_text_when_filters_match_nothing():
     out = await service.search(db, q="3B coding models on cpu")
     assert out["relaxed"] is True and out["total"] == 4
     assert "websearch_to_tsquery" in db.sql[-2] and "similarity" in db.sql[-2]
+
+
+@pytest.mark.asyncio
+async def test_few_exact_matches_are_followed_by_word_matches():
+    db = _CompilingDB(totals=[6, 90])
+    out = await service.search(db, q="coding", filters={"pricing": ["free"]})
+    assert out["exact_total"] == 6 and out["total"] == 90 and not out["relaxed"]
+    assert " OR " in db.sql[1] and "websearch_to_tsquery" in db.sql[1]
+    assert "CASE WHEN" in db.sql[-1].split("ORDER BY")[1]  # exact matches first
+    db = _CompilingDB(totals=[60])
+    assert (await service.search(db, q="coding"))["total"] == 60 and "websearch" not in db.sql[-1]
+
+
+@pytest.mark.asyncio
+async def test_latest_releases_keep_one_per_project():
+    from app.intel import releases
+
+    db = _CompilingDB(totals=[0])
+    await releases.recent(db, latest=True)
+    assert "DISTINCT ON" in db.sql[-1]
 
 
 @pytest.mark.asyncio
@@ -327,6 +349,10 @@ async def test_ingest_isolates_bad_records_and_stops_on_rate_limit(monkeypatch):
     async def fake_upsert(_db, record):
         return None, next(actions)
 
+    async def no_wait(_seconds):
+        return None
+
+    monkeypatch.setattr("app.catalogue.connectors.asyncio.sleep", no_wait)
     monkeypatch.setattr(service, "upsert", fake_upsert)
     client = httpx.AsyncClient(
         transport=httpx.MockTransport(handler), headers={"User-Agent": "OpenAgentNet-Catalogue/test"}

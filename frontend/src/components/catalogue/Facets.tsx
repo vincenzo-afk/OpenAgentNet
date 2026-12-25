@@ -162,6 +162,12 @@ export function Interpretation({ result, base, q }: { result: SearchResult; base
           )}
           {parts.length > 0 && <> with {parts.join(" · ")}</>}
           {query.text && <> for “{query.text}”</>}.{" "}
+          {result.exact_total !== undefined && result.exact_total < result.total && (
+            <>
+              {result.exact_total} {result.exact_total === 1 ? "listing matches" : "listings match"} every detail; the
+              rest contain your words.{" "}
+            </>
+          )}
           <Link href={`${base}?q=${encodeURIComponent(q)}&understand=false`} rel="nofollow">
             Search the exact words instead
           </Link>

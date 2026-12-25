@@ -91,7 +91,7 @@ All read endpoints are public and rate-limited (240/min per IP; submissions
 |---|---|
 | `GET /v1/catalogue/categories` | All categories with counts |
 | `GET /v1/catalogue/categories/{slug}` | One category with its filters |
-| `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false` |
+| `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false`. When fewer than 24 listings match every detail (`exact_total`), listings containing the typed words follow them |
 | `GET /v1/catalogue/resources/{slug}` | Full resource page data |
 | `GET /v1/catalogue/suggest?q=` | Autocomplete (categories and resources) |
 | `GET /v1/catalogue/interpret?q=` | How a request is turned into filters |
@@ -355,6 +355,33 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 - Connector `datagov-datasets` reads US government datasets from the new `catalog.data.gov/search` API (the old CKAN
   `/api/3/action` paths no longer exist). Only an explicit public-domain or CC0 licence URL becomes a licence; any other
   stated licence URL is kept in the attributes and the licence stays unknown.
+
+## Live data, news and keeping it current
+
+**Scheduled updates.** `python -m app.catalogue update --every 60` keeps running. News, prices, trending models and
+datasets, recent MCP servers, new papers, releases and hackathons are read on every pass; the large lists twice a day.
+Without `--every` each step runs once. A source that fails is reported and does not stop the others. The development
+compose file and the Kubernetes manifest both run it as `catalogue-updater`.
+
+**Run the website without a database.** `python -m app.local` serves the read API on port 8000 from an in-memory store
+filled by the same connectors, saved to `backend/.local-data/`. It contains no sample data. The first load takes several
+minutes and pages fill as it goes; `GET /v1/status` shows each source, its count and any error. It is read-only:
+submissions, accounts and network agents need the full backend.
+
+**Sources added.** `huggingface-trending` and `huggingface-datasets-trending` (the Hub's own trending order),
+`mcp-registry-recent` (published or updated in the last 7 days), `github-new` (repositories created in the last 30 days
+with at least 10 stars), and GitHub topics for more of the categories. Parameter counts come from the safetensors
+header the Hub reports, and only for unquantized weights.
+
+**News.** `/news` lists headlines and links from official blogs (`FEEDS`) and independent press (`PRESS`), always
+labelled as one or the other. `GET /v1/intel/announcements?kind=official|press`. `/announcements` shows official posts.
+
+**Releases.** Without `GITHUB_TOKEN`, releases come from each repository's public `releases.atom`. Its date is the entry's
+last update, prereleases are recognised by their tag (`-rc`, `-beta`...), and entries without notes are left out because
+they may be plain tags.
+
+**Trends.** Two lists need no history: the Hub's trending score (dated, used for two days at most) and new repositories by
+average stars per day since creation. Growth over a window still needs two measurements that far apart.
 
 ## Not built yet
 

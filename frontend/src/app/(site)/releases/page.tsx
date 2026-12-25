@@ -15,16 +15,16 @@ type Props = { searchParams: Promise<Search> };
 export default async function ReleasesPage({ searchParams }: Props) {
   const params = await searchParams;
   const days = first(params.days) || "30";
-  const data = await getReleases(qs(params, ["category", "flag", "prereleases", "publisher", "page"], { days }));
+  const data = await getReleases(qs(params, ["category", "flag", "prereleases", "publisher", "page"], { days, latest: first(params.every) === "true" ? undefined : "true" }));
   if (!data) return <Unavailable />;
   const p = { ...params, days };
   return (
     <div className="s-page">
       <section className="s-page-head">
         <span className="s-eyebrow">Releases</span>
-        <h1>Every published release.</h1>
+        <h1>What just shipped.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} releases in the last {data.days} days, read from GitHub Releases, changelog files and package
+          {data.total.toLocaleString()} {first(params.every) === "true" ? "releases" : "projects with a release"} in the last {data.days} days, read from GitHub Releases, changelog files and package
           registries of listings in the catalogue. Only published releases count: commits and bare tags are never reported as releases. Flags such as
           &quot;breaking changes&quot; come from the wording of the release notes, not from our own analysis.
         </p>
@@ -53,6 +53,7 @@ export default async function ReleasesPage({ searchParams }: Props) {
         allLabel="Any notes"
         options={[["breaking", "Breaking changes"], ["security", "Security"], ["deprecation", "Deprecations"], ["migration", "Migration"]]}
       />
+      <Chips base="/releases" params={p} name="every" allLabel="Latest per project" options={[["true", "Every release"]]} />
       <Chips base="/releases" params={p} name="prereleases" allLabel="Stable only" options={[["true", "Include pre-releases"]]} />
       {data.items.length ? (
         <ul className="s-feed">

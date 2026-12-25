@@ -155,6 +155,42 @@ async def emerging_families(db: AsyncSession, days: int, limit: int = 10) -> lis
     return [{"base_model": r.base, "new_derivatives": int(r.n)} for r in (await db.execute(q)).all()]
 
 
+async def hub_trending(db: AsyncSession, *, category: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    """Models and datasets by Hugging Face's own trending score, only where it was read in the last two days."""
+    score = R.attributes["trending_score"].as_integer()
+    conds = [R.hidden.is_(False), R.attributes["trending_on"].astext >= (_now() - timedelta(days=2)).date().isoformat()]
+    if category:
+        conds.append(R.categories.any(category))
+    rows = (await db.execute(select(R).where(and_(*conds)).order_by(score.desc()).limit(limit))).scalars().all()
+    return [hub_row(r) for r in rows]
+
+
+def hub_row(r: R) -> dict[str, Any]:
+    a = r.attributes or {}
+    return {"slug": r.slug, "name": r.name, "resource_type": r.resource_type, "publisher": r.publisher,
+            "score": a.get("trending_score"), "read_on": a.get("trending_on"), "likes": a.get("likes"),
+            "released_at": r.released_at.isoformat() if r.released_at else None}
+
+
+def breakout_row(r: R, now: datetime) -> dict[str, Any]:
+    stars = int((r.attributes or {}).get("github_stars") or 0)
+    age = max(1, (now - r.released_at).days)
+    return {"slug": r.slug, "name": r.name, "resource_type": r.resource_type, "publisher": r.publisher,
+            "summary": r.summary, "stars": stars, "age_days": age, "stars_per_day": round(stars / age, 1),
+            "created_at": r.released_at.isoformat()}
+
+
+async def breakout_repositories(db: AsyncSession, *, days: int = 30, category: str | None = None,
+                                limit: int = 20) -> list[dict[str, Any]]:
+    """Repositories created in the window, by stars gained per day since creation (they started from zero)."""
+    now = _now()
+    conds = [R.hidden.is_(False), R.source == "github", R.released_at >= now - timedelta(days=days)]
+    if category:
+        conds.append(R.categories.any(category))
+    rows = (await db.execute(select(R).where(and_(*conds)).limit(1000))).scalars().all()
+    return sorted((breakout_row(r, now) for r in rows), key=lambda x: -x["stars_per_day"])[:limit]
+
+
 async def overview(db: AsyncSession, *, days: int = 7, category: str | None = None) -> dict[str, Any]:
     coverage = (await db.execute(
         select(S.metric, func.count(func.distinct(S.resource_id)), func.min(S.taken_at)).group_by(S.metric)
@@ -170,6 +206,8 @@ async def overview(db: AsyncSession, *, days: int = 7, category: str | None = No
                      for m, n, first in coverage],
         "rising": {k: v for k, v in movers.items() if v},
         "falling": {k: v for k, v in falling.items() if v},
+        "hub_trending": await hub_trending(db, category=category),
+        "breakout_repositories": await breakout_repositories(db, category=category),
         "release_activity": await release_activity(db, days, category=category),
         "research_topics": await research_topics(db, max(days, 7)),
         "platform_engagement": await engagement(db, days),

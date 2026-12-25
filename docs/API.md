@@ -532,9 +532,12 @@ more live under `/v1/catalogue`. See [CATALOGUE.md](CATALOGUE.md#api).
 ## Ecosystem intelligence
 
 Read-only endpoints for papers, releases, trends, prompts, hackathons, prices and announcements are under `/v1/intel`.
+`GET /v1/intel/releases?latest=true` returns only the newest release of each project.
 Community submissions are under `/v1/intel/submit/...` and are rate-limited per IP. They include prompts, events,
 reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in links. Account endpoints
 (`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
 Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
 
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
+
+News: `GET /v1/intel/announcements?kind=official|press&publisher=&q=&page=`.
