@@ -32,7 +32,7 @@ from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
-from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS
+from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS, COMMON_FACETS
 from app.core.rate_limit import SecurityHeadersMiddleware
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
 from app.profiles.stores import FileStore
@@ -179,10 +179,12 @@ def _match(parsed: ParsedQuery, subcategory: str | None,
     return out
 
 
-def _facet_counts(category: str, rows: list[Row], near: dict[str, list[Row]]) -> tuple[dict, dict]:
+def _facet_counts(category: str | None, rows: list[Row], near: dict[str, list[Row]]) -> tuple[dict, dict]:
     """How many listings each filter option and topic would show. One pass, as a category can hold 50,000 listings."""
-    keys = [f.key for f in BY_SLUG[category].all_facets if f.type != "range"]
+    known = BY_SLUG[category].all_facets if category else COMMON_FACETS
+    keys, ranges = [f.key for f in known if f.type != "range"], [f.key for f in known if f.type == "range"]
     counts: dict[str, dict[Any, int]] = {k: {} for k in (*keys, "subcategory")}
+    stated = dict.fromkeys(ranges, 0)  # a number can only be asked for where it is known
     columns = [k for k in keys if k in COLUMN_FACETS]
 
     def add(key: str, value: Any) -> None:
@@ -196,14 +198,17 @@ def _facet_counts(category: str, rows: list[Row], near: dict[str, list[Row]]) ->
         for k in columns:
             add(k, r[k])
         for k, v in r["attributes"].items():
-            if k in counts and k not in COLUMN_FACETS:
+            if k in stated:
+                stated[k] += isinstance(v, (int, float)) and not isinstance(v, bool)
+            elif k in counts and k not in COLUMN_FACETS:
                 add(k, v)
         add("subcategory", r["subcategories"] or [])
     for key, missed in near.items():  # those that miss only because of this filter: what its other options would add
         if key in counts:
             for r in missed:
                 add(key, (r["subcategories"] or []) if key == "subcategory" else r[key] if key in COLUMN_FACETS else r["attributes"].get(key))
-    return {k: counts[k] for k in keys}, counts["subcategory"]
+    kinds = {} if category else {"category": dict(Counter(c for r in rows for c in r["categories"] or ()))}
+    return {**kinds, **{k: counts[k] for k in keys}, **{k: {"stated": n} for k, n in stated.items()}}, counts["subcategory"]
 
 
 def _counts() -> Counter:
@@ -278,7 +283,7 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
     result = {**out, "items": [card(r) for r in out["items"]], "query": parsed.to_dict(), "relaxed": relaxed,
               "exact_total": exact_total,
               "semantic": False}
-    if facets and parsed.category:
+    if facets:
         result["facets"], result["subcategories"] = _facet_counts(parsed.category, [r for _, r in rows], near)
     return result
 

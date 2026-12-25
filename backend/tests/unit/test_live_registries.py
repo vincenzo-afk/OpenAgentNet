@@ -181,6 +181,7 @@ async def test_local_store_remembers_places_and_stops_when_full(tmp_path, monkey
         return await save([SAMPLES[0][0], SAMPLES[0][0], {"name": ""}])
 
     monkeypatch.setattr(live, "harvest", fake)
+    monkeypatch.setattr(live, "FIRST_PAGES", 0)  # otherwise a sweep would read the real sources
     s = local.Store(tmp_path / "c.json")
     assert await s.gather() == 1
     s.save()

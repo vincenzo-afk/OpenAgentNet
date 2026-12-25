@@ -36,8 +36,8 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
         keep={["q", "sort"]}
         filters={
           <>
-            <Chips base={base} params={params} name="category" label="Kind" options={(arena?.categories || []).filter((c) => c.benchmarks).map((c) => [c.slug, c.name])} />
-            <ModelFilters base={base} params={params} makers={data.makers} />
+            <Chips base={base} params={params} name="category" label="Kind" options={(arena?.categories || []).filter((c) => c.benchmarks).map((c) => [c.slug, c.name, data.counts ? (data.counts.category?.[c.slug] ?? 0) : undefined])} />
+            <ModelFilters base={base} params={params} makers={data.makers} counts={data.counts} />
           </>
         }
       >

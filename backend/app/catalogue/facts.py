@@ -15,7 +15,7 @@ from typing import Any
 from app.catalogue.identity import slugify
 from app.catalogue.taxonomy import BY_SLUG, Facet
 
-VERSION = 3  # raise it when the rules change: saved listings are then read again
+VERSION = 5  # raise it when the rules change: saved listings are then read again
 
 # ---------------------------------------------------------- what belongs --
 # In package registries an "agent" is just as often a monitoring daemon, a build runner or a browser's user agent.
@@ -39,7 +39,7 @@ def shelves(rec: dict[str, Any]) -> list[str]:
 # Every source counts something else. One star says more than one download, and one download more than one image
 # pull, which build servers repeat all day. Lists that mix sources are ordered by the count divided by this.
 COUNTS_PER_STAR = {"docker-hub": 5000, "agentverse": 100, "virtuals": 20, "homebrew": 100, "flathub": 20, "gnome-extensions": 20,
-                   "unraid": 5000, "modelscope-skills": 500, "modelscope-agents": 50, "elg": 20, **dict.fromkeys(
+                   "unraid": 5000, "modelscope-skills": 500, "modelscope-agents": 50, "modelscope": 50, "modelscope-datasets": 50, "langchain-packages": 500, "qgis": 100, "elg": 20, **dict.fromkeys(
     ("npm", "pypi", "packagist", "hex", "rubygems", "nuget", "conda-forge", "crates"), 500)}
 
 
@@ -85,6 +85,15 @@ MODEL_TOPICS = {
     "feature-extraction": "embedding", "text-ranking": "reranking", "translation": "translation",
     "text-classification": "classification-and-extraction", "any-to-any": "multimodal",
 }
+
+
+# Jobs that the hubs have no label for, read from the name, the description and the tags.
+MODEL_WORDS = {"mathematics": re.compile(r"(?<![a-z])math(s|ematic\w*)?(?![a-z])|theorem|(?<![a-z])prover(?![a-z])"), "ocr": re.compile(r"(?<![a-z])ocr(?![a-z])"),
+               "document-understanding": re.compile(r"(?<![a-z])doc(ument)?s?[- _]?(vqa|understanding|layout|pars(er|ing)|question)|layoutlm|(?<![a-z])donut(?![a-z])")}
+TOPIC_TASKS = {"large-language-models": "chat", "small-language-models": "chat", "vision-language-models": "vision", "image-generation": "image-generation",
+               "video-generation": "video-generation", "text-to-speech": "tts", "speech-to-text": "stt", "embedding": "embedding", "reranking": "reranking",
+               "coding": "coding", "reasoning": "reasoning", "mathematics": "math", "ocr": "ocr", "classification-and-extraction": "classification",
+               "translation": "translation", "time-series-and-forecasting": "forecasting"}
 
 
 def _model(name: str, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -221,6 +230,30 @@ def _rules(category: str) -> tuple[list[tuple[Facet, Any]], list[tuple[str, re.P
                 topics.append((slugify(name), re.compile(pattern)))
     return facets, topics
 
+# Sources write a human language as a two-letter code, a three-letter code or a name. One spelling of each is kept.
+TONGUES = {word: words.split()[0] for words in (
+    "en eng english", "es spa spanish castilian", "de deu ger german", "fr fra fre french", "zh zho chi cmn chinese mandarin mandarin-chinese",
+    "ar ara arb arabic standard-arabic", "cs ces cze czech", "ja jpn japanese", "ko kor korean", "pt por portuguese", "ru rus russian", "it ita italian",
+    "nl nld dut dutch flemish", "pl pol polish", "tr tur turkish", "hi hin hindi", "bn ben bengali bangla", "el ell gre greek modern-greek", "ga gle irish",
+    "eu eus baq basque", "cy cym wel welsh", "fi fin finnish", "sl slv slovenian slovene", "bg bul bulgarian", "id ind indonesian", "fa fas per pes persian farsi",
+    "af afr afrikaans", "am amh amharic", "as asm assamese", "ca cat catalan valencian", "da dan danish", "he heb hebrew", "hu hun hungarian",
+    "sq sqi alb albanian", "et est ekk estonian", "sv swe swedish", "lv lav lvs latvian", "az aze azerbaijani", "be bel belarusian", "hr hrv croatian",
+    "vi vie vietnamese", "sk slk slo slovak", "bs bos bosnian", "gu guj gujarati", "mk mkd mac macedonian", "lt lit lithuanian", "gl glg galician",
+    "ro ron rum romanian moldavian", "th tha thai", "uk ukr ukrainian", "mt mlt maltese", "ta tam tamil", "te tel telugu", "mr mar marathi", "ml mal malayalam",
+    "kn kan kannada", "pa pan punjabi panjabi", "ur urd urdu", "ne nep npi nepali", "si sin sinhala", "sr srp serbian", "is isl ice icelandic",
+    "no nor norwegian", "nb nob norwegian-bokmål", "nn nno norwegian-nynorsk", "sw swa swh swahili", "ha hau hausa", "yo yor yoruba", "ig ibo igbo", "zu zul zulu",
+    "xh xho xhosa", "so som somali", "ms msa may zsm malay", "tl tgl tagalog", "my mya bur burmese", "km khm khmer", "lo lao", "ka kat geo georgian",
+    "hy hye arm armenian", "kk kaz kazakh", "uz uzb uzn uzbek", "mn mon khk mongolian", "eo epo esperanto", "la lat latin", "lb ltz luxembourgish",
+    "fo fao faroese", "mi mri mao maori", "or ori ory odia oriya", "sa san sanskrit", "ps pus pashto", "ku kur kurdish", "ba bak bashkir", "tt tat tatar",
+    "br bre breton", "jv jav javanese", "su sun sundanese", "ak aka akan", "bm bam bambara", "rw kin kinyarwanda", "bo bod tib tibetan",
+) for word in words.split()}
+
+
+def tongue(value: Any) -> str:
+    """The short code of a human language, or the source's own word where we know no code."""
+    word = re.sub(r"\s*\(.*?\)", "", str(value).strip().lower())
+    return TONGUES.get(re.sub(r"[\s_]+", "-", word), word)
+
 
 def derive(rec: dict[str, Any]) -> None:
     """Add what is missing to a listing, in place. Safe to run again: earlier additions are replaced."""
@@ -228,6 +261,8 @@ def derive(rec: dict[str, Any]) -> None:
     attrs = {k: v for k, v in old.items() if k not in (*(old.get("derived") or ()), "derived")}
     text = " ".join([str(rec.get("name") or ""), str(rec.get("summary") or ""), *(rec.get("tags") or [])]).lower()
     source, added = rec.get("source"), {}
+    if "datasets" in (rec.get("categories") or ()) and isinstance(attrs.get("languages"), list):
+        attrs["languages"] = [w for w in dict.fromkeys(map(tongue, attrs["languages"])) if w]
     subs = [s for s in rec.get("subcategories") or []]
     for category in rec.get("categories") or []:
         if category not in BY_SLUG:
@@ -241,6 +276,9 @@ def derive(rec: dict[str, Any]) -> None:
                 continue
             if set(subs) <= {"domain-specific"}:
                 subs = list(dict.fromkeys(MODEL_TOPICS[t] for t in rec.get("tags") or () if t in MODEL_TOPICS)) or subs
+            subs += [slug for slug, words in MODEL_WORDS.items() if slug not in subs and words.search(text)]
+            if not attrs.get("tasks") and (tasks := [TOPIC_TASKS[s] for s in subs if s in TOPIC_TASKS]):
+                added["tasks"] = list(dict.fromkeys(tasks))
             added.update(_model(str(attrs.get("hf_id") or rec.get("name") or ""), attrs))
         for f, rule in facets:
             if attrs.get(f.key) not in (None, "", []) or f.key in added:

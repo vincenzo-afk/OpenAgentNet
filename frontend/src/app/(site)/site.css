@@ -5264,3 +5264,79 @@ ul.s-tags { list-style: none; padding: 0; }
   .ar-plot { overflow-x: auto; }
   .ar-plot svg { min-width: 560px; }
 }
+
+/* ---- filters: ticked boxes, choices above the results ---- */
+.s-facet li a:not(.is-go) > span::before {
+  content: "";
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.6rem;
+  border: 1px solid var(--g4);
+  border-radius: 4px;
+  vertical-align: -0.12rem;
+}
+.s-facet li a:not(.is-go) > span {
+  padding-left: 1.45rem;
+  text-indent: -1.45rem;
+}
+.s-facet li a.is-on:not(.is-go) > span::before {
+  border-color: var(--black);
+  background: var(--black);
+  box-shadow: inset 0 0 0 2px var(--white);
+}
+.s-facet .s-mem a {
+  text-align: center;
+}
+.s-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.s-facet-range legend small {
+  opacity: 0.75;
+}
+.s-fgroup nav a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.8rem;
+}
+.s-fgroup nav a small,
+.s-viewtabs a small {
+  font-size: 0.78rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.s-viewtabs a small {
+  margin-left: 0.45rem;
+}
+.s-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+.s-active a {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--g3);
+  color: var(--white);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.s-active a:hover {
+  background: var(--white);
+  color: var(--black);
+}
+.s-active a.is-clear {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

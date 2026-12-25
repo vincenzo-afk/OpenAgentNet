@@ -107,7 +107,7 @@ export default async function BenchmarkDetail({ params, searchParams }: Props) {
             </section>
           )}
           <SearchForm base={base} params={search} placeholder="Find a model in this list" keep={["track", "every", ...MODEL_FILTERS]} />
-          <Browse base={base} params={search} names={MODEL_FILTERS} keep={["track", "every", "q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} />}>
+          <Browse base={base} params={search} names={MODEL_FILTERS} keep={["track", "every", "q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} counts={data.counts} />}>
             <ResultsBar total={data.total} noun={first(search.every) ? "results" : "models"}>
               <Chips look="sort" base={base} params={search} name="every" label="Show" allLabel="Best of each" options={[["true", "Every run"]]} />
             </ResultsBar>

@@ -597,6 +597,7 @@ async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places
 
 
 # GitHub allows ten searches a minute without a key; this leaves some of them to people who are searching.
+FIRST_PAGES = 40  # a source that was never read gets this many pages even when there is no room for more
 SLOWER = {"api.github.com": 9.0}
 
 
@@ -624,8 +625,11 @@ async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: 
             at = None
         saved = read = waits = 0
         step = max(pause, SLOWER.get(feed.host, 0)) if pause else 0
+        first = place not in places  # so that a new source is not shut out by those that came before it
         for _ in range(pages):
-            if full(place.split(":")[1] if ":" in place else "") or _blocked.get(feed.host, 0) > time.monotonic():
+            if (not first or read >= FIRST_PAGES) and full(place.split(":")[1] if ":" in place else ""):
+                break
+            if _blocked.get(feed.host, 0) > time.monotonic():
                 break
             try:
                 records, at = await feed.read(client, "", at)

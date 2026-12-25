@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Chips } from "@/components/intel/Pager";
-import { compareHref, money, score, type FullRow, type ModelCard, type Row, type Status, type TierId, type Track } from "@/lib/arena";
+import { compareHref, money, score, type FullRow, type ModelCard, type OptionCounts, type Row, type Status, type TierId, type Track } from "@/lib/arena";
 import { day, type Search } from "@/lib/intel";
 
 const TIERS: Record<TierId, [string, string]> = {
@@ -143,15 +143,16 @@ export function ResultTable({ rows, track }: { rows: FullRow[]; track: Track }) 
 }
 
 /** Filters on models, shared by every list of the arena. */
-export function ModelFilters({ base, params, makers }: { base: string; params: Search; makers: string[] }) {
+export function ModelFilters({ base, params, makers, counts }: { base: string; params: Search; makers: string[]; counts?: OptionCounts }) {
   const year = new Date().getFullYear();
+  const left = (name: string, options: [string, string][]) => options.map(([v, l]): [string, string, number?] => [v, l, counts?.[name] ? (counts[name][v] ?? 0) : undefined]);
   return (
     <>
-      <Chips base={base} params={params} name="access" label="Weights" options={[["open", "Open"], ["closed", "Closed"]]} />
-      <Chips base={base} params={params} name="since" label="Released" options={[[`${year}`, `${year}`], [`${year - 1}`, `Since ${year - 1}`], [`${year - 2}`, `Since ${year - 2}`]]} />
-      <Chips base={base} params={params} name="max_price" label="Price" options={[["1", "Up to $1"], ["5", "Up to $5"], ["15", "Up to $15"]]} />
-      <Chips base={base} params={params} name="max_params" label="Size" options={[["4", "Up to 4 billion"], ["10", "Up to 10 billion"], ["35", "Up to 35 billion"], ["100", "Up to 100 billion"]]} />
-      {makers.length > 1 && <Chips base={base} params={params} name="maker" label="Maker" options={makers.map((m) => [m, m])} />}
+      <Chips base={base} params={params} name="access" label="Weights" options={left("access", [["open", "Open"], ["closed", "Closed"]])} />
+      <Chips base={base} params={params} name="since" label="Released" options={left("since", [[`${year}`, `${year}`], [`${year - 1}`, `Since ${year - 1}`], [`${year - 2}`, `Since ${year - 2}`]])} />
+      <Chips base={base} params={params} name="max_price" label="Price" options={left("max_price", [["1", "Up to $1"], ["5", "Up to $5"], ["15", "Up to $15"]])} />
+      <Chips base={base} params={params} name="max_params" label="Size" options={left("max_params", [["4", "Up to 4 billion"], ["10", "Up to 10 billion"], ["35", "Up to 35 billion"], ["100", "Up to 100 billion"]])} />
+      {makers.length > 1 && <Chips base={base} params={params} name="maker" label="Maker" options={left("maker", makers.map((m) => [m, m]))} />}
     </>
   );
 }

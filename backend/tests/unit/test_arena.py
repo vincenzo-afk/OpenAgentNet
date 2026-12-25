@@ -361,3 +361,12 @@ def test_prices_come_from_the_store_as_they_are():
     class P:
         model_id, name, hf_id, prompt_usd_per_mtok, completion_usd_per_mtok, context_length, taken_at = "a/b", "A: B", None, 1.0, 2.0, 10, datetime(2026, 1, 1, tzinfo=UTC)
     assert price(P)["completion"] == 2.0 and price(P)["at"] == "2026-01-01"
+
+
+def test_filter_counts_match_what_a_click_gives():
+    b = board(*(res(GPQA, n, s, maker=m) for n, s, m in (("one", 0.9, "Acme"), ("two", 0.8, "Acme"), ("three", 0.7, "Other"))),
+              sources.meta("one", open=True), sources.meta("two", open=False), sources.meta("three", open=True))
+    assert b.model_list()["counts"]["maker"] == {"Acme": 2, "Other": 1}
+    counts = b.model_list(maker="Acme")["counts"]
+    assert counts["maker"] == {"Acme": 2, "Other": 1} and counts["access"] == {"open": 1, "closed": 1}
+    assert b.model_list(maker="Acme", access="open")["total"] == 1 and counts["category"] == {"science": 2, "reasoning": 2}

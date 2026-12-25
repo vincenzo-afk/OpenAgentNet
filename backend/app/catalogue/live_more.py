@@ -681,7 +681,7 @@ def _curated(title: str, files: dict[str, str], place: Callable[[Row], str | Non
         async def fetch(client: httpx.AsyncClient, full: str, q: str, page: int) -> Rows:
             def slim(text: str) -> list[Row]:
                 return [{**e, "list": full, "branch": files[full], "place": where} for e in entries(text)
-                        if e["description"] and (where := place(e))]
+                        if e["description"] and (where := place({**e, "list": full}))]
             rows = await _all_at_once(client, title, f"{RAW}/{full}/{files[full]}/README.md", slim, FILE_SECONDS, text=True)
             rows, more = _slice([r for r in rows if category in ("", r["place"])], q, page)
             return [_decent(mapper)(x, x["place"]) for x in rows], more

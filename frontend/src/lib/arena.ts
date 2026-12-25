@@ -3,6 +3,9 @@ import { CATALOGUE_API } from "@/lib/catalogue";
 import { readJson } from "@/lib/clean";
 import { qs, type Paged, type Search } from "@/lib/intel";
 
+/** Per filter, how many models each option would leave. */
+export type OptionCounts = Record<string, Record<string, number>>;
+
 export type TierId = "independent" | "collected" | "community" | "official" | "estimated";
 export interface ModelCard {
   slug: string;
@@ -87,6 +90,7 @@ export interface Ranking extends Paged<{ rank: number; score: number; unit: stri
   method: string;
   core: Track[];
   makers: string[];
+  counts?: OptionCounts;
   tracks: (Track & { top: FullRow[] })[];
 }
 export interface BenchmarkCard {
@@ -116,6 +120,7 @@ export interface BenchmarkPage extends Paged<FullRow> {
   tracks: Track[];
   track: string | null;
   makers: string[];
+  counts?: OptionCounts;
   has_costs: boolean;
 }
 export interface Place {
@@ -174,7 +179,7 @@ export const getRanking = (category: string, p: Search) => get<Ranking>(`/catego
 export const getBenchmarks = (p: Search) => get<Paged<BenchmarkCard>>(`/benchmarks${qs(p, ["q", "category", "tier", "sort", "page"])}`);
 export const getBenchmark = (slug: string, p: Search) => get<BenchmarkPage>(`/benchmarks/${e(slug)}${qs(p, [...FILTERS, "track", "every", "page"])}`);
 export const getModels = (p: Search, extra: Record<string, number> = {}) =>
-  get<Paged<ModelCard & { categories: string[] }> & { makers: string[] }>(`/models${qs(p, [...FILTERS, "category", "sort", "page"], extra)}`);
+  get<Paged<ModelCard & { categories: string[] }> & { makers: string[]; counts?: OptionCounts }>(`/models${qs(p, [...FILTERS, "category", "sort", "page"], extra)}`);
 export const getModel = (slug: string) => get<ModelPage>(`/models/${e(slug)}`);
 export const compareModels = (ids: string[]) => get<Comparison>(`/compare?ids=${e(ids.join(","))}`);
 export const getCosts = (track: string) => get<Costs>(`/costs/${e(track)}`);

@@ -34,12 +34,13 @@ export function Chips({
   params: Search;
   name: string;
   label: string;
-  options: [string, string][];
+  /** Value, name and, where known, how many results it would leave. */
+  options: [string, string, number?][];
   allLabel?: string | null;
   look?: "list" | "tabs" | "sort";
 }) {
   const cur = one(params[name]);
-  const link = ([v, l]: [string, string]) => (
+  const link = ([v, l, n]: [string, string, number?]) => (
     <Link
       key={v}
       href={href(base, params, { [name]: v || undefined, page: undefined })}
@@ -49,9 +50,11 @@ export function Chips({
       rel={v ? "nofollow" : undefined}
     >
       {l}
+      {n !== undefined && <small>{n.toLocaleString("en-GB")}</small>}
     </Link>
   );
-  const all: [string, string][] = allLabel === null ? options : [["", allLabel], ...options];
+  const all: [string, string, number?][] = allLabel === null ? options : [["", allLabel], ...options.filter(([v, , n]) => n !== 0 || v === cur)];
+  if (look === "list" && all.length < 2) return null;
   if (look !== "list")
     return (
       <nav className={look === "tabs" ? "s-viewtabs" : undefined} aria-label={label}>

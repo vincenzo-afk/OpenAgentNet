@@ -544,6 +544,9 @@ Endless lists: `GET /v1/catalogue/live`, `GET /v1/intel/papers/live` and `GET /v
 batch from public sources. Pass the returned `cursor` back to continue; `null` means there is nothing more. See
 [CATALOGUE.md](CATALOGUE.md#endless-lists).
 
+Filters: `facets=true` on `GET /v1/catalogue/resources` counts every option, with or without a category. See
+[CATALOGUE.md](CATALOGUE.md#filters). Arena lists return the same as `counts`.
+
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
 
 Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, `want` (one of the `questions` in the answer), `type`,

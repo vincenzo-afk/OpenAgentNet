@@ -63,7 +63,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </section>
 
           {data.status === "ranked" && (
-            <Browse base={base} params={search} names={MODEL_FILTERS} keep={["q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} />}>
+            <Browse base={base} params={search} names={MODEL_FILTERS} keep={["q"]} filters={<ModelFilters base={base} params={search} makers={data.makers} counts={data.counts} />}>
               <ResultsBar total={data.total} noun="models">
                 {leaders.length > 1 && (
                   <Link className="s-link" href={compareHref(leaders)} rel="nofollow">

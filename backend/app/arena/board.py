@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Any
 
 from app.arena import registry as reg
@@ -175,6 +176,19 @@ class Board:
                     or (since and (m["released"] or "") < since)
                     or (max_params is not None and (m["params_b"] is None or m["params_b"] > max_params)))
 
+    def _option_counts(self, keys: Iterable[str], filters: Doc) -> dict[str, dict[str, int]]:
+        """How many of these models each filter option would leave, given the other filters."""
+        year = datetime.now(UTC).year
+        steps: dict[str, list[Any]] = {"access": ["open", "closed"], "since": [str(year), str(year - 1), str(year - 2)], "max_price": [1, 5, 15],
+                                       "max_params": [4, 10, 35, 100]}
+        keys, out = list(dict.fromkeys(keys)), {}
+        for name in (*steps, "maker"):
+            rest = {k: v for k, v in filters.items() if k != name}
+            left = [k for k in keys if self._wanted(k, **rest)] if rest else keys
+            out[name] = ({str(o): sum(self._wanted(k, **{name: o}) for k in left) for o in steps[name]} if name in steps
+                         else dict(Counter(self.models[k]["maker"] for k in left if self.models[k]["maker"])))
+        return out
+
     def _makers(self, keys: Iterable[str]) -> list[str]:
         return [n for n, _ in Counter(self.models[k]["maker"] for k in keys if self.models[k]["maker"]).most_common(40)]
 
@@ -233,7 +247,7 @@ class Board:
         if category not in self._orders:
             self._orders[category] = self._order(c, core, need)
         items = self._orders[category]
-        makers = self._makers(x["key"] for x in items)
+        makers, counts = self._makers(x["key"] for x in items), self._option_counts((x["key"] for x in items), filters)
         shown = [x for x in items if self._wanted(x["key"], **filters)] if filters else items
         out = _paged(shown, page, per_page)
         out["items"] = [{"rank": x["rank"], "score": x["score"], "unit": x["unit"], "model": self.model_card(x["key"]),
@@ -246,7 +260,7 @@ class Board:
             method = (f"The average place in {len(c['core'])} tests, from 0 (last) to 100 (first). Scores of different tests are never mixed. "
                       f"A model needs results in at least {need} of them. Each model counts once per test, with its best setting.")
         return {**out, "category": {k: c[k] for k in ("slug", "name", "family", "about")}, "status": "ranked" if items else "results" if tracks else "not-evaluated", "method": method,
-                "core": [self.track_card(t) for t in c["core"]], "makers": makers,
+                "core": [self.track_card(t) for t in c["core"]], "makers": makers, "counts": counts,
                 "tracks": [{**self.track_card(t), "top": [self.row(r) for r in self.tracks[t][:3]]} for t in tracks]}
 
     def benchmark_card(self, slug: str) -> Doc:
@@ -272,12 +286,12 @@ class Board:
         tracks = sorted((t for t in self.tracks if reg.TRACKS[t]["benchmark"] == slug), key=lambda t: (not reg.TRACKS[t]["ranked"], order.index(reg.TRACKS[t]["tier"]), -len(self.tracks[t])))
         chosen = track if track in tracks else tracks[0] if tracks else None
         rows = (self.all_rows[chosen] if every else self.tracks[chosen] + self.extra[chosen]) if chosen else []
-        makers = self._makers(r["key"] for r in rows)
+        makers, counts = self._makers(r["key"] for r in rows), self._option_counts((r["key"] for r in rows), filters)
         rows = [r for r in rows if self._wanted(r["key"], **filters)] if filters else rows
         out = _paged(rows, page, per_page)
         out["items"] = [self.row(r) for r in out["items"]]
         return {**out, "benchmark": {**reg.benchmarks()[slug], "status": "evaluated" if tracks else "not-evaluated"}, "tracks": [self.track_card(t) for t in tracks], "track": chosen,
-                "makers": makers, "has_costs": bool(chosen and len(self._points(chosen)) >= 5)}
+                "makers": makers, "counts": counts, "has_costs": bool(chosen and len(self._points(chosen)) >= 5)}
 
     def model_list(self, *, category: str = "", sort: str = "results", page: int = 1, per_page: int = 50, **filters: Any) -> Doc:
         keys = [k for k, m in self.models.items() if (not category or category in m["categories"]) and self._wanted(k, **filters)]
@@ -291,7 +305,9 @@ class Board:
             by_name.sort(key=lambda k: self.models[k]["params_b"] or float("inf"))
         out = _paged(by_name, page, per_page)
         out["items"] = [{**self.model_card(k), "categories": self.models[k]["categories"][:4]} for k in out["items"]]
-        return {**out, "makers": self._makers(self.models)}
+        pool = [k for k, m in self.models.items() if not category or category in m["categories"]]
+        kinds = Counter(c for k, m in self.models.items() if self._wanted(k, **filters) for c in m["categories"])
+        return {**out, "makers": self._makers(self.models), "counts": {**self._option_counts(pool, filters), "category": dict(kinds)}}
 
     def standing(self, key: str) -> list[Doc]:
         """The model's place in every track, with the best row of each."""

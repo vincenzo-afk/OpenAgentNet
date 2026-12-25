@@ -98,6 +98,7 @@ export const FILTERS: Record<string, Plain> = {
   license_class: { label: "Am I free to reuse it?", help: "Open source means anyone may use, change and share it. Always read the licence before you sell something built on it." },
   maintenance_status: { label: "Is it kept up to date?" },
   information_status: { label: "Who provided the details?" },
+  source: { label: "Found on" },
   functions: { label: "What it does" },
   tasks: { label: "What it is good at" },
   modalities: { label: "Works with" },
@@ -155,7 +156,7 @@ export const FILTERS: Record<string, Plain> = {
   code_review: { label: "Reviews code" },
 };
 
-export const BASIC = ["functions", "tasks", "agent_type", "surfaces", "platform", "host", "pricing", "license_class", "os", "maintenance_status"];
+export const BASIC = ["functions", "tasks", "agent_type", "surfaces", "platform", "host", "pricing", "license_class", "os", "maintenance_status", "source"];
 
 /** Option names that differ from the general label, per filter; "" applies to all of them. */
 const VALUES: Record<string, Record<string, string>> = {
