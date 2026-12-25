@@ -120,22 +120,33 @@ public APIs and saves what is new:
 | Listings | Sources |
 |---|---|
 | Code and projects | GitHub, GitLab |
-| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images |
-| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data |
-| Agents | GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot |
+| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY) |
+| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU) |
+| Agents | GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
 | Agent skills | ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
+| Prompts and rules (listed as skills) | prompts.chat (CC0, text prompts and skills), Fabric patterns, Awesome Cursor Rules, Awesome Copilot instructions |
+| Workflow templates | ComfyUI templates, Activepieces templates, Kestra blueprints tagged AI, Azure app templates |
+| Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps (each only what says it is about AI) |
+| Science tools | bio.tools (its machine learning topic) |
+| Chips | Epoch AI's machine learning hardware list (CC BY) |
+| Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings |
 | Model providers | models.dev, Dify Marketplace |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
-| MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images, and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru |
+| MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED |
 | Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
-| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME |
 | Apps | Hugging Face Spaces |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
 key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity. MeshKore offers only a
-1,000-entry sample of a list copied from the sources above.
+1,000-entry sample of a list copied from the sources above. The terms of Raycast, fal.ai and NVIDIA (NGC) forbid automated
+reading, and the robots.txt of Apple's search API, Snapcraft, data.europa.eu, skills.sh and PyPI's JSON pages excludes it.
+
+**General stores.** Homebrew, Flathub, Node-RED and similar lists hold mostly other things. `about_ai` in
+`app/catalogue/live_more.py` keeps an entry only when its name or description says that it has to do with AI, and leaves
+out phrases such as "without AI" and computer opponents in games. Adult entries are dropped.
 
 **What counts as an agent.** The large agent directories hold many empty entries, token adverts and copies of the same
 template. `app/catalogue/live_agents.py` skips entries with too little text, adverts, test networks and the third and
@@ -148,7 +159,7 @@ their categories and hides those that fit no other.
 the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`, `live_registries.py` and `live_lists.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py` and `live_more.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -171,8 +182,8 @@ categories with fewer than 1,000 listings three times the usual number.
 **Reading whole registries.** The same command also reads the registries in `WHOLE`
 (`app/catalogue/live_lists.py`) to their last page, one request per second and host. It goes on
 where it stopped and reads a finished registry again after seven days. The local API does both
-hourly until it holds 160,000 listings, because it keeps everything in memory; after that only the
-categories with fewer than 1,000 listings grow, up to 180,000. Agents have room of their own beside that: 75,000, or the
+hourly until it holds 205,000 listings, because it keeps everything in memory; after that only the
+categories with fewer than 1,000 listings grow, up to 225,000. Agents have room of their own beside that: 75,000, or the
 number in `OAN_LOCAL_AGENTS`. Without a GitHub token the agent topics are read at one page every nine seconds, so
 the first full read takes some hours.
 

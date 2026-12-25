@@ -18,6 +18,17 @@ const KINDS = {
   recent: { id: (x: FeedItem) => x.slug, row: (x: FeedItem) => <RecentItem r={x} /> },
 };
 type Kind = keyof typeof KINDS;
+
+/** The same thing found in two places: equal name, maker, kind and text, or the same headline. Null when it cannot be told. */
+function twin(kind: Kind, x: unknown): string | null {
+  const parts =
+    kind === "cards"
+      ? [(x as Card).name, (x as Card).publisher, (x as Card).resource_type, (x as Card).summary]
+      : kind === "news"
+        ? [(x as AnnouncementRow).title]
+        : [];
+  return parts.length && parts.every(Boolean) ? "=" + parts.join("|").toLowerCase().replace(/\s+/g, " ") : null;
+}
 type Batch = { items: unknown[]; pages?: number; total?: number; per_page?: number; cursor?: string | null; sources?: string[]; retry_after?: number };
 type Phase = "ready" | "loading" | "waiting" | "failed" | "paused" | "done";
 
@@ -56,7 +67,7 @@ export function Endless({
   const [sources, setSources] = useState<string[]>([]);
   const [phase, setPhase] = useState<Phase>(page < pages || live ? "ready" : "done");
   const [wait, setWait] = useState(0);
-  const seen = useRef(new Set(initial.map(id)));
+  const seen = useRef(new Set(initial.flatMap((x) => [id(x), twin(kind, x) ?? id(x)])));
   const at = useRef({ page, pages, cursor: "" as string | null, begun: false, empty: 0, busy: false });
   const list = useRef(initial);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -89,7 +100,12 @@ export function Endless({
       }
       if (!resp.ok) throw new Error(String(resp.status));
       const data = (await resp.json()) as Batch;
-      const fresh = data.items.filter((x) => !seen.current.has(id(x)) && seen.current.add(id(x)));
+      const fresh = data.items.filter((x) => {
+        const keys = [id(x), twin(kind, x) ?? id(x)];
+        if (keys.some((k) => seen.current.has(k))) return false;
+        keys.forEach((k) => seen.current.add(k));
+        return true;
+      });
       if (saved) s.page += 1;
       else {
         s.cursor = data.cursor ?? null;
@@ -111,7 +127,7 @@ export function Endless({
     } finally {
       s.busy = false;
     }
-  }, [id, live, more, startLiveAt]);
+  }, [id, kind, live, more, startLiveAt]);
 
   // Observing again after every batch keeps loading until the page is filled.
   useEffect(() => {
