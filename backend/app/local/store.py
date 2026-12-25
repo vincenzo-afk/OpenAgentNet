@@ -24,7 +24,7 @@ from app.arena import store as arena_store
 from app.arena.store import ArenaFile
 from app.catalogue import facts, live, live_lists, service
 from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
-from app.catalogue.identity import build_search_text, github_repo, slugify
+from app.catalogue.identity import build_search_text, fold, github_repo, slugify
 from app.catalogue.seed_data import RELATIONS, SEED
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel import announcements, hackathons, leaderboard, papers, pricing, prompts, releases
@@ -106,6 +106,7 @@ class Store:
         self.places: dict[str, str] = {}  # where background gathering stopped, per category
         self._index: dict[str, str] = {}
         self.by_category: dict[str, dict[str, Row]] = {}
+        self.lines: dict[str, tuple[str, str, Row]] = {}  # name and text of every listing as searching compares them
         self._dirty = self._writing = False
         self.arena = ArenaFile(path.with_name("arena.json"))
 
@@ -124,7 +125,7 @@ class Store:
             for e in self.events.values():
                 if e.format == "in-person":  # the word sources used before; the filter says "offline"
                     e.format = "offline"
-        self._index, self.by_category = {}, {}
+        self._index, self.by_category, self.lines = {}, {}, {}
         for slug, r in list(self.resources.items()):
             if (kept := facts.shelves(r)) != r.categories:  # saved before the registries were read more strictly
                 self._dirty = True
@@ -138,6 +139,10 @@ class Store:
             if r.source == "npm" and str(r.publisher).lower() == "github actions":  # saved before this was corrected
                 r.publisher = NpmPackages.maker(r.name, None, r.repo_url)
                 r.search_text = build_search_text(r)
+                self._dirty = True
+            stars = r.attributes.get("github_stars")
+            if r.source == "github" and isinstance(stars, int) and 0 < stars < r.popularity:  # saved when downloads were counted as stars
+                r.popularity = stars
                 self._dirty = True
             self._remember(r)
 
@@ -201,6 +206,7 @@ class Store:
             r.search_text = text.lower()  # once here, instead of for every listing in every search
         for key in self._keys(r):
             self._index.setdefault(key, r.slug)
+        self.lines[r.slug] = (fold(r.name.lower()), r.search_text or "", r)
         for c in r.categories:
             self.by_category.setdefault(c, {})[r.slug] = r
 
@@ -241,7 +247,7 @@ class Store:
                 r.maintenance_status = rec["maintenance_status"]
             r.tags = sorted(set(r.tags) | set(rec["tags"]))[:30]
             r.package = {**(rec.get("package") or {}), **(r.package or {})}
-            r.popularity = int(rec.get("popularity") or 0) if same else max(r.popularity, int(rec.get("popularity") or 0))
+            r.popularity = facts.joint_popularity(r.source, r.popularity, rec["source"], rec.get("popularity"))
             if r.license and r.license_class == "unknown":
                 r.license_class = rec["license_class"]
             r.search_text = build_search_text(r)

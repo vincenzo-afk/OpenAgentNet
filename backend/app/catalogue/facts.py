@@ -47,6 +47,16 @@ def standing(source: str | None, popularity: int | None) -> float:
     return (popularity or 0) / COUNTS_PER_STAR.get(source or "", 1)
 
 
+def joint_popularity(source: str | None, had: int | None, other: str | None, new: int | None) -> int:
+    """The popularity of a listing after a source was read again or a second one joined it, counted the way its own source counts.
+
+    A million downloads from a package registry are not a million GitHub stars.
+    """
+    if source == other:
+        return int(new or 0) or int(had or 0)
+    return max(int(had or 0), round(standing(other, new) * COUNTS_PER_STAR.get(source or "", 1)))
+
+
 # ----------------------------------------------------------------- models --
 Q4_GB_PER_B = 0.6  # 4-bit weights plus quantisation overhead
 Q8_GB_PER_B = 1.1

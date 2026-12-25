@@ -75,6 +75,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/models", "Models"],
       ["/benchmarks", "Benchmarks"],
       ["/compare/models", "Versus"],
+      ["/arena/progress", "Progress"],
       ["/arena/speed", "Speed"],
     ],
   },

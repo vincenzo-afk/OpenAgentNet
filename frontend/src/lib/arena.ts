@@ -122,6 +122,28 @@ export interface BenchmarkPage extends Paged<FullRow> {
   makers: string[];
   counts?: OptionCounts;
   has_costs: boolean;
+  wheel?: WheelData | null;
+  climb?: Climb | null;
+}
+/** Scores from 0 to 100 around a wheel. A series without a slug is the middle of all models. */
+export interface WheelData {
+  id: string;
+  name: string;
+  note: string;
+  spokes: { name: string; href?: string }[];
+  series: { slug: string | null; name: string; values: (number | null)[] }[];
+}
+/** The results that were the best so far in one benchmark. */
+export interface Climb {
+  benchmark: string;
+  track: string;
+  name: string;
+  source: string;
+  models: number;
+  until: string;
+  family: string;
+  human: { score: number; url: string } | null;
+  points: { date: string; score: number; slug: string; name: string }[];
 }
 export interface Place {
   track: Track;
@@ -141,6 +163,7 @@ export interface ModelPage extends ModelCard {
   strengths: string[];
   weaknesses: string[];
   missing: string[];
+  wheels?: WheelData[];
   speeds: Speed[];
   history: (Row & { benchmark: string; unit: string; gone_at: string })[];
 }
@@ -149,6 +172,7 @@ export interface Comparison {
   rows: { track: Track; categories: string[]; shared: number; leader: string | null; close: boolean; results: Record<string, Row> }[];
   shared: number;
   profile: { category: string; tests: number; places: Record<string, number> }[];
+  wheels?: WheelData[];
   speeds: { setup: string; results: Record<string, Speed> }[];
 }
 export interface Costs {
@@ -183,6 +207,7 @@ export const getModels = (p: Search, extra: Record<string, number> = {}) =>
 export const getModel = (slug: string) => get<ModelPage>(`/models/${e(slug)}`);
 export const compareModels = (ids: string[]) => get<Comparison>(`/compare?ids=${e(ids.join(","))}`);
 export const getCosts = (track: string) => get<Costs>(`/costs/${e(track)}`);
+export const getProgress = () => get<{ items: Climb[] }>("/progress");
 export const getSpeed = (p: Search) =>
   get<Paged<Speed & { model: ModelCard }> & { hardware: string | null; choices: string[]; precisions: string[] }>(`/speed${qs(p, ["unit", "hardware", "precision", "q", "page"])}`);
 export const getArenaSlugs = () => get<{ models: string[]; benchmarks: string[]; categories: string[] }>("/slugs");

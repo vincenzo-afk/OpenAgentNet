@@ -201,7 +201,7 @@ CATEGORIES: tuple[Category, ...] = (
         ),
         phase=2,
         group="Agents",
-        keywords=("mcp", "mcp server", "mcp servers", "model context protocol"),
+        keywords=("mcp", "mcp server", "mcp servers", "model context protocol", "connector", "connectors"),
     ),
     Category(
         "tools",
@@ -223,7 +223,7 @@ CATEGORIES: tuple[Category, ...] = (
         ),
         phase=2,
         group="Tools",
-        keywords=("tool", "tools", "api", "service"),
+        keywords=("tool", "tools", "api", "service", "apps"),
     ),
     Category(
         "skills",
@@ -266,7 +266,7 @@ CATEGORIES: tuple[Category, ...] = (
         ),
         phase=2,
         group="Build",
-        keywords=("workflow", "workflows", "automation", "template", "templates"),
+        keywords=("workflow", "workflows", "automation", "automations", "template", "templates"),
     ),
     Category(
         "coding-agents",
@@ -309,7 +309,7 @@ CATEGORIES: tuple[Category, ...] = (
         (Facet("registry", "Package registry", "multi", ("pypi", "npm", "maven", "go", "crates", "other")),
          MCP_SUPPORT, LANGUAGE),
         group="Build",
-        keywords=("sdk", "sdks", "library", "client library"),
+        keywords=("sdk", "sdks", "library", "libraries", "client library"),
     ),
     Category(
         "orchestration",
@@ -340,7 +340,7 @@ CATEGORIES: tuple[Category, ...] = (
          "Pay-per-call services"),
         (Facet("connectors", "Connector count", "range"), MCP_SUPPORT, DEPLOYMENT),
         group="Build",
-        keywords=("integration", "integrations", "connectors"),
+        keywords=("integration", "integrations"),
     ),
     Category(
         "tooling",
@@ -360,7 +360,7 @@ CATEGORIES: tuple[Category, ...] = (
          "Plugin registries"),
         (Facet("host", "Plugs into", "multi", ("vscode", "jetbrains", "chrome", "firefox", "claude", "other")),),
         group="Tools",
-        keywords=("plugin", "plugins", "extension", "extensions"),
+        keywords=("plugin", "plugins", "extension", "extensions", "add-on", "add-ons", "addon", "addons"),
     ),
     Category(
         "skill-packaging",

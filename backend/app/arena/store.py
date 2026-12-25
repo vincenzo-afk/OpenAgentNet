@@ -47,6 +47,8 @@ def due(runs: dict[str, Doc], name: str, at: datetime) -> bool:
     states = [runs.get(s) or {} for s in sources.covers([name])]
     if any(not s.get("at") for s in states):
         return True
+    if any(not s.get("error") and s["at"] < reg.CHANGED.get(source, "") <= at.isoformat() for source, s in zip(sources.covers([name]), states)):
+        return True
     wait = timedelta(hours=6) if any(s.get("error") for s in states) else timedelta(days=min(reg.SOURCES[s]["days"] for s in sources.covers([name])))
     return at - min(datetime.fromisoformat(s["at"]) for s in states) >= wait
 

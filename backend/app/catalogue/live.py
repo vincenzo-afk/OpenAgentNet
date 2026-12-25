@@ -598,7 +598,7 @@ async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places
 
 # GitHub allows ten searches a minute without a key; this leaves some of them to people who are searching.
 FIRST_PAGES = 40  # a source that was never read gets this many pages even when there is no room for more
-SLOWER = {"api.github.com": 9.0}
+SLOWER = {"api.github.com": 9.0, "aur.archlinux.org": 2.0}
 
 
 async def sweep(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], pages: int = 500,

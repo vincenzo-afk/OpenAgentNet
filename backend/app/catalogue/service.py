@@ -201,9 +201,11 @@ def _text_condition(text: str, vector: list[float] | None = None):
         func.similarity(R.name, text) > 0.3,
         R.name.ilike(f"%{_escape_like(text)}%"),
     ]
+    if not text.isascii():  # the index knows English words only
+        matches.append(and_(*(R.search_text.ilike(f"%{_escape_like(w)}%") for w in text.split())))
     score = func.ts_rank_cd(R.search_vector, tsq) + func.similarity(R.name, text) * 2 + case(
         (func.lower(R.name) == text.lower(), 5.0), else_=0.0
-    )
+    ) + func.log(1 + _standing()) / 3
     if vector is not None:
         distance = R.embedding.cosine_distance(vector)
         matches.append(distance < SEMANTIC_MAX_DISTANCE)
@@ -213,6 +215,13 @@ def _text_condition(text: str, vector: list[float] | None = None):
 
 def _escape_like(text: str) -> str:
     return re.sub(r"([%_\\])", r"\\\1", text)
+
+
+def _does(does: dict[str, list[str]]):
+    """What a listing states about itself decides; its topics only where it states nothing."""
+    said = [k for k in does if k != "subcategories"]
+    silent = [func.coalesce(R.attributes[k].astext, "[]") == "[]" for k in said]
+    return or_(*(facet_condition(k, does[k]) for k in said), and_(R.subcategories.overlap(does.get("subcategories") or []), *silent))
 
 
 def build_conditions(
@@ -234,9 +243,14 @@ def build_conditions(
     for key, (low, high) in parsed.ranges.items():
         conds.append(range_condition(key, low, high))
     score = None
+    does = _does(parsed.does) if parsed.does else None
     if use_text and parsed.text:
         match, score = _text_condition(parsed.text, vector)
+        if does is not None and not parsed.category:
+            match, score = or_(match, does), score + case((does, 6.0), else_=0.0)
         conds.append(match)
+    if does is not None and parsed.category:
+        conds.append(does)
     return conds, score
 
 
@@ -259,11 +273,13 @@ def _standing():
     return func.coalesce(R.popularity, 0) / case(*((R.source.in_(names), float(n)) for n, names in per.items()), else_=1.0)
 
 
-def _order(sort: str, score, fits=None):
+def _order(sort: str, score, fits=None, kind: str | None = None):
     if sort == "relevance" and fits is not None:
         return [*fits, R.name]
     if sort == "relevance" and score is not None:
         return [score.desc(), _standing().desc(), R.name]
+    if sort == "relevance" and kind:  # looking through a kind: things of that kind before those that also belong to it
+        return [case((R.resource_type == kind, 1), else_=0).desc(), _standing().desc(), R.name]
     return {
         "popular": [_standing().desc(), R.name],
         "newest": [R.created_at.desc(), R.name],
@@ -311,7 +327,7 @@ async def search(
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
         relaxed = True
 
-    exact_total, order = total, _order(sort, score, _fits_first(parsed))
+    exact_total, order = total, _order(sort, score, _fits_first(parsed), parsed.category)
     if 0 < total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
         # Many listings do not state every attribute: after the exact matches, list those with the typed words.
         broad = ParsedQuery(text=words, category=category, filters=dict(filters or {}), ranges=dict(ranges or {}))
@@ -344,7 +360,7 @@ async def search(
         result["facets"] = await facet_counts(db, conds, parsed.category)
         # A filter's other options are counted as if it were not set, so a second choice can be added to the first.
         for key in [k for k in parsed.filters if k in result["facets"]]:
-            others = ParsedQuery(text=parsed.text, category=parsed.category, ranges=parsed.ranges,
+            others = ParsedQuery(text=parsed.text, category=parsed.category, ranges=parsed.ranges, does=parsed.does,
                                  filters={k: v for k, v in parsed.filters.items() if k != key})
             wider, _ = build_conditions(others, subcategory=subcategory, vector=vector)
             result["facets"][key] = (await facet_counts(db, wider, parsed.category, only=key))[key]
@@ -635,7 +651,7 @@ async def upsert(db: AsyncSession, record: dict[str, Any]) -> tuple[CatalogueRes
             res.maintenance_status = rec["maintenance_status"]
         res.tags = sorted(set(res.tags or []) | set(rec["tags"]))[:30]
         res.package = {**(rec.get("package") or {}), **(res.package or {})}
-        res.popularity = max(res.popularity or 0, int(rec.get("popularity") or 0))
+        res.popularity = facts.joint_popularity(res.source, res.popularity, rec["source"], rec.get("popularity"))
         res.search_text = build_search_text(
             {**rec, "name": res.name, "summary": res.summary, "description": res.description, "tags": res.tags,
              "categories": res.categories, "attributes": res.attributes, "publisher": res.publisher}

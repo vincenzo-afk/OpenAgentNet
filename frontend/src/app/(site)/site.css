@@ -5250,6 +5250,34 @@ ul.s-tags { list-style: none; padding: 0; }
 .ar-other { fill: var(--black); stroke: var(--g4); stroke-width: 1.5; }
 .ar-tip { position: absolute; z-index: 2; display: grid; gap: 0.15rem; padding: 0.5rem 0.75rem; background: var(--g2); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; white-space: nowrap; pointer-events: none; transform: translate(14px, -50%); }
 .ar-tip[data-side="left"] { transform: translate(calc(-100% - 14px), -50%); }
+.ar-round { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.5rem 3rem; align-items: center; margin-top: 1.25rem; }
+.ar-round .ar-plot { max-width: 680px; }
+.ar-wheel .ar-plot text { font-size: 11px; fill: var(--g5); pointer-events: none; }
+.ar-wheel .ar-plot text.is-on { fill: var(--white); }
+.ar-wheel .ar-plot text.ar-scale { font-size: 8.5px; fill: var(--g4); paint-order: stroke; stroke: var(--black); stroke-width: 3px; }
+.ar-ring { fill: none; stroke: var(--g3); stroke-width: 1; }
+.ar-ring.is-on { stroke: var(--g4); }
+.ar-shape { color: var(--white); transition: opacity 0.15s; }
+.ar-shape > path { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; }
+.ar-shape > path.is-full { fill: rgba(255, 255, 255, 0.09); }
+.ar-shape.is-dim { opacity: 0.22; }
+.ar-shape.is-middle { color: var(--g4); }
+.ar-toggles { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.ar-toggles.is-row { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: 1rem; }
+.ar-toggles button { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 36px; padding: 0.25rem 0; background: none; border: 0; color: var(--white); font: inherit; text-align: left; }
+.ar-toggles svg { flex: none; }
+.ar-toggles button:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.ar-toggles button[aria-pressed="false"] { color: var(--g4); }
+.ar-toggles button[aria-pressed="false"] span { text-decoration: line-through; }
+.ar-dash { flex: none; width: 16px; border-top: 2px dashed var(--g4); }
+.ar-climb .ar-plot { margin-top: 1.25rem; }
+.ar-climb .ar-plot text { font-size: 9px; }
+.ar-canvas { position: relative; }
+.ar-human { stroke: var(--white); stroke-width: 1.5; stroke-dasharray: 8 5; }
+.ar-cross { stroke: var(--g4); stroke-width: 1; }
+.ar-lead-in { fill: none; stroke: var(--g3); stroke-width: 1; }
+.ar-climb .ar-plot svg svg { color: var(--white); }
+.ar-climb .ar-plot svg { touch-action: pan-x pan-y; }
 .ar-picks { list-style: none; display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0; padding: 0; }
 .ar-picks a { display: inline-flex; gap: 0.5rem; align-items: baseline; border: 1px solid var(--line); border-radius: 999px; padding: 0.5rem 1rem; }
 .ar-picks a:hover { border-color: var(--white); }
@@ -5262,7 +5290,14 @@ ul.s-tags { list-style: none; padding: 0; }
   .ar-profile > ul:not(.ar-key) > li { grid-template-columns: 1fr; gap: 0; padding: 0.35rem 10px; }
   .ar-tiers > div { grid-template-columns: 1fr; gap: 0.25rem; }
   .ar-plot { overflow-x: auto; }
-  .ar-plot svg { min-width: 560px; }
+  .ar-plot > svg, .ar-canvas { min-width: 560px; }
+  .ar-round { grid-template-columns: minmax(0, 1fr); }
+  .ar-wheel .ar-plot { overflow: visible; }
+  .ar-wheel .ar-plot > svg { min-width: 0; }
+  .ar-climb .ar-plot text { font-size: 13px; }
+  .ar-wheel .ar-plot text { font-size: 13.5px; }
+  .ar-wheel .ar-plot text.ar-scale { font-size: 10px; }
+  .ar-wheel .ar-tip { white-space: normal; width: max-content; max-width: 12rem; }
 }
 
 /* ---- filters: ticked boxes, choices above the results ---- */

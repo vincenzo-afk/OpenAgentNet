@@ -57,6 +57,23 @@ async def test_a_memory_limit_lists_the_largest_model_that_fits_first(db: AsyncS
     assert found["facets"]["parameters_b"] == {"stated": 3}
 
 
+async def test_a_job_finds_what_does_it_and_other_alphabets_are_searched(db: AsyncSession):
+    base = {"source": "huggingface", "categories": ["models"], "publisher": "filtertest", "subcategories": [], "tags": [], "popularity": 10**12}
+    for name, more in (("Painter", {"attributes": {"tasks": ["image-generation"]}}), ("Hearer", {"attributes": {"tasks": ["stt"]}, "categories": ["models", "voice"]}),
+                       ("Speaker", {"attributes": {"tasks": ["tts"]}, "categories": ["models", "voice"], "subcategories": ["speech-recognition"]}),
+                       ("过滤测试图像", {"attributes": {}})):
+        await service.upsert(db, {**base, "name": f"Filtertest {name}", "source_id": f"filtertest/{name}", "website_url": f"https://example.com/filtertest/{name}",
+                                  "summary": "filtertest", **more})
+    await db.flush()
+
+    async def names(q: str) -> list[str]:
+        return [r["name"].split()[-1] for r in (await service.search(db, q=q, with_facets=True, per_page=50))["items"] if r["name"].startswith("Filtertest")]
+    assert "Painter" in await names("image generator")
+    heard = await names("speech to text")
+    assert "Hearer" in heard and "Speaker" not in heard  # what it states itself decides, not a topic
+    assert await names("过滤测试图像") == ["过滤测试图像"]
+
+
 async def test_searching_every_kind_counts_kinds_and_sources(db: AsyncSession):
     await _models(db)
     found = await service.search(db, q="filtertest", understand=False, with_facets=True, filters={"source": ["huggingface"]})

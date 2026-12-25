@@ -32,6 +32,17 @@ def test_without_a_kind_the_words_search_everything():
     assert (p.category, p.filters, p.text) == (None, {}, "image generator")
 
 
+def test_a_job_without_a_kind_also_finds_what_does_it_under_another_name():
+    assert parse_query("image generator").does == {"tasks": ["image-generation"], "subcategories": ["image-generation"]}
+    assert parse_query("cat image generator").does == {}  # more words than the job itself: only the words count
+    assert parse_query("speech to text").does["tasks"] == ["stt"] and parse_query("text to speech").does["tasks"] == ["tts"]
+
+
+def test_accents_and_other_alphabets():
+    assert parse_query("résumé").text == "resume" and parse_query("图像生成").text == "图像生成"
+    assert parse_query("gmail connector").category == "mcp-servers"
+
+
 @pytest.mark.parametrize("name", ["agenta", "langchain", "chroma", "claude", "cohere", "codex", "modal", "mastra"])
 def test_product_names_are_left_alone(name):
     assert parse_query(name).text == name

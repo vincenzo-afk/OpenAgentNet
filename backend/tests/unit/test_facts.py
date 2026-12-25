@@ -185,3 +185,10 @@ def test_a_language_is_listed_once_however_it_is_written():
     code = {"name": "c", "categories": ["sdks"], "attributes": {"languages": ["python", "go"]}}
     facts.derive(code)
     assert code["attributes"]["languages"] == ["python", "go"]
+
+
+def test_downloads_are_not_counted_as_stars():
+    assert facts.joint_popularity("github", 4551, "rubygems", 17_868_066) == 35_736
+    assert facts.joint_popularity("github", 4551, "npm", 1000) == 4551
+    assert facts.joint_popularity("npm", 100, "github", 10) == 5000
+    assert facts.joint_popularity("github", 9_000_000, "github", 4600) == 4600 and facts.joint_popularity("github", 50, "github", None) == 50

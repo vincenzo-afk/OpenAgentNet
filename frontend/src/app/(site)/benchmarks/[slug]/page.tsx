@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Dots, MODEL_FILTERS, ModelFilters, NotEvaluated, ResultTable, Tier } from "@/components/arena/Bits";
+import { ClimbChart } from "@/components/arena/Climb";
 import { CostChart } from "@/components/arena/CostChart";
+import { Wheel } from "@/components/arena/Wheel";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
 import { getBenchmark, getCosts } from "@/lib/arena";
@@ -100,6 +102,18 @@ export default async function BenchmarkDetail({ params, searchParams }: Props) {
             {track.note && <p className="s-muted">{track.note}</p>}
             {!filtered && data.page === 1 && !first(search.every) && <Dots rows={data.items} track={track} />}
           </section>
+          {data.wheel && data.page === 1 && (
+            <section className="s-res-section">
+              <h2>Part by part</h2>
+              <Wheel key={data.wheel.series.map((s) => s.slug).join()} wheels={[data.wheel]} start={4} />
+            </section>
+          )}
+          {data.climb && !filtered && data.page === 1 && (
+            <section className="s-res-section">
+              <h2>Over time</h2>
+              <ClimbChart key={track.id} items={[data.climb]} single />
+            </section>
+          )}
           {costs && (
             <section className="s-res-section">
               <h2>Score and cost</h2>

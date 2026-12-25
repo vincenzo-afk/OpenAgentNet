@@ -204,6 +204,59 @@ def test_percentiles():
     assert percentile(1, 11) == 100 and percentile(11, 11) == 0 and percentile(1, 1) is None
 
 
+# ---------------------------------------------------------------- charts --
+BFCL = "bfcl@bfcl"
+
+
+def test_the_wheel_shows_the_parts_of_a_test_with_gaps_left_open():
+    a, b_ = {"Simple": 80.0, "Multiple": 90.0, "Parallel": 70.0}, {"Simple": 60.0, "Parallel": 0.0, "Memory": 5.0}
+    b = board(res(BFCL, "A", 80.0, parts=a), res(BFCL, "B", 60.0, parts=b_), res(BFCL, "C", 50.0))
+    wheel = b.benchmark("bfcl")["wheel"]
+    assert [s["name"] for s in wheel["spokes"]] == ["Simple", "Multiple", "Parallel", "Memory"]
+    assert [(s["slug"], s["values"]) for s in wheel["series"]] == [("a", [80.0, 90.0, 70.0, None]), ("b", [60.0, None, 0.0, 5.0])]  # zero is a score, a gap is not
+    assert [w["id"] for w in b.model("a")["wheels"]] == [BFCL] and b.model("c")["wheels"] == []
+    assert b.compare(["a", "c"])["wheels"] == [] and len(b.compare(["a", "b"])["wheels"]) == 1
+
+
+def test_a_model_has_a_wheel_of_tests_next_to_the_middle_model():
+    tracks = [GPQA, "math-level-5@epoch", "simpleqa-verified@epoch"]
+    rows = [res(t, f"M{i}", 10.0 * i) for t in tracks for i in range(11)]
+    b = board(*rows, *(res(CLAIM, f"M{i}", 99.0) for i in range(11)))
+    tests, kinds = b.model("m10")["wheels"][:2]
+    assert (tests["id"], kinds["id"]) == ("tests", "kinds") and len(tests["spokes"]) == 3  # one spoke per test, and never a claim
+    assert [(s["slug"], s["values"]) for s in tests["series"]] == [("m10", [100.0] * 3), (None, [50.0] * 3)]
+    assert kinds["series"] == [{"slug": "m10", "name": "M10", "values": [100.0] * len(kinds["spokes"])}]
+    pair = b.compare(["m1", "m10"])["wheels"][0]
+    assert [s["slug"] for s in pair["series"]] == ["m1", "m10"]
+
+
+def test_progress_only_has_steps_that_beat_everything_before():
+    when = lambda i, d: {"kind": "meta", "name": f"M{i}", "released": d}  # noqa: E731
+    scores = [20, 10, 40, 40, 30, 60, 50, 55, 70, 65, 99]
+    hella = "hellaswag@epoch-collected"
+    b = board(*(res(hella, f"M{i}", float(s)) for i, s in enumerate(scores)), *(when(i, f"2024-{i + 1:02}-01") for i in range(10)), *(res(CLAIM, f"M{i}", float(i)) for i in range(10)))
+    (line,) = b.progress()  # M10 has no known day, and claims are no progress
+    assert [(p["date"], p["score"]) for p in line["points"]] == [("2024-01-01", 20.0), ("2024-03-01", 40.0), ("2024-06-01", 60.0), ("2024-09-01", 70.0)]
+    assert line["human"]["score"] == 95 and line["until"] == "2024-10-01" and b.benchmark("hellaswag")["climb"] == line
+
+
+def test_every_part_and_human_score_belongs_to_a_known_test():
+    assert set(reg.PARTS) <= set(reg.TRACKS) and all(len(set(p.values())) == len(p) > 2 and reg.TRACKS[t]["unit"] == "%" for t, p in reg.PARTS.items())
+    assert set(reg.HUMANS) <= set(reg.benchmarks()) and all(0 < h["score"] <= 100 and h["url"].startswith("https://arxiv.org/abs/") for h in reg.HUMANS.values())
+
+
+def test_parts_are_read_as_published_and_nonsense_is_dropped():
+    row = {"Non-Live Simple AST": "76.83%", "Live Acc": "79.79%", "Memory Acc": "N/A", "Multi Turn Acc": "0.0%", "Web Search Acc": "140"}
+    assert sources.parts(BFCL, row) == {"Simple": 76.83, "Real requests": 79.79, "Conversation": 0.0}
+    assert sources.parts(BFCL, {"Live Acc": "1"}) is None and sources.parts(GPQA, row) is None
+
+
+def test_a_reader_that_learned_something_reads_again():
+    old, new = ({"bfcl": {"at": d, "error": None}} for d in ("2026-12-25T10:00:00+00:00", "2026-12-26T10:00:00+00:00"))
+    now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+    assert due(old, "bfcl", now) and not due(new, "bfcl", now)
+
+
 # --------------------------------------------------------------- readers --
 def _zip(**files):
     body = io.BytesIO()

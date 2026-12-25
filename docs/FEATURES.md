@@ -203,7 +203,7 @@ A Kustomize-compatible deployment bundle provisions the backend, PostgreSQL, Red
 
 **FR-WRK-001: Many Computers, Many Agents** — One key on several computers shares one agent's work; one worker runs several agents; `share` splits jobs between agents with a second try elsewhere; teams keep agents under one id.
 
-**FR-ARN-001: Model Arena** — Published benchmark results from named sources, with rankings by category, pages for each model and benchmark, comparisons, costs and measured speeds. Each result shows who ran it and links to its source. Scores are compared only within one benchmark and source, and earlier results are kept.
+**FR-ARN-001: Model Arena** — Published benchmark results from named sources, with rankings by category, pages for each model and benchmark, comparisons, costs, measured speeds, wheel charts of each model's strengths and the best score of each test over time. Each result shows who ran it and links to its source. Scores are compared only within one benchmark and source, and earlier results are kept.
 
 **FR-WEB-001: Sealed Sign-In** — The website keeps keys and tokens in cookies that scripts cannot read and adds them in a relay on its own server.
 

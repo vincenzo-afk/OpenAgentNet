@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CompareLink, NotEvaluated, Score, setupText, Source, Tier } from "@/components/arena/Bits";
+import { Wheel } from "@/components/arena/Wheel";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getModel, money, score, type ModelPage, type Place } from "@/lib/arena";
 import { SITE_URL } from "@/lib/catalogue";
@@ -125,6 +126,13 @@ export default async function ArenaModelPage({ params }: Props) {
       </section>
 
       <Facts m={m} />
+
+      {m.wheels && m.wheels.length > 0 && (
+        <section className="s-res-section">
+          <h2>At a glance</h2>
+          <Wheel wheels={m.wheels} />
+        </section>
+      )}
 
       {(m.strengths.length > 0 || m.weaknesses.length > 0) && (
         <section className="s-res-section">

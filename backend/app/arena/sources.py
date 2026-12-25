@@ -96,6 +96,13 @@ def result(track: str, name: Any, score: float | None, **more: Any) -> Record | 
     return {"kind": "result", "track": track, "name": name[:200], "score": score, **{k: v for k, v in more.items() if v not in (None, "", {})}}
 
 
+def parts(track: str, r: dict[str, Any], unit: str = "p") -> dict[str, float] | None:
+    """The scores of a test's parts. A part without a number is left out, and fewer than three say too little."""
+    found = {label: tidy(num(r.get(column)), unit) for column, label in reg.PARTS.get(track, {}).items()}
+    out = {k: v for k, v in found.items() if v is not None and 0 <= v <= 100}
+    return out if len(out) > 2 else None
+
+
 def meta(name: Any, **more: Any) -> Record:
     return {"kind": "meta", "name": str(name).strip()[:200], **{k: v for k, v in more.items() if v not in (None, "")}}
 
@@ -144,7 +151,8 @@ def read_epoch(body: bytes) -> tuple[list[Record], list[Record]]:
                          setup={"agent": next((r[c] for c in ("Agent", "Harness", "Scaffold") if r.get(c) and r[c] != "True"), None),
                                 "effort": (r.get("Reasoning effort") or r.get("Reasoning level") or r.get("Reasoning") or "").lower() or None,
                                 "shots": shots, "tools": r.get("Tools"), "prompt": r.get("Prompt")},
-                         notes=(r.get("Notes") or "").strip()[:300] or None, cost=num(r.get(spec["cost"])) if spec["cost"] else None)
+                         notes=(r.get("Notes") or "").strip()[:300] or None, cost=num(r.get(spec["cost"])) if spec["cost"] else None,
+                         parts=parts(track, r, unit))
             if row:
                 (others if collected else own).append(row)
     for r in rows("eci_scores.csv"):
@@ -301,7 +309,8 @@ def read_openvlm(data: dict[str, Any]) -> list[Record]:
         for column, benchmark in reg.VLM.items():
             part = r.get(column) or {}
             score = part.get("Final Score") if column == "OCRBench" else part.get("aAcc") if column == "HallusionBench" else part.get("Overall")
-            out.append(result(f"{benchmark}@openvlm", name, tidy(num(score)), hf=hf_id(page), maker=maker(about.get("Org")), date=date, url=link(page)))
+            out.append(result(f"{benchmark}@openvlm", name, tidy(num(score)), hf=hf_id(page), maker=maker(about.get("Org")), date=date, url=link(page),
+                              parts=parts(f"{benchmark}@openvlm", part)))
         size = re.fullmatch(r"([\d.]+)\s*B", str(about.get("Parameters") or "").strip())
         out.append(meta(name, hf=hf_id(page), maker=maker(about.get("Org")), released=day(about.get("Time")), params_b=num(size[1]) if size else None,
                         open={"Yes": True, "No": False}.get(about.get("OpenSource"))))
@@ -316,7 +325,8 @@ def read_bfcl(text: str) -> list[Record]:
     out = []
     for r in table(text):
         out.append(result("bfcl@bfcl", r.get("Model"), tidy(num(r.get("Overall Acc"))), hf=hf_id(r.get("Model Link")), maker=maker(r.get("Organization")),
-                          url=link(r.get("Model Link")), cost=num(r.get("Total Cost ($)")), latency=num(r.get("Latency Mean (s)"))))
+                          url=link(r.get("Model Link")), cost=num(r.get("Total Cost ($)")), latency=num(r.get("Latency Mean (s)")),
+                          parts=parts("bfcl@bfcl", r)))
         terms = (r.get("License") or "").strip()
         out.append(meta(r.get("Model"), hf=hf_id(r.get("Model Link")), maker=maker(r.get("Organization")), license=terms or None,
                         open=terms.lower() != "proprietary" if terms else None))
