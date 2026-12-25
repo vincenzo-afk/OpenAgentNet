@@ -188,6 +188,7 @@ async def test_local_store_remembers_places_and_stops_when_full(tmp_path, monkey
     again.load()
     assert again.places == {"voice": "here"}
     monkeypatch.setattr(local, "MAX_GATHERED", 1)
+    monkeypatch.setattr(local, "KEPT_FOR_AGENTS", 0)
     assert await again.sweep() == 0 and again.places["voice"] == "here"
     await again.gather()  # small categories still have room of their own
     assert again.places["voice"] == "only thin"

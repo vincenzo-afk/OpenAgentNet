@@ -1,59 +1,128 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { FilterDrawer } from "@/components/catalogue/FilterDrawer";
 import type { Search } from "@/lib/intel";
 
 function href(base: string, params: Search, set: Record<string, string | undefined>) {
   const out = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    const one = Array.isArray(v) ? v[0] : v;
-    if (one && !(k in set)) out.set(k, one);
+    const first = Array.isArray(v) ? v[0] : v;
+    if (first && !(k in set)) out.set(k, first);
   }
   for (const [k, v] of Object.entries(set)) if (v) out.set(k, v);
   const s = out.toString();
   return s ? `${base}?${s}` : base;
 }
 
-/** Links that change one query parameter and keep the rest (shareable filter URLs). */
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || "";
+const SHOWN = 8; // longer lists fold the rest away
+
+/**
+ * Links that change one query parameter and keep the rest (shareable filter URLs).
+ * "list" is a labelled group for the filter column, "tabs" splits a page into views, "sort" goes in the results bar.
+ */
 export function Chips({
   base,
   params,
   name,
+  label,
   options,
   allLabel = "All",
+  look = "list",
 }: {
   base: string;
   params: Search;
   name: string;
+  label: string;
   options: [string, string][];
   allLabel?: string | null;
+  look?: "list" | "tabs" | "sort";
 }) {
-  const cur = (Array.isArray(params[name]) ? params[name]?.[0] : params[name]) || "";
+  const cur = one(params[name]);
+  const link = ([v, l]: [string, string]) => (
+    <Link
+      key={v}
+      href={href(base, params, { [name]: v || undefined, page: undefined })}
+      className={cur === v ? (v ? "is-on" : "is-on is-any") : ""}
+      aria-current={cur === v ? "true" : undefined}
+      scroll={false}
+      rel={v ? "nofollow" : undefined}
+    >
+      {l}
+    </Link>
+  );
+  const all: [string, string][] = allLabel === null ? options : [["", allLabel], ...options];
+  if (look !== "list")
+    return (
+      <nav className={look === "tabs" ? "s-viewtabs" : undefined} aria-label={label}>
+        {all.map(link)}
+      </nav>
+    );
+  const fold = all.length > SHOWN + 3;
+  const rest = fold ? all.slice(SHOWN) : [];
   return (
-    <nav className="s-chips" aria-label={name}>
-      {allLabel !== null && (
-        <Link href={href(base, params, { [name]: undefined, page: undefined })} className={!cur ? "is-on" : ""} scroll={false}>
-          {allLabel}
-        </Link>
-      )}
-      {options.map(([v, l]) => (
-        <Link key={v} href={href(base, params, { [name]: v, page: undefined })} className={cur === v ? "is-on" : ""} scroll={false} rel="nofollow">
-          {l}
-        </Link>
-      ))}
-    </nav>
+    <details className="s-fgroup" open>
+      <summary>{label}</summary>
+      <nav aria-label={label}>
+        {(fold ? all.slice(0, SHOWN) : all).map(link)}
+        {fold && (
+          <details className="s-fmore" open={rest.some(([v]) => v === cur)}>
+            <summary>{rest.length} more</summary>
+            {rest.map(link)}
+          </details>
+        )}
+      </nav>
+    </details>
   );
 }
 
-/** Rows of choices most people do not need, folded behind one line until one is in use. */
-export function MoreFilters({ label = "More filters", active, children }: { label?: string; active: number; children: ReactNode }) {
+/** Filters in their own column beside the results; on phones they fold behind one button. */
+export function Browse({
+  base,
+  params,
+  names,
+  keep = [],
+  filters,
+  children,
+}: {
+  base: string;
+  params: Search;
+  /** The parameters the filters set: they are counted and removed by "Clear filters". */
+  names: string[];
+  /** Parameters that stay when the filters are cleared. */
+  keep?: string[];
+  filters: ReactNode;
+  children: ReactNode;
+}) {
+  const kept = Object.fromEntries(Object.entries(params).filter(([k]) => keep.includes(k)));
   return (
-    <details className="s-more-filters" open={active > 0}>
-      <summary>
-        {label}
-        {active > 0 && ` (${active})`}
-      </summary>
-      <div>{children}</div>
-    </details>
+    <div className="s-browse">
+      <FilterDrawer
+        active={names.filter((k) => one(params[k])).length}
+        clear={
+          <Link href={href(base, kept, {})} className="s-link s-fclear" scroll={false}>
+            Clear filters
+          </Link>
+        }
+      >
+        {filters}
+      </FilterDrawer>
+      <section className="s-results" aria-label="Results">
+        {children}
+      </section>
+    </div>
+  );
+}
+
+/** The line between the filters and the list: how much there is, and in which order. */
+export function ResultsBar({ total, noun, children }: { total: number; noun: string; children?: ReactNode }) {
+  return (
+    <div className="s-sortbar">
+      <p className="s-count">
+        <strong>{total.toLocaleString("en-GB")}</strong> {noun}
+      </p>
+      {children}
+    </div>
   );
 }
 
@@ -79,12 +148,12 @@ export function Pager({ base, params, page, pages }: { base: string; params: Sea
 }
 
 export function SearchForm({ base, params, placeholder, keep = [] }: { base: string; params: Search; placeholder: string; keep?: string[] }) {
-  const q = (Array.isArray(params.q) ? params.q[0] : params.q) || "";
+  const q = one(params.q);
   return (
     <form action={base} className="s-inline-form s-intel-search" role="search">
       <input name="q" defaultValue={q} placeholder={placeholder} aria-label="Search" />
       {keep.map((k) => {
-        const v = Array.isArray(params[k]) ? params[k]?.[0] : params[k];
+        const v = one(params[k]);
         return v ? <input key={k} type="hidden" name={k} value={v} /> : null;
       })}
       <button className="s-btn s-btn-sm">Search</button>

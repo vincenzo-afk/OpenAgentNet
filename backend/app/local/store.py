@@ -20,7 +20,7 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 
-from app.catalogue import facts, live, service
+from app.catalogue import facts, live, live_lists, service
 from app.catalogue.connectors import CONNECTORS, SNAPSHOT_METRIC, USER_AGENT, NpmPackages, SourceUnavailable
 from app.catalogue.identity import build_search_text, github_repo, slugify
 from app.catalogue.seed_data import RELATIONS, SEED
@@ -40,6 +40,9 @@ class Row(dict):
     def __getattr__(self, key: str) -> Any:
         return self.get(key)
 
+    def __missing__(self, key: str) -> None:
+        return None
+
     def __setattr__(self, key: str, value: Any) -> None:
         self[key] = value
 
@@ -50,14 +53,36 @@ def _encode(value: Any) -> Any:
     raise TypeError(f"cannot save {type(value).__name__}")
 
 
+_shared: dict[Any, Any] = {}  # equal short texts and times are kept once: listings repeat them a hundred thousand times
+
+
+def _share(value: Any) -> Any:
+    if isinstance(value, str):
+        return _shared.setdefault(value, value) if len(value) <= 40 else value
+    if isinstance(value, list) and value and isinstance(value[0], str):
+        return [_share(x) for x in value]
+    return value
+
+
 def _decode(obj: dict[str, Any]) -> Any:
-    return datetime.fromisoformat(obj["$dt"]) if len(obj) == 1 and "$dt" in obj else obj
+    if len(obj) == 1 and "$dt" in obj:
+        text = obj["$dt"]
+        if (at := _shared.get(("$dt", text))) is None:
+            at = _shared["$dt", text] = datetime.fromisoformat(text)
+        return at
+    return {k: _share(v) for k, v in obj.items()}
+
+
+def _lean(row: dict[str, Any]) -> Row:
+    """A listing without its empty fields: a field that is missing reads as None anyway."""
+    return Row({k: v for k, v in row.items() if v is not None})
 
 
 FAST, SLOW = timedelta(hours=1), timedelta(hours=12)
 THIN = 1000  # categories with fewer listings than this are read ahead faster
 KEPT_FOR_THIN = 20_000  # room that only those categories may fill once the rest has reached the limit
 MAX_GATHERED = 160_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
+KEPT_FOR_AGENTS = int(os.environ.get("OAN_LOCAL_AGENTS", 75_000))  # agents have room of their own beside that
 SECTIONS = ("resources", "relations", "papers", "releases", "events", "news", "prices", "prompts", "snapshots",
             "clicks", "runs", "places")
 
@@ -88,14 +113,25 @@ class Store:
             for name in SECTIONS:
                 if name in data:
                     setattr(self, name, data[name])
-            for name in ("resources", "papers", "releases", "events", "news", "prompts"):
+            _shared.clear()
+            self.resources = {k: _lean(v) for k, v in self.resources.items()}
+            for name in ("papers", "releases", "events", "news", "prompts"):
                 setattr(self, name, {k: Row(v) for k, v in getattr(self, name).items()})
             self.prices = [Row(p) for p in self.prices]
             for e in self.events.values():
                 if e.format == "in-person":  # the word sources used before; the filter says "offline"
                     e.format = "offline"
         self._index, self.by_category = {}, {}
-        for r in self.resources.values():
+        for slug, r in list(self.resources.items()):
+            if (kept := facts.shelves(r)) != r.categories:  # saved before the registries were read more strictly
+                self._dirty = True
+                if not kept:
+                    del self.resources[slug]
+                    continue
+                r.categories = kept
+                r.resource_type = r.resource_type if r.resource_type in kept else kept[0]
+            if r.search_text is None:
+                r.search_text = build_search_text(r)
             if r.source == "npm" and str(r.publisher).lower() == "github actions":  # saved before this was corrected
                 r.publisher = NpmPackages.maker(r.name, None, r.repo_url)
                 r.search_text = build_search_text(r)
@@ -128,10 +164,11 @@ class Store:
                 for i, name in enumerate(SECTIONS):
                     f.write(("{" if i == 0 else ", ") + json.dumps(name) + ": ")
                     value = getattr(self, name)
+                    skip = {"search_text"} if name == "resources" else set()  # worked out again when loading
                     keyed = isinstance(value, dict)
                     f.write("{" if keyed else "[")
                     for n, x in enumerate(list(value.items()) if keyed else list(value)):
-                        text = json.dumps(str(x[0])) + ": " + json.dumps(x[1], default=_encode) if keyed else json.dumps(
+                        text = json.dumps(str(x[0])) + ": " + json.dumps({k: v for k, v in x[1].items() if k not in skip} if skip else x[1], default=_encode) if keyed else json.dumps(
                             x, default=_encode)
                         f.write((", " if n else "") + text)
                         if n % 25 == 24:
@@ -172,7 +209,7 @@ class Store:
             n = 2
             while slug in self.resources:
                 slug, n = f"{base}-{n}", n + 1
-            r = Row({k: rec.get(k) for k in (
+            r = _lean({k: rec.get(k) for k in (
                 "name", "resource_type", "categories", "subcategories", "summary", "description", "publisher",
                 "website_url", "repo_url", "docs_url", "api_url", "download_url", "install", "version", "license",
                 "license_class", "tags", "attributes", "source", "source_id", "source_url", "released_at",
@@ -323,8 +360,11 @@ class Store:
 
     async def gather(self, whole: bool = False) -> int:
         """Listings that scrolling would find, read ahead of time until the catalogue is large enough for one process."""
-        full = len(self.resources) >= MAX_GATHERED
-        if full and (whole or len(self.resources) >= MAX_GATHERED + KEPT_FOR_THIN):
+        def full(category: str = "") -> bool:
+            agents = len(self.by_category.get("agents", ()))
+            return agents >= KEPT_FOR_AGENTS if category == "agents" else len(self.resources) - agents >= MAX_GATHERED
+
+        if not whole and full() and len(self.resources) - len(self.by_category.get("agents", ())) >= MAX_GATHERED + KEPT_FOR_THIN:
             return 0
 
         async def save(records: list[dict[str, Any]]) -> int:
@@ -335,10 +375,10 @@ class Store:
             return len(self.resources) - before
 
         if whole:
-            return await live.sweep(save, self.places, full=lambda: len(self.resources) >= MAX_GATHERED)
+            return await live.sweep(save, self.places, full=full)
         held = Counter(c for r in self.resources.values() for c in r.categories)
         return await live.harvest(save, self.places, thin={c for c in BY_SLUG if held[c] < THIN},
-                                  only_thin=full)
+                                  only_thin=full())
 
     async def work_out_facts(self) -> int:
         """Listings saved under older rules get their filter facts again, a few at a time between requests."""
@@ -430,6 +470,9 @@ class Store:
     # ---------------------------------------------------------- schedule --
     def lanes(self) -> list[list[tuple[str, timedelta, Callable[[], Awaitable[int]]]]]:
         """Steps grouped by host: lanes run side by side, steps inside a lane one after another."""
+        # Registries that were never read are due soon, not at the sweep's next turn.
+        unread = any(f"all:{key}" not in self.places for key in live_lists.whole())
+
         def src(name: str, limit: int, every: timedelta = SLOW):
             return (name, every, lambda: self.ingest(name, limit))
 
@@ -446,7 +489,7 @@ class Store:
             [("hackathons", FAST, self.fetch_events)],
             [src("smithery", 600)], [src("n8n-templates", 800)], [src("npm", 750)],
             [src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60)],
-            [("gather", FAST, self.gather)], [("sweep", FAST, self.sweep)],
+            [("gather", FAST, self.gather)], [("sweep", timedelta(minutes=15) if unread else FAST, self.sweep)],
             [src("uci-datasets", 80)], [src("datagov-datasets", 90)],
         ]
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, Pager } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar } from "@/components/intel/Pager";
 import { FollowButton } from "@/components/intel/Tracking";
 import { Endless } from "@/components/site/Endless";
 import { first, getAnnouncements, pages, qs, type Search } from "@/lib/intel";
@@ -27,9 +27,16 @@ export default async function AnnouncementsPage({ searchParams }: Props) {
           Titles and links from the official blog or news feed of each publisher, newest first. These are announcements,
           not releases: a post is not counted as a version until the project publishes one.
         </p>
+        {publisher && <FollowButton kind="publisher" value={publisher} label={`Follow ${publisher}`} />}
       </section>
-      <Chips base="/announcements" params={params} name="publisher" allLabel="Every publisher" options={data.publishers.map((p) => [p, p])} />
-      {publisher && <FollowButton kind="publisher" value={publisher} label={`Follow ${publisher}`} />}
+      <Browse
+        base="/announcements"
+        params={params}
+        names={["publisher"]}
+        keep={["q"]}
+        filters={<Chips base="/announcements" params={params} name="publisher" label="Publisher" allLabel="Every publisher" options={data.publishers.map((p) => [p, p])} />}
+      >
+      <ResultsBar total={data.total} noun="posts, newest first" />
       <Endless
         key={publisher}
         kind="news"
@@ -42,6 +49,7 @@ export default async function AnnouncementsPage({ searchParams }: Props) {
       <noscript>
         <Pager base="/announcements" params={params} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
     </div>
   );
 }

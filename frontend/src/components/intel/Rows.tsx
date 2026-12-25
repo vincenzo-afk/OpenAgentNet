@@ -1,21 +1,40 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { heading } from "@/lib/catalogue";
 import { ago, day, PHASE_TEXT, type AnnouncementRow, type EventCard, type FeedItem, type PaperCard, type ReleaseRow } from "@/lib/intel";
 
-export function PaperRow({ p }: { p: PaperCard }) {
+/** Every entry has the same four parts, each on its own line: where it is from and when, title, text, facts. */
+function Item({ from, when, title, children, facts = [] }: { from: ReactNode; when?: ReactNode; title: ReactNode; children?: ReactNode; facts?: ReactNode[] }) {
+  const shown = facts.filter(Boolean);
   return (
     <li className="s-feed-item">
-      <Link href={`/research/${p.slug}`} className="s-feed-title">
-        {p.title}
-      </Link>
-      <p className="s-muted">
-        {p.authors.slice(0, 4).join(", ")}
-        {p.author_count > 4 && ` +${p.author_count - 4}`} · submitted {day(p.published_at)}
-        {p.has_code && " · code linked"}
-        {p.citation_count !== null && ` · ${p.citation_count.toLocaleString()} citations`}
+      <p className="s-item-top">
+        <span>{from}</span>
+        {when && <span>{when}</span>}
       </p>
-      <p>{p.abstract}</p>
+      <h3 className="s-feed-title">{title}</h3>
+      {children}
+      {shown.length > 0 && (
+        <div className="s-res-meta s-item-facts">
+          {shown.map((f, i) => (
+            <span key={i}>{f}</span>
+          ))}
+        </div>
+      )}
     </li>
+  );
+}
+
+export function PaperRow({ p }: { p: PaperCard }) {
+  return (
+    <Item
+      from={`${p.authors.slice(0, 3).join(", ")}${p.author_count > 3 ? ` +${p.author_count - 3}` : ""}`}
+      when={day(p.published_at)}
+      title={<Link href={`/research/${p.slug}`}>{p.title}</Link>}
+      facts={[p.has_code && "Code linked", p.citation_count !== null && `${p.citation_count.toLocaleString("en-GB")} citations`]}
+    >
+      <p className="s-item-text">{p.abstract}</p>
+    </Item>
   );
 }
 
@@ -52,48 +71,49 @@ function plainNotes(text: string): string {
     .trim();
 }
 
+const RELEASE_SOURCE: Record<string, string> = { github: "GitHub Releases", changelog: "Changelog file", pypi: "PyPI", npm: "npm" };
+
 export function ReleaseItem({ r }: { r: ReleaseRow }) {
   return (
-    <li className="s-feed-item">
-      <span className="s-feed-title">
-        {r.resource && (
-          <>
-            <Link href={`/r/${r.resource.slug}`}>{r.resource.name}</Link>{" "}
-          </>
-        )}
-        <Link href={`/releases/${r.id}`} className="s-mono">
-          {r.tag}
-        </Link>
-        {r.kind === "prerelease" && <span className="s-muted"> (pre-release)</span>}
-      </span>
-      <p className="s-muted">
-        {r.published_at ? `Published ${day(r.published_at)}` : "Undated"} in{" "}
-        {({ github: "GitHub Releases", changelog: "the project's changelog file", pypi: "PyPI", npm: "npm" } as Record<string, string>)[r.source] || r.source}
-        {r.title && r.title !== r.tag && ` · ${r.title}`}
-      </p>
-      <Flags flags={r.flags} />
-      {r.excerpt && <p>{plainNotes(r.excerpt)}</p>}
-    </li>
+    <Item
+      from={RELEASE_SOURCE[r.source] || r.source}
+      when={r.published_at ? day(r.published_at) : "Undated"}
+      title={
+        <>
+          {r.resource && <Link href={`/r/${r.resource.slug}`}>{r.resource.name}</Link>}{" "}
+          <Link href={`/releases/${r.id}`} className="s-mono s-item-tag">
+            {r.tag}
+          </Link>
+        </>
+      }
+      facts={[r.kind === "prerelease" && "Pre-release", ...r.flags.map((f) => FLAG_TEXT[f] || f)]}
+    >
+      {r.title && r.title !== r.tag && <p className="s-item-sub">{r.title}</p>}
+      {r.excerpt && <p className="s-item-text">{plainNotes(r.excerpt)}</p>}
+    </Item>
   );
 }
 
 export function EventItem({ e }: { e: EventCard }) {
   const where = e.format === "online" ? "Online" : [e.city, e.country].filter(Boolean).join(", ") + (e.format === "hybrid" ? " + online" : "");
+  const dates = [
+    ["Registration closes", e.registration_deadline],
+    ["Starts", e.starts_at],
+    ["Ends", e.ends_at],
+  ].filter(([, at]) => at) as [string, string][];
   return (
-    <li className="s-feed-item">
-      <Link href={`/hackathons/${e.slug}`} className="s-feed-title">
-        {e.name}
-      </Link>
-      <p className="s-muted">
-        {e.organizer} · {where || e.format} · <strong>{PHASE_TEXT[e.phase] || e.phase}</strong>
-      </p>
-      <p>
-        {e.registration_deadline && <>Registration closes {day(e.registration_deadline)}. </>}
-        {e.starts_at && <>Starts {day(e.starts_at)}. </>}
-        {e.ends_at && <>Ends {day(e.ends_at)}. </>}
-        {e.prize && <>Prize: {e.prize}</>}
-      </p>
-    </li>
+    <Item from={e.organizer} when={PHASE_TEXT[e.phase] || e.phase} title={<Link href={`/hackathons/${e.slug}`}>{e.name}</Link>} facts={[where || e.format, e.prize && `Prize: ${e.prize}`]}>
+      {dates.length > 0 && (
+        <dl className="s-item-dates">
+          {dates.map(([k, at]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{day(at)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Item>
   );
 }
 
@@ -101,36 +121,33 @@ const NEWS_TAG: Record<string, string> = { press: "Press", community: "Community
 
 export function NewsRow({ a }: { a: AnnouncementRow }) {
   return (
-    <li className="s-feed-item">
-      <a className="s-feed-title" href={a.url} rel="noopener noreferrer" target="_blank">
-        {a.title}
-      </a>
-      <p className="s-muted">
-        {a.publisher} · {a.published_at ? ago(a.published_at) : `seen ${ago(a.discovered_at)}`}{" "}
-        <span className="s-tag">{NEWS_TAG[a.kind ?? ""] ?? "Official"}</span>
-      </p>
-    </li>
+    <Item
+      from={a.publisher}
+      when={a.published_at ? ago(a.published_at) : `seen ${ago(a.discovered_at)}`}
+      title={
+        <a href={a.url} rel="noopener noreferrer" target="_blank">
+          {a.title}
+        </a>
+      }
+      facts={[NEWS_TAG[a.kind ?? ""] ?? "Official"]}
+    />
   );
 }
 
 export function RecentItem({ r }: { r: FeedItem }) {
   return (
-    <li className="s-feed-item">
-      <Link href={`/r/${r.slug}`} className="s-feed-title">
-        {r.name}
-      </Link>
-      <p className="s-muted">
-        {heading(r.resource_type)}
-        {r.publisher && ` · ${r.publisher}`} · source: {r.source}
-      </p>
-      <p className="s-muted">
-        {r.feed_kind === "updated"
-          ? `New version ${r.version ?? ""} seen ${day(r.version_seen_at)}`
-          : r.feed_kind === "newly-listed"
-            ? `Released ${day(r.released_at)}, first listed here ${day(r.discovered_at)}`
-            : `Released ${day(r.released_at)}`}
-      </p>
-      {r.summary && <p>{r.summary}</p>}
-    </li>
+    <Item
+      from={heading(r.resource_type)}
+      when={r.feed_kind === "updated" ? `Version seen ${day(r.version_seen_at)}` : `Released ${day(r.released_at)}`}
+      title={<Link href={`/r/${r.slug}`}>{r.name}</Link>}
+      facts={[
+        r.publisher && `By ${r.publisher}`,
+        `Source: ${r.source}`,
+        r.feed_kind === "updated" && r.version && `Version ${r.version}`,
+        r.feed_kind === "newly-listed" && `First listed here ${day(r.discovered_at)}`,
+      ]}
+    >
+      {r.summary && <p className="s-item-text">{r.summary}</p>}
+    </Item>
   );
 }

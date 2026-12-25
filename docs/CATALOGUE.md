@@ -122,7 +122,7 @@ public APIs and saves what is new:
 | Code and projects | GitHub, GitLab |
 | Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images |
 | Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data |
-| Agents | A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot |
+| Agents | GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot |
 | Agent skills | ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
 | Model providers | models.dev, Dify Marketplace |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
@@ -134,7 +134,18 @@ public APIs and saves what is new:
 | Apps | Hugging Face Spaces |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
-key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity.
+key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity. MeshKore offers only a
+1,000-entry sample of a list copied from the sources above.
+
+**What counts as an agent.** The large agent directories hold many empty entries, token adverts and copies of the same
+template. `app/catalogue/live_agents.py` skips entries with too little text, adverts, test networks and the third and
+later copy of one description, so far fewer agents are listed than those directories claim. In package registries
+"agent" is often a monitoring daemon or a browser's user agent: `facts.shelves` keeps such packages out of the agent
+categories unless their text mentions AI. `python -m app.catalogue derive` applies this to saved listings: it corrects
+their categories and hides those that fit no other.
+
+**Order across sources.** Stars, downloads, image pulls and jobs are not the same thing. Lists that mix sources sort by
+the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
   `app/catalogue/live.py`, `live_registries.py` and `live_lists.py`). At most four are read per batch.
@@ -161,7 +172,9 @@ categories with fewer than 1,000 listings three times the usual number.
 (`app/catalogue/live_lists.py`) to their last page, one request per second and host. It goes on
 where it stopped and reads a finished registry again after seven days. The local API does both
 hourly until it holds 160,000 listings, because it keeps everything in memory; after that only the
-categories with fewer than 1,000 listings grow, up to 180,000.
+categories with fewer than 1,000 listings grow, up to 180,000. Agents have room of their own beside that: 75,000, or the
+number in `OAN_LOCAL_AGENTS`. Without a GitHub token the agent topics are read at one page every nine seconds, so
+the first full read takes some hours.
 
 The website of claude-plugins.dev is offline although its API answers. If the API stops too, that
 source is skipped; its saved listings link to the original repositories.

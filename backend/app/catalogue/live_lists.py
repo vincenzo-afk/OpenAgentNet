@@ -406,7 +406,10 @@ for _which, _places in PLACES.items():
 
 
 def feeds(category: str) -> dict[str, Feed]:
-    return {key: MAKERS[key](words, category) for key, words in LOOKUPS.get(category, {}).items()}
+    from app.catalogue import live_agents
+
+    big = {key: live_agents.MAKERS[key](words, category) for key, words in live_agents.LOOKUPS.items()} if category == "agents" else {}
+    return big | {key: MAKERS[key](words, category) for key, words in LOOKUPS.get(category, {}).items()}
 
 
 def everything() -> dict[str, Feed]:
@@ -428,7 +431,10 @@ PAGES = {"models:big": 40}  # of a hundred models each; everything else is read 
 
 
 def whole() -> dict[str, Feed]:
-    from app.catalogue import live
+    from app.catalogue import live, live_agents
 
     known = {c: live.feeds(c) for c in {c for c, _ in WHOLE if c}}
-    return {f"{c}:{key}": known[c][key] if c else MAKERS[key]([""], "") for c, key in WHOLE}
+    lists = {f"{c}:{key}": known[c][key] if c else MAKERS[key]([""], "") for c, key in WHOLE}
+    agents = {f"agents:{key}": live_agents.MAKERS[key](words, "agents")
+              for key, words in (live_agents.LOOKUPS | live_agents.DEEP).items()}
+    return agents | lists

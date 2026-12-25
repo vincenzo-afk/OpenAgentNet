@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, Pager, SearchForm } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
 import { Endless } from "@/components/site/Endless";
 import { day, first, getFeed, pages, qs, type Search } from "@/lib/intel";
 
@@ -54,18 +54,32 @@ export default async function NewPage({ searchParams }: Props) {
           since {day(data.since)}. &quot;Newly released&quot; uses each source&apos;s own release date; something we only just found is
           shown under &quot;Newly listed&quot; with both dates.
         </p>
+        {view !== "releases" && <SearchForm base="/new" params={p} placeholder="Search recent items" keep={["view", "window", "category"]} />}
       </section>
-      <Chips base="/new" params={p} name="window" allLabel={null} options={[["today", "Today"], ["week", "This week"], ["month", "This month"]]} />
-      <Chips base="/new" params={p} name="view" allLabel={null} options={VIEWS} />
-      {!["papers"].includes(view) && <Chips base="/new" params={p} name="category" options={CATS} allLabel="Every category" />}
-      {["released", "listed", "community"].includes(view) && (
-        <>
-          <Chips base="/new" params={p} name="license_class" allLabel="Any licence" options={[["open-source", "Open source"], ["open-weight", "Open weight"], ["proprietary", "Proprietary"]]} />
-          <Chips base="/new" params={p} name="pricing" allLabel="Any price" options={[["free", "Free"], ["freemium", "Freemium"], ["paid", "Paid"]]} />
-          <Chips base="/new" params={p} name="sort" allLabel={null} options={[["newest", "Newest"], ["popular", "Most popular"]]} />
-        </>
-      )}
-      {view !== "releases" && <SearchForm base="/new" params={p} placeholder="Search recent items" keep={["view", "window", "category"]} />}
+      <Browse
+        base="/new"
+        params={p}
+        names={["category", "license_class", "pricing"]}
+        keep={["q", "view", "window", "sort"]}
+        filters={
+          <>
+            <Chips base="/new" params={p} name="window" label="Period" allLabel={null} options={[["today", "Today"], ["week", "This week"], ["month", "This month"]]} />
+            {view !== "papers" && <Chips base="/new" params={p} name="category" label="Category" options={CATS} allLabel="Every category" />}
+            {["released", "listed", "community"].includes(view) && (
+              <>
+                <Chips base="/new" params={p} name="license_class" label="Licence" allLabel="Any licence" options={[["open-source", "Open source"], ["open-weight", "Open weight"], ["proprietary", "Proprietary"]]} />
+                <Chips base="/new" params={p} name="pricing" label="Price" allLabel="Any price" options={[["free", "Free"], ["freemium", "Freemium"], ["paid", "Paid"]]} />
+              </>
+            )}
+          </>
+        }
+      >
+      <Chips look="tabs" base="/new" params={p} name="view" label="What to show" allLabel={null} options={VIEWS} />
+      <ResultsBar total={data.total} noun="in this period">
+        {["released", "listed", "community"].includes(view) && (
+          <Chips look="sort" base="/new" params={{ ...p, sort: first(params.sort) || "newest" }} name="sort" label="Order" allLabel={null} options={[["newest", "Newest"], ["popular", "Most popular"]]} />
+        )}
+      </ResultsBar>
       <Endless
         key={path}
         kind={view === "papers" ? "papers" : view === "releases" ? "releases" : "recent"}
@@ -78,6 +92,7 @@ export default async function NewPage({ searchParams }: Props) {
       <noscript>
         <Pager base="/new" params={p} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
     </div>
   );
 }

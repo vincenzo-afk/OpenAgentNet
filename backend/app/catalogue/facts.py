@@ -15,7 +15,36 @@ from typing import Any
 from app.catalogue.identity import slugify
 from app.catalogue.taxonomy import BY_SLUG, Facet
 
-VERSION = 2  # raise it when the rules change: saved listings are then read again
+VERSION = 3  # raise it when the rules change: saved listings are then read again
+
+# ---------------------------------------------------------- what belongs --
+# In package registries an "agent" is just as often a monitoring daemon, a build runner or a browser's user agent.
+AGENT_SHELVES = {"agents", "coding-agents", "harness"}
+PACKAGE_SOURCES = {"docker-hub", "packagist", "hex", "rubygems", "nuget", "conda-forge", "helm", "artifact-hub", "crates"}
+_AI = re.compile(
+    r"\b(ai|a\.i|llms?|gpt|chatgpt|claude|copilot|agentic|mcp|openai|anthropic|gemini|ollama|codex|deepseek|langchain|"
+    r"langgraph|a2a|genai|chatbots?|multi agents?|(coding|autonomous|llm) agents?|language models?|agents\.md|"
+    r"agent (skills?|harness|framework|sandbox|orchestrat\w+))\b", re.I)
+
+
+def shelves(rec: dict[str, Any]) -> list[str]:
+    """The categories a listing belongs in: a package that never mentions AI is not an AI agent."""
+    have = list(rec.get("categories") or [])
+    if rec.get("source") not in PACKAGE_SOURCES or not AGENT_SHELVES & set(have):
+        return have
+    text = re.sub(r"[_\-/]+", " ", f"{rec.get('name') or ''} {rec.get('summary') or ''} {' '.join(rec.get('tags') or [])}")
+    return have if _AI.search(text) else [c for c in have if c not in AGENT_SHELVES]
+
+
+# Every source counts something else. One star says more than one download, and one download more than one image
+# pull, which build servers repeat all day. Lists that mix sources are ordered by the count divided by this.
+COUNTS_PER_STAR = {"docker-hub": 5000, "agentverse": 100, "virtuals": 20, **dict.fromkeys(
+    ("npm", "pypi", "packagist", "hex", "rubygems", "nuget", "conda-forge", "crates"), 500)}
+
+
+def standing(source: str | None, popularity: int | None) -> float:
+    return (popularity or 0) / COUNTS_PER_STAR.get(source or "", 1)
+
 
 # ----------------------------------------------------------------- models --
 Q4_GB_PER_B = 0.6  # 4-bit weights plus quantisation overhead
@@ -248,6 +277,13 @@ async def derive_saved(db: Any, batch: int = 500) -> dict[str, int]:
         last = rows[-1].id
         for r in rows:
             rec = {k: getattr(r, k) for k in keys}
+            if (kept := shelves(rec)) != list(r.categories or []):  # saved before the registries were read more strictly
+                changed += 1
+                if not kept:
+                    r.hidden = True
+                    continue
+                rec["categories"] = r.categories = kept
+                r.resource_type = r.resource_type if r.resource_type in kept else kept[0]
             derive(rec)
             before = (r.attributes or {}, list(r.subcategories or []))
             if (rec["attributes"], rec["subcategories"]) != before:

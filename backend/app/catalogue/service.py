@@ -216,17 +216,25 @@ def _fits_first(parsed: ParsedQuery):
     return [*named, fit.desc().nulls_last()]
 
 
+def _standing():
+    """``facts.standing`` in SQL."""
+    per: dict[int, list[str]] = {}
+    for source, n in facts.COUNTS_PER_STAR.items():
+        per.setdefault(n, []).append(source)
+    return func.coalesce(R.popularity, 0) / case(*((R.source.in_(names), float(n)) for n, names in per.items()), else_=1.0)
+
+
 def _order(sort: str, score, fits=None):
     if sort == "relevance" and fits is not None:
         return [*fits, R.name]
     if sort == "relevance" and score is not None:
-        return [score.desc(), R.popularity.desc(), R.name]
+        return [score.desc(), _standing().desc(), R.name]
     return {
-        "popular": [R.popularity.desc(), R.name],
+        "popular": [_standing().desc(), R.name],
         "newest": [R.created_at.desc(), R.name],
         "updated": [R.updated_at.desc(), R.name],
         "name": [func.lower(R.name)],
-    }.get(sort, [R.popularity.desc(), R.updated_at.desc(), R.name])
+    }.get(sort, [_standing().desc(), R.updated_at.desc(), R.name])
 
 
 async def search(

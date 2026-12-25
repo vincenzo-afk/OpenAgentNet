@@ -169,7 +169,7 @@ def _counts() -> Counter:
     return Counter(c for r in store.resources.values() for c in r.categories)
 
 
-def _top(category: str | None = None, n: int = 6, key=lambda r: r.popularity or 0) -> list[Row]:
+def _top(category: str | None = None, n: int = 6, key=lambda r: facts.standing(r.source, r.popularity)) -> list[Row]:
     rows = (store.by_category.get(category, {}) if category else store.resources).values()
     return heapq.nlargest(n, rows, key=key)
 
@@ -221,7 +221,7 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         rows = [(s + 100, r) for s, r in rows]  # exact matches stay first
         rows += [x for x in _match(broad, subcategory) if x[1].slug not in have]
     order = {"newest": lambda x: x[1].released_at or EPOCH, "updated": lambda x: x[1].updated_at,
-             "popular": lambda x: x[1].popularity or 0}
+             "popular": lambda x: facts.standing(x[1].source, x[1].popularity)}
     if sort == "name":
         rows.sort(key=lambda x: x[1].name.lower())
     elif sort in order:
@@ -232,7 +232,7 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         rows.sort(key=lambda x: (x[0] >= 100, all(w in x[1].name.lower() for w in typed),
                                  facts.fit_score(x[1].attributes.get("parameters_b") or 0, x[1].popularity)), reverse=True)
     else:
-        rows.sort(key=lambda x: (x[0], x[1].get("popularity") or 0), reverse=True)
+        rows.sort(key=lambda x: (x[0], facts.standing(x[1].source, x[1].popularity)), reverse=True)
     out = _paged([r for _, r in rows], max(1, page), min(max(1, per_page), 50))
     result = {**out, "items": [card(r) for r in out["items"]], "query": parsed.to_dict(), "relaxed": relaxed,
               "exact_total": exact_total,

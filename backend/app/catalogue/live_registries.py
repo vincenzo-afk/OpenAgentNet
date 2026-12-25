@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from app.catalogue import facts
 from app.catalogue.connectors import _parse_dt
 from app.catalogue.identity import normalize_url, slugify
 from app.catalogue.live import _AI_WORDS, CACHE_SECONDS, Feed, Page, _get, _json, _kept, _rows
@@ -122,7 +123,7 @@ def _walk(source: str, host: str, words: list[str],
         if k >= len(words):
             return [], None
         rows, more = await fetch(client, words[k], q, page)
-        return _kept(rows), [k, page + 1] if more else [k + 1, 0] if k + 1 < len(words) else None
+        return [r for r in _kept(rows) if facts.shelves(r)], [k, page + 1] if more else [k + 1, 0] if k + 1 < len(words) else None
     return Feed(source, host, read)
 
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips } from "@/components/intel/Pager";
+import { Browse, Chips } from "@/components/intel/Pager";
 import { day, first, getTrends, qs, type Mover, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
@@ -63,14 +63,23 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           into one score. A listing first measured recently cannot appear here until it has a baseline.
         </p>
       </section>
-      <Chips base="/trends" params={p} name="days" allLabel={null} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
-      <Chips
+      <Chips look="tabs" base="/trends" params={p} name="days" label="Period" allLabel={null} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
+      <Browse
         base="/trends"
         params={p}
-        name="category"
-        allLabel="Every category"
-        options={[["models", "Models"], ["agents", "Agents"], ["mcp-servers", "MCP servers"], ["coding-agents", "Coding agents"], ["frameworks", "Frameworks"], ["local-inference", "Inference engines"], ["datasets", "Datasets"]]}
-      />
+        names={["category"]}
+        keep={["days"]}
+        filters={
+          <Chips
+            base="/trends"
+            params={p}
+            name="category"
+            label="Category"
+            allLabel="Every category"
+            options={[["models", "Models"], ["agents", "Agents"], ["mcp-servers", "MCP servers"], ["coding-agents", "Coding agents"], ["frameworks", "Frameworks"], ["local-inference", "Inference engines"], ["datasets", "Datasets"]]}
+          />
+        }
+      >
 
       {(t.hub_trending?.length ?? 0) > 0 && (
         <section className="s-res-section">
@@ -213,7 +222,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         <section className="s-res-section">
           <h2>Growing model families</h2>
           <p className="s-muted">Base models with the most new derivatives (fine-tunes, quantizations) released recently.</p>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {t.emerging_model_families.map((f) => (
               <li key={f.base_model}>
                 <Link href={`/model-history?base=${encodeURIComponent(f.base_model)}`}>{f.base_model}</Link>{" "}
@@ -228,7 +237,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         <section className="s-res-section">
           <h2>Opened most from search on OpenAgentNet</h2>
           <p className="s-muted">Anonymous clicks on this site only. Says nothing about use elsewhere.</p>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {t.platform_engagement.map((r) => (
               <li key={r.slug}>
                 <Link href={`/r/${r.slug}`}>{r.name}</Link>{" "}
@@ -245,7 +254,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         <section className="s-res-section">
           <h2>Losing activity</h2>
           <p className="s-muted">Listings whose repository is now archived or has had no push for over a year.</p>
-          <ul className="s-feed">
+          <ul className="s-feed s-rows">
             {t.losing_activity.map((r) => (
               <li key={r.slug}>
                 <Link href={`/r/${r.slug}`}>{r.name}</Link> <span className="s-muted">{r.status}, checked {day(r.checked_at)}</span>
@@ -254,6 +263,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
+      </Browse>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Unavailable } from "@/components/catalogue/Unavailable";
-import { Chips, MoreFilters, Pager, SearchForm } from "@/components/intel/Pager";
+import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel/Pager";
 import { Endless } from "@/components/site/Endless";
 import { first, getEvents, pages, qs, type Search } from "@/lib/intel";
 
@@ -36,29 +36,41 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
           </Link>
           .
         </p>
+        <SearchForm base="/hackathons" params={p} placeholder="Technology, theme, place or organiser" keep={["view"]} />
       </section>
+      <Browse
+        base="/hackathons"
+        params={p}
+        names={["format", "organizer_type", "students", "individuals", "beginner", "free"]}
+        keep={["q", "view"]}
+        filters={
+          <>
+            <Chips base="/hackathons" params={p} name="format" label="Format" allLabel="Any format" options={[["online", "Online"], ["offline", "In person"], ["hybrid", "Hybrid"]]} />
+            <Chips
+              base="/hackathons"
+              params={p}
+              name="organizer_type"
+              label="Organiser"
+              allLabel="Any organiser"
+              options={[["company", "Company"], ["university", "University"], ["government", "Government"], ["community", "Community"]]}
+            />
+            <Chips base="/hackathons" params={p} name="students" label="Who can enter" allLabel="Anyone" options={[["true", "Open to students"]]} />
+            <Chips base="/hackathons" params={p} name="individuals" label="Team size" allLabel="Teams or solo" options={[["true", "Solo entries allowed"]]} />
+            <Chips base="/hackathons" params={p} name="beginner" label="Level" allLabel="Any level" options={[["true", "Beginner-friendly"]]} />
+            <Chips base="/hackathons" params={p} name="free" label="Entry fee" allLabel="Free or paid" options={[["true", "Free to enter"]]} />
+          </>
+        }
+      >
       <Chips
+        look="tabs"
         base="/hackathons"
         params={p}
         name="view"
+        label="When"
         allLabel={null}
-        options={[["upcoming", "Upcoming and running"], ["active", "Running now"], ["closing-soon", "Registration closing in 7 days"], ["new", "Recently announced"], ["past", "Past"]]}
+        options={[["upcoming", "Upcoming and running"], ["active", "Running now"], ["closing-soon", "Closing in 7 days"], ["new", "Just announced"], ["past", "Past"]]}
       />
-      <SearchForm base="/hackathons" params={p} placeholder="Technology, theme, place or organiser" keep={["view"]} />
-      <MoreFilters active={["format", "organizer_type", "students", "individuals", "beginner", "free"].filter((k) => first(params[k])).length}>
-      <Chips base="/hackathons" params={p} name="format" allLabel="Any format" options={[["online", "Online"], ["offline", "In person"], ["hybrid", "Hybrid"]]} />
-      <Chips
-        base="/hackathons"
-        params={p}
-        name="organizer_type"
-        allLabel="Any organiser"
-        options={[["company", "Company"], ["university", "University"], ["government", "Government"], ["community", "Community"]]}
-      />
-      <Chips base="/hackathons" params={p} name="students" allLabel="Anyone" options={[["true", "Open to students"]]} />
-      <Chips base="/hackathons" params={p} name="individuals" allLabel="Teams or solo" options={[["true", "Solo entries allowed"]]} />
-      <Chips base="/hackathons" params={p} name="beginner" allLabel="Any level" options={[["true", "Beginner-friendly"]]} />
-      <Chips base="/hackathons" params={p} name="free" allLabel="Free or paid" options={[["true", "Free to enter"]]} />
-      </MoreFilters>
+      <ResultsBar total={data.total} noun="events" />
       <Endless
         key={path}
         kind="events"
@@ -76,6 +88,7 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
       <noscript>
         <Pager base="/hackathons" params={p} page={data.page} pages={pages(data)} />
       </noscript>
+      </Browse>
       <p className="s-muted">
         <a href="/feeds/hackathons.ics" className="s-link">
           Calendar of upcoming events (.ics)
