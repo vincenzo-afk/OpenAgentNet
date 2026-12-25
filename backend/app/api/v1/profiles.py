@@ -18,7 +18,8 @@ from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
 from app.core.identifiers import parse_agent_id
 from app.profiles import rules
-from app.profiles.relay import MemoryRelay, RedisRelay, stream
+from app.profiles.relay import PostgresRelay, RedisRelay, stream
+from app.profiles.relay import Relay as AnyRelay
 from app.security import workspaces
 from app.security.rules import NotAllowed
 from app.profiles.stores import Doc, FileStore, Refused, SqlStore
@@ -60,14 +61,14 @@ def _refuse(exc: Refused) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, str(exc))
 
 
-_relay = RedisRelay() if get_settings().redis_url or get_settings().redis_cluster_urls else MemoryRelay()
+_relay = RedisRelay() if get_settings().redis_url or get_settings().redis_cluster_urls else PostgresRelay()
 
 
-def get_relay() -> RedisRelay | MemoryRelay:
+def get_relay() -> AnyRelay:
     return _relay
 
 
-Relay = Annotated[RedisRelay | MemoryRelay, Depends(get_relay)]
+Relay = Annotated[AnyRelay, Depends(get_relay)]
 
 
 async def _mine(store: SqlStore | FileStore, me: Doc) -> dict[str, Any]:
