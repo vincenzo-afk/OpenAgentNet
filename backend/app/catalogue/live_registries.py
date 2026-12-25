@@ -80,6 +80,12 @@ def _text(value: Any, size: int = 500) -> str:
     return " ".join(plain.split())[:size]
 
 
+def _plain(markdown: Any) -> str:
+    """API descriptions are written in Markdown: links keep their words, headings and emphasis lose their marks."""
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", str(markdown or ""))
+    return _text(re.sub(r"(?m)^\s*(#+|[-=*]{3,}\s*$)|\*\*|`", " ", text))
+
+
 def _link(url: Any) -> str | None:
     return url if isinstance(url, str) and url.startswith("https://") else None
 
