@@ -276,7 +276,7 @@ async def search(
         exact = and_(*conds)
         conds = [or_(exact, and_(*broad_conds))]
         total = (await db.execute(select(func.count()).select_from(R).where(*conds))).scalar() or 0
-        order = _order(sort, broad_score)
+        order = _order(sort, broad_score, _fits_first(parsed))
         if sort == "relevance":
             order.insert(0, case((exact, 1), else_=0).desc())
 

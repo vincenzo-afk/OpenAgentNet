@@ -144,7 +144,7 @@ async def hardware_match(
     ]
     if task:
         conds.append(facet_condition("tasks", [task]))
-    rows = (await db.execute(select(R).where(*conds).order_by(_fits_first(parsed).desc()).limit(2000))).scalars().all()
+    rows = (await db.execute(select(R).where(*conds).order_by(*_fits_first(parsed)).limit(2000))).scalars().all()
     return match_models(rows, device=device, ram_gb=ram_gb, vram_gb=vram_gb)
 
 
