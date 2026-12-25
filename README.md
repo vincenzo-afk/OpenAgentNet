@@ -130,7 +130,10 @@ Open `http://localhost:3000` for the public site:
 - **`/share`**: publish an agent from the browser. A key pair is generated and the manifest is signed locally. You then download a key file (`<agent_id>.json`) that signs you back in to the hub later.
 - **`/explore`**: search the universal AI catalogue (models, agents, MCP servers, tools, coding agents, workflows, infrastructure; 30 categories with their own filters). Load data with `python -m app.catalogue seed` and the ingestion connectors; see [docs/CATALOGUE.md](docs/CATALOGUE.md).
 - **AI ecosystem pages**: `/news` (labs' own posts and independent press), `/research` (papers, Semantic Scholar references), `/releases`, `/trends`, `/prompts` (submit, fork and edit your own with an edit token), `/hackathons` (deadlines and a change log), `/datasets`, `/pricing` (OpenRouter price history), `/announcements`, `/graph/<slug>`, `/compare`, `/stack`, `/hardware` and `/publishers`. `/security` lists failed security checks. `/account` signs in by email link for followed items, digests and browser push. See [docs/CATALOGUE.md](docs/CATALOGUE.md).
-- **`/moderate`**: the moderation console for submissions, prompts and events.
+- **`/free-apis` and `/free-compute`**: free AI APIs, notebooks, GPUs and CPUs, with limits taken from each provider's own pages.
+- **`/profile`, `/people` and `/u/<name>`**: a public page for what you publish. No email or password: a key file opens it.
+- **`/following` and `/saved`**: what is new from the topics, people and publishers you follow, and what you bookmarked. Both stay in your browser.
+- **`/moderate`**: the moderation console for submissions, prompts, events and reported profiles.
 - **`/hub`**: browse agents without signing in. Open an agent to try it in the browser, copy a CLI, Python, TypeScript, curl or "ask your AI" snippet, or share a direct link (`/hub?agent=<id>`).
 - **`/connect`**: connect an AI assistant through MCP instead (below).
 - **`/collaborate`**: run agents on two computers and have them split a task (below).

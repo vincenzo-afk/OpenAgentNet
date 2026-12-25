@@ -1,0 +1,183 @@
+"""Public profiles. Anyone can read them; the holder of a profile's key can change it.
+
+The key is made here, shown once and stored only as a hash. There is no email or password, so a lost
+key cannot be recovered.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.dependencies import get_current_subject, get_db_session, require_scope
+from app.core.identifiers import parse_agent_id
+from app.profiles import rules
+from app.profiles.stores import Doc, FileStore, Refused, SqlStore
+
+router = APIRouter(prefix="/profiles", tags=["profiles"])
+operator_router = APIRouter(prefix="/profiles", tags=["profiles"])  # needs the full server's sign-in
+
+
+async def get_store(db: Annotated[AsyncSession, Depends(get_db_session, scope="function")]) -> SqlStore:
+    return SqlStore(db)
+
+
+Store = Annotated[SqlStore | FileStore, Depends(get_store)]
+Page = Annotated[int, Query(ge=1, le=200)]
+
+
+def _public(p: Doc) -> Doc:
+    return {k: v for k, v in p.items() if k not in ("reports", "hidden")}
+
+
+async def _me(store: Store, x_profile_key: Annotated[str | None, Header(max_length=200)] = None) -> Doc:
+    me = await store.by_key(rules.key_hash(x_profile_key)) if x_profile_key else None
+    if me is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This profile key is not valid")
+    return me
+
+
+Me = Annotated[Doc, Depends(_me, scope="function")]
+
+
+def _refuse(exc: Refused) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, str(exc))
+
+
+async def _mine(store: SqlStore | FileStore, me: Doc) -> dict[str, Any]:
+    return {**{k: v for k, v in me.items() if k != "reports"}, "items": await store.own(me["handle"])}
+
+
+@router.get("")
+async def people(store: Store, q: Annotated[str, Query(max_length=80)] = "", page: Page = 1) -> dict[str, Any]:
+    """Everyone with a profile, newest first."""
+    rows, total = await store.people(q, 24, (page - 1) * 24)
+    return {"items": [_public(p) for p in rows], "total": total, "page": page, "per_page": 24}
+
+
+@router.get("/entries")
+async def entries(store: Store, q: Annotated[str, Query(max_length=80)] = "", kind: Annotated[str | None, Query(max_length=40)] = None,
+                  handles: Annotated[str | None, Query(max_length=4000, description="Only from these people, comma-separated")] = None,
+                  page: Page = 1) -> dict[str, Any]:
+    """What people published, newest first."""
+    chosen = None if handles is None else [h for h in handles.lower().split(",") if h][:200]
+    rows, total = await store.entries(handles=chosen, q=q, kind=kind, limit=24, offset=(page - 1) * 24)
+    return {"items": rows, "total": total, "page": page, "per_page": 24, "kinds": {**rules.KINDS, rules.NETWORK: "Network agent"}}
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create(body: rules.ProfileNew, store: Store) -> dict[str, Any]:
+    key = rules.new_key()
+    try:
+        made = await store.create(body.model_dump(), rules.key_hash(key))
+    except Refused as exc:
+        raise _refuse(exc) from exc
+    return {"profile": await _mine(store, made), "key": key}
+
+
+@router.get("/me")
+async def me(me: Me, store: Store) -> dict[str, Any]:
+    return await _mine(store, me)
+
+
+@router.put("/me")
+async def edit(body: rules.ProfileEdit, me: Me, store: Store) -> dict[str, Any]:
+    return await _mine(store, await store.update(me["handle"], body.model_dump()))
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def remove(me: Me, store: Store) -> Response:
+    if me["hidden"]:  # otherwise the name could be taken again at once
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A moderator hid this profile, so it cannot be deleted here")
+    await store.remove(me["handle"])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/key")
+async def new_key(me: Me, store: Store) -> dict[str, str]:
+    """Replace the key, for when the old one was seen by someone else. The old one stops working at once."""
+    key = rules.new_key()
+    await store.update(me["handle"], {"key_hash": rules.key_hash(key)})
+    return {"key": key}
+
+
+@router.post("/me/entries", status_code=status.HTTP_201_CREATED)
+async def publish(body: rules.Entry, me: Me, store: Store) -> Doc:
+    try:
+        return await store.add(me["handle"], body.model_dump())
+    except Refused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.put("/me/entries/{entry_id}")
+async def change(entry_id: uuid.UUID, body: rules.Entry, me: Me, store: Store) -> Doc:
+    try:
+        return await store.change(me["handle"], str(entry_id), body.model_dump())
+    except Refused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.delete("/me/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unpublish(entry_id: uuid.UUID, me: Me, store: Store) -> Response:
+    try:
+        await store.drop(me["handle"], str(entry_id))
+    except Refused as exc:
+        raise _refuse(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _shown(store: SqlStore | FileStore, handle: str) -> Doc:
+    p = await store.get(handle.lower())
+    if p is None or p["hidden"]:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
+    return p
+
+
+@router.post("/{handle}/report", status_code=status.HTTP_202_ACCEPTED)
+async def report(handle: str, body: rules.Report, store: Store) -> dict[str, str]:
+    """Tell the moderators about a profile. The reason is not shown to anyone else."""
+    await store.report((await _shown(store, handle))["handle"], body.reason)
+    return {"status": "received"}
+
+
+@operator_router.post("/me/network-agent", status_code=status.HTTP_201_CREATED)
+async def link_agent(me: Me, store: Store, agent: Annotated[dict, Depends(get_current_subject)]) -> Doc:
+    """Show a network agent on the profile. It takes the agent's own token, so nobody can claim another's."""
+    agent_id = parse_agent_id(agent.get("agent_id"))
+    if agent_id is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in as the agent first")
+    try:
+        return await store.link_agent(me["handle"], agent_id)
+    except Refused as exc:
+        raise _refuse(exc) from exc
+
+
+Moderator = Annotated[dict, Depends(require_scope("catalogue:moderate"))]
+
+
+@operator_router.get("/moderation/queue")
+async def queue(_: Moderator, store: Store) -> dict[str, Any]:
+    return {"items": [{**p, "items": await store.own(p["handle"])} for p in await store.reported()]}
+
+
+class Decision(BaseModel):
+    hidden: bool
+
+
+@operator_router.post("/moderation/{handle}")
+async def decide(handle: str, body: Decision, _: Moderator, store: Store) -> Doc:
+    """Hide a profile and all it published, or show it. Either way its reports are settled."""
+    if await store.get(handle) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Profile not found")
+    return await store.update(handle, {"hidden": body.hidden, "reports": []})
+
+
+@router.get("/{handle}")
+async def one(handle: str, store: Store) -> dict[str, Any]:
+    p = await _shown(store, handle)
+    items, total = await store.entries(handles=[p["handle"]], limit=rules.MAX_ENTRIES)
+    return {**_public(p), "items": items, "total": total}

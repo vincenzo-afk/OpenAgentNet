@@ -315,7 +315,9 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
 | Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only); Hack Club's public list of student hackathons | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth`, `hackathons-hackclub` |
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
-| Following | `/following` | browser localStorage only (no account, nothing sent) | — |
+| For you | `/following` | follows in browser localStorage; the page is put together in the browser | — |
+| Saved | `/saved` | browser localStorage only; can be downloaded and added to another browser | — |
+| Profiles | `/profile`, `/people`, `/u/{handle}` | what members publish (see *Profiles*) | — |
 
 Also: Flowise and Langflow templates (`ingest flowise-templates`, `ingest langflow-templates`) are read from the
 template folders those projects publish in their own GitHub repositories and linked, never copied. Hugging Face
@@ -484,6 +486,23 @@ It never edits an entry. Readers report mistakes from each entry's page; reports
 
 **x402 Bazaar.** Pay-per-call services come from Coinbase's open directory, under Integrations. Only those paid for by at least two
 different callers in the last 30 days are kept, and only on real-money networks.
+
+## Profiles, saving and the For you page
+
+**Saving and following** stay in the browser (`localStorage`, key `oan.tracking.v1`) and are never sent. Every list has a bookmark.
+`/saved` lists what was kept and can write it to a file, or add a file from another browser.
+
+**For you** (`/following`) asks the public endpoints for what is new in the followed topics, from followed people and publishers, and on
+followed papers' topics and authors. It also shows up to two topics the visitor saved from most, and says which saved item is the
+reason. `/explore` starts with a short version of it. No profile of the visitor is built on the server.
+
+**Profiles** are public pages with what someone publishes. There is no email or password: a key opens the profile, and a lost key cannot
+be recovered. An agent registered on `/share` appears on the publisher's profile by itself, because the browser holds both keys.
+Entries appear without review, so the pages say so, links are `nofollow ugc`, text is plain, only public `https` addresses are
+accepted, and anyone can report a profile. Moderators hide it under *Profiles* in the moderation console.
+
+The rules are in `app/profiles/rules.py`. `app/profiles/stores.py` keeps profiles in PostgreSQL (migration 031) or, for the local
+preview, in `backend/.local-data/profiles.json`.
 
 ## Not built yet
 

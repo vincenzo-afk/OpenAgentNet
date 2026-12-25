@@ -1,33 +1,21 @@
 import type { Metadata } from "next";
-import { FollowingView } from "@/components/intel/Tracking";
+import { YouTabs } from "@/components/intel/YouTabs";
+import { ForYouView } from "@/components/intel/ForYou";
 
-export const metadata: Metadata = { title: "Following — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "For you — OpenAgentNet", robots: { index: false } };
 
-export default function FollowingPage() {
+export default function Page() {
   return (
     <div className="s-page">
       <section className="s-page-head">
-        <span className="s-eyebrow">Following</span>
-        <h1>Your tracked items.</h1>
+        <span className="s-eyebrow">For you</span>
+        <h1>What is new for you.</h1>
         <p className="s-lead">
-          Follows, saved items and reading status are kept in this browser only and nothing is sent to OpenAgentNet,
-          unless you <a href="/account" className="s-link">sign in by email</a> to copy follows to an account and get
-          digest emails. For updates elsewhere, use the{" "}
-          <a href="/feeds/releases.xml" className="s-link">
-            releases
-          </a>{" "}
-          and{" "}
-          <a href="/feeds/papers.xml" className="s-link">
-            papers
-          </a>{" "}
-          Atom feeds or the{" "}
-          <a href="/feeds/hackathons.ics" className="s-link">
-            hackathon calendar
-          </a>
-          .
+          New listings, releases, papers and news from the topics, people and publishers you follow. What you follow is kept in this browser only, unless you <a href="/account" className="s-link">ask for it by email</a>.
         </p>
       </section>
-      <FollowingView />
+      <YouTabs />
+      <ForYouView />
     </div>
   );
 }

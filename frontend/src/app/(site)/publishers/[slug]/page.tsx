@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { Unavailable } from "@/components/catalogue/Unavailable";
+import { FollowButton } from "@/components/intel/Tracking";
 import { getPublisher } from "@/lib/catalogue";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -51,6 +52,9 @@ export default async function PublisherPage({ params }: Props) {
           {p.last_updated ? ` · last change ${p.last_updated.slice(0, 10)}` : ""} ·{" "}
           <Link href="/explore/claim">Is this you? Claim a listing</Link>
         </p>
+        <div className="s-toolbar">
+          <FollowButton kind="publisher" value={p.name} label={`Follow ${p.name}`} />
+        </div>
       </section>
       <ResourceGrid items={p.items} />
     </div>

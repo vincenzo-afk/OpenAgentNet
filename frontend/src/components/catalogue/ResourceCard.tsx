@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SaveButton } from "@/components/intel/Tracking";
 import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
 
 const HIGHLIGHT_KEYS = ["parameters_b", "context_window", "transports", "surfaces", "platform", "hardware", "tasks"];
@@ -136,6 +137,7 @@ export function ResourceCard({ r }: { r: Card }) {
     ...highlight(r.attributes),
   ].slice(0, 4);
   return (
+    <div className="s-res-wrap">
     <Link href={`/r/${r.slug}`} prefetch={false} className="s-res" data-hover>
       <div className="s-res-title">
         {/* The initial shows until the logo arrives, and stays if it never does. */}
@@ -169,6 +171,8 @@ export function ResourceCard({ r }: { r: Card }) {
         {pop && <span>{pop}</span>}
       </div>
     </Link>
+      <SaveButton mark kind="resource" slug={r.slug} title={r.name} category={r.resource_type} />
+    </div>
   );
 }
 

@@ -553,3 +553,25 @@ Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, 
 Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
 
 News: `GET /v1/intel/announcements?kind=official|press&publisher=&q=&page=`.
+
+Site-wide search of both hubs: `GET /v1/intel/free/search?q=`.
+
+## Profiles
+
+A profile is opened with a key, sent as `X-Profile-Key`. The key is returned once when the profile is made and stored only as a hash.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /v1/profiles` | People, newest first (`q`, `page`) |
+| `GET /v1/profiles/entries` | What people published (`q`, `kind`, `handles`, `page`) |
+| `GET /v1/profiles/{handle}` | One profile with what it published |
+| `POST /v1/profiles` | Create one: `handle`, `name`, optional `bio`, `links`, `interests`. Returns the key |
+| `GET`, `PUT`, `DELETE /v1/profiles/me` | Read, change or delete your own |
+| `POST /v1/profiles/me/key` | Replace the key. The old one stops working at once |
+| `POST /v1/profiles/me/entries` | Publish: `kind`, `name`, `summary`, `url`, optional `repo`, `tags` |
+| `PUT`, `DELETE /v1/profiles/me/entries/{id}` | Change or remove an entry |
+| `POST /v1/profiles/me/network-agent` | Show a network agent. Also needs that agent's own bearer token |
+| `POST /v1/profiles/{handle}/report` | Tell the moderators, with a `reason` |
+
+Moderators use `GET /v1/profiles/moderation/queue` and `POST /v1/profiles/moderation/{handle}` with `{"hidden": true}`.
+Limits: 5 new profiles an hour and 60 other writes an hour from one address.

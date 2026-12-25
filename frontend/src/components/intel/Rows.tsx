@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SaveButton } from "@/components/intel/Tracking";
 import { heading } from "@/lib/catalogue";
 import { ago, day, PHASE_TEXT, type AnnouncementRow, type EventCard, type FeedItem, type PaperCard, type ReleaseRow } from "@/lib/intel";
 
 /** Every entry has the same four parts, each on its own line: where it is from and when, title, text, facts. */
-function Item({ from, when, title, children, facts = [] }: { from: ReactNode; when?: ReactNode; title: ReactNode; children?: ReactNode; facts?: ReactNode[] }) {
+function Item({ from, when, title, children, facts = [], save }: { save?: ReactNode; from: ReactNode; when?: ReactNode; title: ReactNode; children?: ReactNode; facts?: ReactNode[] }) {
   const shown = facts.filter(Boolean);
   return (
     <li className="s-feed-item">
@@ -13,6 +14,7 @@ function Item({ from, when, title, children, facts = [] }: { from: ReactNode; wh
         {when && <span>{when}</span>}
       </p>
       <h3 className="s-feed-title">{title}</h3>
+      {save}
       {children}
       {shown.length > 0 && (
         <div className="s-res-meta s-item-facts">
@@ -31,6 +33,7 @@ export function PaperRow({ p }: { p: PaperCard }) {
       from={`${p.authors.slice(0, 3).join(", ")}${p.author_count > 3 ? ` +${p.author_count - 3}` : ""}`}
       when={day(p.published_at)}
       title={<Link href={`/research/${p.slug}`}>{p.title}</Link>}
+      save={<SaveButton mark kind="paper" slug={p.slug} title={p.title} />}
       facts={[p.has_code && "Code linked", p.citation_count !== null && `${p.citation_count.toLocaleString("en-GB")} citations`]}
     >
       <p className="s-item-text">{p.abstract}</p>
@@ -130,6 +133,7 @@ export function NewsRow({ a }: { a: AnnouncementRow }) {
         </a>
       }
       facts={[NEWS_TAG[a.kind ?? ""] ?? "Official"]}
+      save={<SaveButton mark kind="news" slug={a.url} title={a.title} />}
     />
   );
 }

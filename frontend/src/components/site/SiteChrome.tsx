@@ -17,6 +17,8 @@ const LINKS = [
   { href: "/hub", label: "Hub", also: ["/agents/", "/share", "/collaborate", "/connect", "/dashboard"] },
 ];
 
+const YOU = ["/following", "/saved", "/profile", "/people", "/u/", "/account"];
+
 const FOOTER: { title: string; links: [string, string][] }[] = [
   {
     title: "Catalogue",
@@ -57,12 +59,20 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/announcements", "Announcements"],
       ["/pricing", "Model pricing"],
       ["/security", "Security reports"],
-      ["/account", "Email updates"],
       ["/prompts", "Prompt library"],
       ["/datasets", "Datasets"],
       ["/hackathons", "Hackathons"],
       ["/conferences", "Conference deadlines"],
-      ["/following", "Following"],
+    ],
+  },
+  {
+    title: "You",
+    links: [
+      ["/following", "For you"],
+      ["/saved", "Saved"],
+      ["/profile", "Your profile"],
+      ["/people", "People"],
+      ["/account", "Email updates"],
     ],
   },
   {
@@ -123,6 +133,13 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
               {l.label}
             </Link>
           ))}
+          <Link href="/following" className={`s-you ${YOU.some((p) => path.startsWith(p)) ? "is-active" : ""}`} aria-label="For you, saved and profile" title="For you, saved and profile">
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <circle cx="10" cy="6.75" r="3.5" />
+              <path d="M3.25 17.25c.6-3.6 3.3-5.25 6.75-5.25s6.15 1.65 6.75 5.25" strokeLinecap="round" />
+            </svg>
+            <span>For you</span>
+          </Link>
           <Link href="/share" className="s-btn s-btn-sm">
             Publish agent
           </Link>

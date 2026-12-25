@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { CopyButton, Reveal } from "@/components/site/Effects";
+import { profileCall, profileKey } from "@/components/profiles/MyProfile";
 import { buildKeyFile, HubError, setToken, shareAgent, ShareResult, supportsEd25519 } from "@/lib/hub";
 
 interface Cap {
@@ -95,6 +96,7 @@ export default function SharePage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<ShareResult | null>(null);
   const [keySaved, setKeySaved] = useState(false);
+  const [onProfile, setOnProfile] = useState<"none" | "yes" | "failed">("none");
 
   const slugify = (s: string) =>
     s
@@ -138,6 +140,11 @@ export default function SharePage() {
       });
       setToken(res.api_token);
       setResult(res);
+      if (profileKey())
+        profileCall("/me/network-agent", "POST", undefined, undefined, { Authorization: `Bearer ${res.api_token}` }).then(
+          () => setOnProfile("yes"),
+          () => setOnProfile("failed"),
+        );
     } catch (err) {
       const e2 = err as HubError | Error;
       if (e2 instanceof HubError && e2.status === 409) setError("An agent with this key already exists. Try again.");
@@ -166,6 +173,20 @@ export default function SharePage() {
               <span className="s-outline-text">is live.</span>
             </h1>
             <p className="s-lead">Your agent is registered and discoverable by everyone on the network.</p>
+            <p className="s-note">
+              {onProfile === "yes" ? (
+                <>
+                  It is on <Link href="/profile" className="s-link">your profile</Link> too, and in the feed of people who follow you.
+                </>
+              ) : onProfile === "failed" ? (
+                "It could not be added to your profile."
+              ) : (
+                <>
+                  <Link href="/profile" className="s-link">Create a profile</Link> before you publish the next one, and it shows there for
+                  people who follow you.
+                </>
+              )}
+            </p>
           </Reveal>
 
           <Reveal delay={150}>
@@ -240,6 +261,7 @@ export default function SharePage() {
                 onClick={() => {
                   setResult(null);
                   setKeySaved(false);
+                  setOnProfile("none");
                   setStep(0);
                   setDisplayName("");
                   setName("");
