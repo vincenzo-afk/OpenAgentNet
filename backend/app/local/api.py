@@ -26,13 +26,14 @@ from app.api.v1.free import router as free_router
 from app.api.v1.profiles import get_store as get_profile_store
 from app.api.v1.profiles import get_relay
 from app.api.v1.profiles import router as profiles_router
+from app.api.v1.security import open_router as security_open_router
 from app.profiles.relay import MemoryRelay
 from app.api.v1.intel import _arxiv, community_news
 from app.catalogue import extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, WORD, fold, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
-from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS, COMMON_FACETS
+from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, COLUMN_FACETS, COMMON_FACETS, FREE_GPU
 from app.core.rate_limit import SecurityHeadersMiddleware
 from app.intel import announcements, conferences, feed, hackathons, papers, pricing, prompts, releases, trends
 from app.profiles.stores import FileStore
@@ -60,6 +61,7 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0
                    allow_headers=["*"])
 app.include_router(free_router, prefix="/v1")
 app.include_router(arena_router, prefix="/v1")
+app.include_router(security_open_router, prefix="/v1")
 
 
 async def _board():
@@ -290,7 +292,7 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         near.clear()
         rows, relaxed = _match(parsed, subcategory, near if facets else None), True
     exact_total = len(rows)
-    if 0 < exact_total < BROADEN_BELOW and understand and parsed.understood and (words := typed_words(q)):
+    if 0 < exact_total < BROADEN_BELOW and understand and parsed.understood and "free_gpu" not in parsed.filters and (words := typed_words(q)):
         broad = ParsedQuery(text=words, category=category, filters={k: list(v) for k, v in filters.items()},
                             ranges=dict(ranges))
         have = {r.slug for _, r in rows}
@@ -307,6 +309,8 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
         typed = _words(parsed.text)
         rows.sort(key=lambda x: (x[0] >= 100, all(w in x[1].name.lower() for w in typed),
                                  facts.fit_score(x[1].attributes.get("parameters_b") or 0, x[1].popularity)), reverse=True)
+    elif "free_gpu" in parsed.filters:
+        rows.sort(key=lambda x: (FREE_GPU.index(x[1].attributes["free_gpu"]), x[1].name.lower()))
     else:
         kind = parsed.category if not parsed.text else None  # looking through a kind: things of that kind before those that also belong to it
         rows.sort(key=lambda x: (x[0], x[1].resource_type == kind, facts.standing(x[1].source, x[1].popularity)), reverse=True)

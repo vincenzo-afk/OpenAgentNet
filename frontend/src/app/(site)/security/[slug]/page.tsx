@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
+import { SecurityConsole } from "@/components/security/SecurityConsole";
 import { day, getSecurityReport } from "@/lib/intel";
+import { isView, VIEWS } from "@/lib/security";
 
 const LABELS: Record<string, string> = {
   security_scanned: "Known advisories (OSV.dev)",
@@ -12,10 +14,24 @@ const LABELS: Record<string, string> = {
   license_identified: "Licence identified",
 };
 
-export const metadata: Metadata = { title: "Security report — OpenAgentNet", robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: `${isView(slug) ? VIEWS[slug][0] : "Security report"} — OpenAgentNet`, robots: { index: false } };
+}
 
 export default async function SecurityDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (isView(slug))
+    return (
+      <div className="s-page">
+        <section className="s-page-head">
+          <span className="s-eyebrow">Security</span>
+          <h1>{VIEWS[slug][0]}.</h1>
+          <p className="s-lead">{VIEWS[slug][1]}</p>
+        </section>
+        <SecurityConsole key={slug} view={slug} />
+      </div>
+    );
   const r = await getSecurityReport(slug);
   if (r === null) notFound();
   if (!r) return <Unavailable />;

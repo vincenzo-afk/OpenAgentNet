@@ -91,6 +91,10 @@ class Settings(BaseSettings):
     require_message_signatures: bool = False
     # Off: the server refuses to call agent endpoints on private or local addresses (see core/outbound.py).
     allow_private_endpoints: bool = False
+    # The platform's security policy (YAML, see docs/SECURITY.md). Empty = the defaults. A file that is not valid stops the start.
+    security_policy_file: str = ""
+    # Security events older than this many days are removed; 0 keeps them for good.
+    security_event_days: int = 0
     # When set, /metrics answers only to "Authorization: Bearer <token>".
     metrics_token: str = ""
 

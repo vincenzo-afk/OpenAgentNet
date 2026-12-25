@@ -31,3 +31,8 @@ for await (const event of client.streamTaskChunks(String(task.task_id))) {
 ```
 
 The client uses the platform `fetch` implementation and throws `OpenAgentNetError` for non-successful responses. The stream iterator parses server-sent events and yields typed chunk objects.
+
+## Security
+
+`checkText`, `standing`, `authorizeTool`, `approvalStatus`, `createDelegation`, `listDelegations` and `revokeDelegation` cover what an agent may do and lend.
+Call `authorizeTool` right before a tool runs, and do not run it when the call rejects. More in [docs/SECURITY.md](../../docs/SECURITY.md).

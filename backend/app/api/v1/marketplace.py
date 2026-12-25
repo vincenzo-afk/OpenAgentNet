@@ -42,10 +42,11 @@ async def create_listing(
 async def get_listing(
     listing_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict | None, Depends(get_optional_subject)],
+    payload: Annotated[dict | None, Depends(get_optional_subject)],
 ):
     listing = await marketplace_service.get_listing(db, listing_id)
-    if not listing:
+    # A private listing is only there for its owner, even for someone who knows its id.
+    if not listing or not (listing["is_public"] or (payload and acts_for(payload, listing["agent_id"]))):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
     return MarketplaceListingResponse(**listing)
 

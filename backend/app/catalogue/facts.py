@@ -39,7 +39,8 @@ def shelves(rec: dict[str, Any]) -> list[str]:
 # Every source counts something else. One star says more than one download, and one download more than one image
 # pull, which build servers repeat all day. Lists that mix sources are ordered by the count divided by this.
 COUNTS_PER_STAR = {"docker-hub": 5000, "agentverse": 100, "virtuals": 20, "homebrew": 100, "flathub": 20, "gnome-extensions": 20,
-                   "unraid": 5000, "modelscope-skills": 500, "modelscope-agents": 50, "modelscope": 50, "modelscope-datasets": 50, "langchain-packages": 500, "qgis": 100, "elg": 20, **dict.fromkeys(
+                   "unraid": 5000, "modelscope-skills": 500, "modelscope-agents": 50, "modelscope": 50, "modelscope-datasets": 50, "langchain-packages": 500, "qgis": 100, "elg": 20,
+                   "claude-templates": 50, "bioimage": 50, "drupal": 20, "pinokio": 20, **dict.fromkeys(
     ("npm", "pypi", "packagist", "hex", "rubygems", "nuget", "conda-forge", "crates"), 500)}
 
 

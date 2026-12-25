@@ -18,6 +18,8 @@ from app.core.dependencies import get_current_subject, get_db_session, require_s
 from app.core.identifiers import parse_agent_id
 from app.profiles import rules
 from app.profiles.relay import MemoryRelay, RedisRelay, stream
+from app.security import workspaces
+from app.security.rules import NotAllowed
 from app.profiles.stores import Doc, FileStore, Refused, SqlStore
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -33,7 +35,7 @@ Page = Annotated[int, Query(ge=1, le=200)]
 
 
 def _public(p: Doc) -> Doc:
-    return {k: v for k, v in p.items() if k not in ("reports", "hidden")}
+    return {k: v for k, v in p.items() if k not in ("reports", "hidden", "suspended")}
 
 
 def _brief(e: Doc) -> Doc:
@@ -45,6 +47,8 @@ async def _me(store: Store, x_profile_key: Annotated[str | None, Header(max_leng
     me = await store.by_key(rules.key_hash(x_profile_key)) if x_profile_key else None
     if me is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This profile key is not valid")
+    if me.get("suspended"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This profile is suspended")
     return me
 
 
@@ -205,9 +209,13 @@ async def link_agent(me: Me, store: Store, agent: Annotated[dict, Depends(get_cu
     if agent_id is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in as the agent first")
     try:
-        return await store.link_agent(me["handle"], agent_id)
+        made = await store.link_agent(me["handle"], agent_id)
+        await workspaces.claim(store.db, me["handle"], agent_id)  # the key and the agent's own sign-in together prove who owns it
+        return made
     except Refused as exc:
         raise _refuse(exc) from exc
+    except NotAllowed as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 Moderator = Annotated[dict, Depends(require_scope("catalogue:moderate"))]

@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_subject, get_db_session, require_scope, require_self
+from app.core.dependencies import get_current_subject, get_db_session, is_admin, require_scope, require_self
 from app.schemas.agent import (
     AgentListResponse,
     AgentResponse,
@@ -16,6 +16,7 @@ from app.schemas.agent import (
 )
 from app.core.identifiers import parse_agent_id
 from app.core.security import void_agent_tokens
+from app.security import engine, events, response
 from app.schemas.versioning import AgentVersionDiffResponse, AgentVersionListResponse
 
 from app.services.messaging import MessagingService
@@ -105,7 +106,7 @@ async def diff_agent_versions(
 async def get_agent(
     agent_id: str,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
-    _payload: Annotated[dict, Depends(get_current_subject)],
+    payload: Annotated[dict, Depends(get_current_subject)],
 ):
     agent = await registry_service.get_agent(db, agent_id)
     if not agent:
@@ -113,6 +114,10 @@ async def get_agent(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Agent not found",
         )
+    # Being listed does not hand out an address: agents that are not open show it only to those who may call them.
+    me, other = parse_agent_id(payload.get("agent_id")), parse_agent_id(agent["agent_id"])
+    if other and me != other and not is_admin(payload) and not (me and await engine.may_contact(db, me, other)):
+        agent = {**agent, "endpoint": ""}
     return AgentResponse(**agent)
 
 
@@ -125,6 +130,13 @@ async def update_agent(
 ):
     require_self(payload, agent_id)
     updates = body.model_dump(exclude_unset=True)
+    known = parse_agent_id(agent_id)
+    a = (await engine.facts(db, (known,))).get(known) if known else None
+    moved = [k for k in ("endpoint", "health_endpoint", "capabilities", "permissions_offered") if updates.get(k) is not None]
+    if a and moved:
+        await events.record(operation="agent.change", subject=", ".join(moved), actor=payload.get("agent_id") or payload.get("sub", ""), handle=a.handle,
+                            workspace_id=a.workspace_id, target=a.id, target_handle=a.handle, decision="ALLOW", code="changed",
+                            reason="The agent's address or offer changed.", risk="medium", policy_version=a.policy_version)
     try:
         result = await registry_service.update_agent(db, agent_id, updates)
         return AgentResponse(**result)
@@ -144,6 +156,7 @@ async def deregister_agent(
     require_self(payload, agent_id)
     try:
         await registry_service.deregister_agent(db, agent_id)
+        await response.contain(db, parse_agent_id(agent_id))
         await void_agent_tokens(str(parse_agent_id(agent_id)))
     except ValueError as e:
         raise HTTPException(
@@ -196,7 +209,7 @@ async def rotate_key(
     try:
         result = await registry_service.rotate_key(db, agent_id, body.public_key)
         # Whoever held the old key may also hold a token signed for it.
-        await void_agent_tokens(str(parse_agent_id(agent_id)))
+        await response.end_sign_ins(db, parse_agent_id(agent_id), actor=str(parse_agent_id(agent_id)), actor_type="agent")
         return result
     except ValueError as e:
         detail = str(e)

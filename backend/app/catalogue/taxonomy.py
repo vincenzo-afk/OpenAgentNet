@@ -80,6 +80,7 @@ MAINTENANCE = ("active", "maintained", "unmaintained", "archived", "unknown")
 INFO_STATUS = ("official", "extracted", "community", "verified", "unverified")
 OS = ("linux", "macos", "windows", "web")
 LANGS = ("python", "typescript", "javascript", "go", "rust", "java", "c++", "other")
+FREE_GPU = ("always", "trial", "application")  # without an end date, for a while, or once somebody has said yes
 DEPLOY = ("local", "self-hosted", "cloud", "hybrid")
 
 COMMON_FACETS: tuple[Facet, ...] = (
@@ -437,7 +438,8 @@ CATEGORIES: tuple[Category, ...] = (
              (Facet("openai_compatible", "OpenAI-compatible API", "bool"),),
              group="Infrastructure", keywords=("provider", "providers", "hosted inference", "api provider")),
     Category("compute", "GPU & Compute", "GPU clouds, accelerators and training/inference compute.",
-             ("GPU clouds", "Accelerators", "Distributed training", "Serverless GPU"),
+             ("GPU clouds", "Accelerators", "Distributed training", "Serverless GPU", "Notebooks", "Supercomputers", "Shared computers"),
+             (Facet("free_gpu", "Free GPU time", "enum", FREE_GPU),),
              group="Infrastructure", keywords=("gpu", "gpus", "compute")),
     Category("research", "Research & Papers",
              "Papers, technical reports and reproducible research implementations.",

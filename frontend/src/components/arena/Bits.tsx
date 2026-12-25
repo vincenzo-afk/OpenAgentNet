@@ -39,7 +39,7 @@ export function StatusLine({ status, benchmarks, models }: { status: Status; ben
   );
 }
 
-const TABS: [string, string][] = [["/arena", "Rankings"], ["/models", "Models"], ["/benchmarks", "Benchmarks"], ["/compare/models", "Compare"], ["/arena/progress", "Progress"], ["/arena/speed", "Speed"]];
+const TABS: [string, string][] = [["/arena", "Rankings"], ["/models", "Models"], ["/benchmarks", "Benchmarks"], ["/compare/models", "Compare"], ["/arena/progress", "Progress"], ["/arena/speed", "Speed"], ["/arena/evaluate", "Score"], ["/arena/runs", "Runs"]];
 
 export function ArenaTabs({ here }: { here: string }) {
   return (
@@ -153,11 +153,24 @@ export function ModelFilters({ base, params, makers, counts }: { base: string; p
       <Chips base={base} params={params} name="since" label="Released" options={left("since", [[`${year}`, `${year}`], [`${year - 1}`, `Since ${year - 1}`], [`${year - 2}`, `Since ${year - 2}`]])} />
       <Chips base={base} params={params} name="max_price" label="Price" options={left("max_price", [["1", "Up to $1"], ["5", "Up to $5"], ["15", "Up to $15"]])} />
       <Chips base={base} params={params} name="max_params" label="Size" options={left("max_params", [["4", "Up to 4 billion"], ["10", "Up to 10 billion"], ["35", "Up to 35 billion"], ["100", "Up to 100 billion"]])} />
+      <Chips base={base} params={params} name="max_vram" label="Graphics memory" options={left("max_vram", [["8", "Fits 8 GB"], ["16", "Fits 16 GB"], ["24", "Fits 24 GB"], ["48", "Fits 48 GB"]])} />
+      <Chips base={base} params={params} name="min_context" label="Context" options={left("min_context", [["128000", "128,000 tokens or more"], ["1000000", "1 million or more"]])} />
+      <Chips base={base} params={params} name="takes" label="Works with" options={left("takes", [["image", "Pictures"], ["audio", "Sound"], ["video", "Video"], ["tools", "Tools"]])} />
+      <Chips base={base} params={params} name="terms" label="Licence" options={left("terms", [["free", "Free for any use"], ["limits", "With conditions"]])} />
       {makers.length > 1 && <Chips base={base} params={params} name="maker" label="Maker" options={left("maker", makers.map((m) => [m, m]))} />}
     </>
   );
 }
-export const MODEL_FILTERS = ["access", "since", "max_price", "max_params", "maker"];
+export const MODEL_FILTERS = ["access", "since", "max_price", "max_params", "max_vram", "min_context", "takes", "terms", "maker"];
+
+/** Ready-made lists of one ranking. */
+export const PICKS: [string, Record<string, string>, string][] = [
+  ["Everything", {}, ""],
+  ["Value", { value: "true" }, "Only models that no cheaper model beats, by the price of their answers."],
+  ["Open", { access: "open" }, "Models whose weights you can download."],
+  ["Small", { max_params: "10" }, "Up to 10 billion parameters."],
+  ["Home", { access: "open", max_vram: "16" }, "Open models that fit a graphics card with 16 GB. The memory is our estimate for the smallest published version."],
+];
 
 /** Scores as dots on one scale, with their margin of error. For the leaders of one test. */
 export function Dots({ rows, track }: { rows: FullRow[]; track: Track }) {

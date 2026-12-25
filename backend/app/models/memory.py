@@ -39,6 +39,11 @@ class MemoryObject(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Where it came from and how far it is believed (app/security/memory.py)
+    origin: Mapped[str] = mapped_column(Text, nullable=False, default="agent", server_default="agent")
+    trust: Mapped[str] = mapped_column(Text, nullable=False, default="own", server_default="own")
+    source_agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    verified_by: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -47,6 +52,7 @@ class MemoryObject(Base):
     __table_args__ = (
         UniqueConstraint("owner_agent_id", "namespace", "key", name="unique_memory_key"),
         Index("idx_memory_namespace", "owner_agent_id", "namespace"),
+        CheckConstraint("trust IN ('own', 'unverified', 'pending', 'verified', 'rejected')", name="check_memory_trust"),
     )
 
 

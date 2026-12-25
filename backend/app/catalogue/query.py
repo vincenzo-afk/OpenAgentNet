@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.catalogue.identity import WORD, fold
-from app.catalogue.taxonomy import CATEGORIES
+from app.catalogue.taxonomy import CATEGORIES, FREE_GPU
 
 # Longest phrases first so "coding agents" wins over "agents".
 _CATEGORY_PHRASES: list[tuple[str, str]] = sorted(
@@ -121,6 +121,9 @@ _RAM = re.compile(rf"(?:\b(?:{_MOST})\s*)?\b{_GB}\s*(?:of\s*)?(?:system\s*|unifi
 _CARDS = {"b200": 192, "h200": 141, "h100": 80, "a100": 80, "rtx pro 6000": 96, "l40s": 48, "a6000": 48, "rtx 6000": 48, "rtx 5090": 32, "5090": 32,
           "v100": 16, "t4": 16, "rtx 4090": 24, "4090": 24, "rtx 3090": 24, "3090": 24, "rtx 5080": 16, "rtx 4080": 16, "rtx 4070": 12, "rtx 3060": 12}
 _CARD = re.compile(r"\b(?:(\d)\s*x\s*)?(" + "|".join(sorted(map(re.escape, _CARDS), key=len, reverse=True)) + r")\b")
+# GPU time that costs nothing. It is a thing of its own: a free service with paid GPUs is not one.
+_FREE_GPU = re.compile(r"\b(?:free (?:(?:cloud|online|hosted|remote|unlimited|ai) )?(?:gpus?|graphics cards?)|(?:gpus?|graphics cards?) (?:for )?free)\b"
+                       r"(?: (?:cloud|compute|computing|hours?|time|credits?|access|servers?|services?|providers?|platforms?|websites?|sites?|online|rental))*")
 _LOW_VRAM = re.compile(r"\blow[- ]?(?:vram|memory|resource)\b")
 _STOP = {
     "best", "top", "good", "the", "a", "an", "for", "that", "which", "can", "with", "and", "or", "of", "in",
@@ -256,6 +259,8 @@ def parse_query(raw: str, category: str | None = None) -> ParsedQuery:
         if machine.ranges and wanted == "models" and not re.search(r"\b(cloud|rent\w*|hosting|providers?)\b", text):
             parsed.category, parsed.filters, parsed.ranges = "models", machine.filters, machine.ranges
             text = _remove_models_word(rest)
+    if parsed.category in (None, "compute") and _FREE_GPU.search(text):
+        parsed.category, parsed.filters["free_gpu"], text = "compute", list(FREE_GPU), _FREE_GPU.sub(" ", text)
     if parsed.category is None:
         if (spoken := next((p for p in ("text to speech", "speech to text") if p in text), None)):
             # "speech" alone is the voice category; with "model" the models that do it are meant.

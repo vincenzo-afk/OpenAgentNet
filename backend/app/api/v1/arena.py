@@ -32,9 +32,14 @@ async def _filters(
     max_price: Annotated[float | None, Query(ge=0, description="US$ per million output tokens")] = None,
     since: Annotated[str, Query(pattern=r"^(\d{4}(-\d\d(-\d\d)?)?)?$", description="Released on or after")] = "",
     max_params: Annotated[float | None, Query(ge=0, description="Billion parameters")] = None,
+    max_vram: Annotated[float | None, Query(ge=0, description="GB of graphics memory, by our estimate for the smallest published version")] = None,
+    min_context: Annotated[float | None, Query(ge=0, description="Tokens")] = None,
+    terms: Annotated[Literal["", "free", "limits"], Query(description="free: a licence that allows any use")] = "",
+    takes: Annotated[Literal["", "image", "audio", "video", "tools"], Query(description="Works with pictures, sound or video, or can call tools")] = "",
 ) -> dict[str, Any]:
     """Filters on models. A model whose detail is unknown is left out when that detail is asked for."""
-    given = {"q": q, "maker": maker, "access": access, "max_price": max_price, "since": since, "max_params": max_params}
+    given = {"q": q, "maker": maker, "access": access, "max_price": max_price, "since": since, "max_params": max_params,
+             "max_vram": max_vram, "min_context": min_context, "terms": terms, "takes": takes}
     return {k: v for k, v in given.items() if v not in ("", None)}
 
 
@@ -65,11 +70,11 @@ async def lookup(board: Arena, hf: Slug = "", name: Slug = "") -> dict[str, Any]
 
 
 @router.get("/categories/{category}")
-async def ranking(board: Arena, filters: Filters, category: str, page: Page = 1, per_page: Size = 50) -> dict[str, Any]:
+async def ranking(board: Arena, filters: Filters, category: str, value: bool = False, page: Page = 1, per_page: Size = 50) -> dict[str, Any]:
     """The ranking of one category, how it is made, and every benchmark of that category."""
     if category not in reg.CATEGORIES:
         raise HTTPException(404, "Category not found")
-    return board.ranking(category, page=page, per_page=per_page, **filters)
+    return board.ranking(category, page=page, per_page=per_page, value=value, **filters)
 
 
 @router.get("/benchmarks")

@@ -30,6 +30,10 @@ function Facts({ m }: { m: ModelPage }) {
     ["Size", m.params_b && `${m.params_b.toLocaleString("en-GB", { maximumSignificantDigits: 3 })} billion parameters`],
     ["Context", m.context && `${m.context.toLocaleString("en-GB")} tokens`],
     ["Memory", m.vram_gb && `About ${m.vram_gb} GB of graphics memory (estimated from its size)`],
+    ["Works with", m.modalities?.join(", ")],
+    ["Tools", m.tools && "Can call tools"],
+    ["Hardware", m.hardware?.map((h) => h.replace(/-/g, " ")).join(", ")],
+    ["Formats", m.formats?.join(", ")],
     [
       "Price",
       m.price && (

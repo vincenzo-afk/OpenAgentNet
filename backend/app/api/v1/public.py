@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db_session
 from app.core.identifiers import parse_agent_id
+from app.models.security import AgentSecurity
 from app.models.trust import TrustRecord
 from app.services.discovery import DiscoveryService
 from app.services.registry import RegistryService
@@ -66,6 +67,9 @@ async def get_public_agent(
     resolved = parse_agent_id(agent_id)
     agent = await registry_service.get_agent(db, str(resolved)) if resolved else None
     if not agent or agent.get("status") not in PUBLIC_STATUSES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
+    hidden = (await db.execute(select(AgentSecurity.discoverable).where(AgentSecurity.agent_id == resolved))).scalar_one_or_none()
+    if hidden is False:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
     trust = (
         await db.execute(select(TrustRecord.trust_score).where(TrustRecord.agent_id == resolved))

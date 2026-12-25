@@ -93,6 +93,7 @@ class OpenAgentNetClient:
         constraints: Mapping[str, Any] | None = None,
         ttl_seconds: int = 60,
         contract_id: str | None = None,
+        delegation_id: str | None = None,
     ) -> dict[str, Any]:
         return self._request(
             "POST",
@@ -104,8 +105,51 @@ class OpenAgentNetClient:
                 "constraints": dict(constraints or {}),
                 "ttl_seconds": ttl_seconds,
                 "contract_id": contract_id,
+                **({"delegation_id": delegation_id} if delegation_id else {}),
             },
         )
+
+    # A refusal is an OpenAgentNetError with status_code 403; its detail has "code", "decision" and, when a person
+    # was asked, "approval_id".
+
+    def check_text(self, text: str) -> dict[str, Any]:
+        """Whether a text reads like orders to an AI or holds secrets, by fixed rules. Needs no sign-in."""
+        return self._request("POST", "/security/check", json={"text": text})
+
+    def standing(self) -> dict[str, Any]:
+        """The signed-in agent's state and the policy it works under."""
+        return self._request("GET", "/security/me")
+
+    def authorize_tool(self, tool: str, arguments: Mapping[str, Any] | None = None, *, task_id: str | None = None) -> dict[str, Any]:
+        """Ask right before using a tool. Do not use it when this raises."""
+        return self._request("POST", "/security/tools/authorize",
+                             json={"tool": tool, "arguments": dict(arguments or {}), **({"task_id": task_id} if task_id else {})})
+
+    def approval_status(self, approval_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/security/approvals/{approval_id}/status")
+
+    def create_delegation(
+        self,
+        to: str,
+        capabilities: list[str],
+        *,
+        targets: list[str] | None = None,
+        parent_id: str | None = None,
+        task_id: str | None = None,
+        hours: float = 1,
+        max_depth: int = 1,
+        needs_approval: bool = False,
+    ) -> dict[str, Any]:
+        """Let another agent make some of this agent's calls. It never gets more than this agent has."""
+        body = {"to": to, "capabilities": capabilities, "targets": targets, "parent_id": parent_id, "task_id": task_id,
+                "hours": hours, "max_depth": max_depth, "needs_approval": needs_approval}
+        return self._request("POST", "/security/agent/delegations", json={k: v for k, v in body.items() if v is not None})
+
+    def list_delegations(self) -> dict[str, Any]:
+        return self._request("GET", "/security/agent/delegations")
+
+    def revoke_delegation(self, delegation_id: str) -> None:
+        self._request("DELETE", f"/security/agent/delegations/{delegation_id}")
 
     def create_team(
         self,

@@ -17,10 +17,10 @@ interface Rule {
 const bearer = (t: string): [string, string] => ["Authorization", `Bearer ${t}`];
 export const KINDS: Record<string, Rule> = {
   hub: { paths: /^(agents|discover|marketplace|memory|messages|negotiations|tasks|teams|trust|workflows)(\/|$)|^profiles\/me\/network-agent$/, header: bearer, age: 7 * DAY },
-  profile: { paths: /^profiles\/(me|messages)(\/|$)/, header: (t) => ["X-Profile-Key", t], age: 365 * DAY },
+  profile: { paths: /^profiles\/(me|messages)(\/|$)|^security(\/|$)/, header: (t) => ["X-Profile-Key", t], age: 365 * DAY },
   account: { paths: /^intel\/account(\/|$)/, header: (t) => ["X-Account-Token", t], age: 365 * DAY },
   publisher: { paths: /^catalogue\/publisher\//, header: bearer },
-  moderator: { paths: /^(catalogue|intel|profiles)\/moderation(\/|$)/, header: bearer },
+  moderator: { paths: /^(catalogue|intel|profiles)\/moderation(\/|$)|^security\/platform(\/|$)/, header: bearer },
 };
 const secretName = (kind: string) => `oan_s_${kind}`;
 const markName = (kind: string) => `oan_in_${kind}`;

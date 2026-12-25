@@ -215,7 +215,7 @@ async def subscribe_agent_inbox(
 
     subject = f"oan.messages.{agent_id}.inbox"
     if wildcard or agent_id == "+":
-        subject = "oan.messages.+.inbox"
+        subject = "oan.messages.*.inbox"
     await _ensure_stream("OAN_TASKS", "oan.messages.>")
     try:
         sub = await _jetstream.subscribe(

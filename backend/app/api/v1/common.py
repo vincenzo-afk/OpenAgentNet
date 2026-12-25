@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -17,13 +18,13 @@ from app.core.security import (
     decode_token,
     is_token_revoked,
     is_token_void,
-    void_agent_tokens,
 )
 from app.core.security import (
     revoke_token as revoke_jwt_token,
 )
 from app.models.agent import Agent
 from app.models.audit import AuditEvent
+from app.models.security import RevokedToken
 from app.schemas.common import (
     AuditEventResponse,
     AuditListResponse,
@@ -34,6 +35,7 @@ from app.schemas.common import (
     TokenRefreshRequest,
     TokenRefreshResponse,
 )
+from app.security import events, identity, response
 from app.services.registry import RegistryService
 
 router = APIRouter(tags=["admin"])
@@ -68,12 +70,12 @@ async def readiness_check(db: Annotated[AsyncSession, Depends(get_db_session, sc
 
     checks["nats"] = "ok" if nats_client.is_nats_available() else "unavailable"
     ready = checks["database"] == "ok"
-    response = {"status": "ready" if ready else "not_ready", "checks": checks}
+    answer = {"status": "ready" if ready else "not_ready", "checks": checks}
     if not ready:
         from fastapi.responses import JSONResponse
 
-        return JSONResponse(status_code=503, content=response)
-    return response
+        return JSONResponse(status_code=503, content=answer)
+    return answer
 
 
 @router.get("/admin/agents")
@@ -98,8 +100,10 @@ async def suspend_agent(
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
-        await registry_service.update_agent(db, agent_id, {"status": "suspended"})
-        await void_agent_tokens(str(parse_agent_id(agent_id)))
+        resolved = parse_agent_id(agent_id)
+        if resolved is None:
+            raise ValueError("Agent not found")
+        await response.set_state(db, resolved, "SUSPENDED", by="operator", actor=str(payload.get("sub", "")), reason=body.reason or "Suspended by an operator")
         # Audit log
         actor_id = None
         sub = payload.get("sub", "")
@@ -131,7 +135,10 @@ async def reinstate_agent(
     payload: Annotated[dict, Depends(require_scope("admin"))],
 ):
     try:
-        await registry_service.update_agent(db, agent_id, {"status": "active"})
+        resolved = parse_agent_id(agent_id)
+        if resolved is None:
+            raise ValueError("Agent not found")
+        await response.set_state(db, resolved, "NORMAL", by="operator", actor=str(payload.get("sub", "")), reason="Reinstated by an operator")
         return {"status": "active", "agent_id": agent_id}
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -204,13 +211,18 @@ async def refresh_token(
             detail="Invalid refresh token",
         )
     agent = await registry_service.get_agent(db, payload["sub"])
-    void = {"agent_id": agent["agent_id"], "iat": payload.get("iat", 0)} if agent else {}
-    if (
-        not agent
-        or agent.get("status") not in {"active", "inactive"}
-        or await is_token_revoked(str(payload.get("jti")))
-        or await is_token_void(void)
-    ):
+    void = {"agent_id": agent["agent_id"], "iat": payload.get("iat", 0), "jti": payload.get("jti")} if agent else {}
+    try:
+        refused = (
+            not agent
+            or agent.get("status") not in {"active", "inactive"}
+            or await is_token_revoked(str(payload.get("jti")))
+            or await is_token_void(void)
+            or await identity.refusal(void) is not None
+        )
+    except identity.Unknown as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Your sign-in cannot be checked right now. Try again shortly.") from exc
+    if refused:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
@@ -238,17 +250,24 @@ def key_auth_message(agent_id: str, timestamp: str) -> bytes:
     return f"oan-auth:{agent_id}:{timestamp}".encode()
 
 
-async def _claim_auth_signature(signature: str) -> bool:
-    """Reject replays of a login signature inside the accepted clock window."""
+async def _claim_auth_signature(signed: str) -> bool:
+    """Whether this signed login is new. Given the signed text, since one signature can be written in several ways."""
+    digest = hashlib.sha256(signed.encode()).hexdigest()
     try:
         from app.core.database import get_redis
 
         redis = await get_redis()
-        key = "auth_sig:" + hashlib.sha256(signature.encode()).hexdigest()
-        return bool(await redis.set(key, "1", ex=AUTH_CLOCK_SKEW_SECONDS * 2, nx=True))
-    except Exception:
-        # Redis unavailable: the timestamp window still bounds any replay.
-        return True
+        return bool(await redis.set(f"auth_sig:{digest}", "1", ex=AUTH_CLOCK_SKEW_SECONDS * 2, nx=True))
+    except Exception:  # nosec B110 - the database is asked instead
+        pass
+    async with events.session() as db:
+        try:
+            async with db.begin_nested():
+                db.add(RevokedToken(jti=f"login:{digest}", expires_at=datetime.now(UTC) + timedelta(seconds=AUTH_CLOCK_SKEW_SECONDS * 2)))
+        except IntegrityError:
+            return False
+        await db.commit()
+    return True
 
 
 @router.post("/auth/token", response_model=KeyAuthResponse)
@@ -290,7 +309,7 @@ async def issue_token_with_key(
         key_auth_message(body.agent_id, body.timestamp),
         body.signature,
     )
-    if not valid or not await _claim_auth_signature(body.signature):
+    if not valid or not await _claim_auth_signature(f"{body.agent_id}:{body.timestamp}"):
         raise unauthorized
 
     token = create_access_token(

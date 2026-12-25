@@ -73,6 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     send.add_argument("--ttl-seconds", type=int, default=60)
     send.add_argument("--constraints", default="{}", help="JSON object")
     send.add_argument("--contract-id", help="accepted negotiation contract identifier")
+    send.add_argument("--delegation-id", help="access another agent lent to you")
     get = task_commands.add_parser("get")
     get.add_argument("task_id")
     stream = task_commands.add_parser("stream")
@@ -87,6 +88,25 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("agent_id")
     diff.add_argument("from_revision", type=int)
     diff.add_argument("to_revision", type=int)
+
+    security = commands.add_parser("security", help="what your agent may do, and access it lends")
+    security_commands = security.add_subparsers(dest="security_command", required=True)
+    security_commands.add_parser("me", help="state and policy of the signed-in agent")
+    check = security_commands.add_parser("check", help="look at a text by fixed rules")
+    check.add_argument("text")
+    tool = security_commands.add_parser("tool", help="ask whether a tool may be used now")
+    tool.add_argument("tool")
+    tool.add_argument("arguments", nargs="?", default="{}", help="JSON object")
+    tool.add_argument("--task-id")
+    lend = security_commands.add_parser("lend", help="let another agent make some of your calls")
+    lend.add_argument("agent_id")
+    lend.add_argument("capabilities", nargs="+")
+    lend.add_argument("--target", action="append", dest="targets", help="only towards this agent; repeat for more")
+    lend.add_argument("--hours", type=float, default=1)
+    lend.add_argument("--needs-approval", action="store_true")
+    security_commands.add_parser("lent", help="access lent by and to your agent")
+    take_back = security_commands.add_parser("take-back", help="end access you lent")
+    take_back.add_argument("delegation_id")
 
     proof = commands.add_parser("proof", help="verify a privacy-preserving task proof")
     proof_commands = proof.add_subparsers(dest="proof_command", required=True)
@@ -144,6 +164,7 @@ def run(args: argparse.Namespace) -> int:
                     constraints=_payload(args.constraints),
                     ttl_seconds=args.ttl_seconds,
                     contract_id=args.contract_id,
+                    delegation_id=args.delegation_id,
                 )))
             elif args.task_command == "get":
                 print(_json(client.get_task(args.task_id)))
@@ -155,6 +176,26 @@ def run(args: argparse.Namespace) -> int:
                 print(_json(client.list_agent_versions(args.agent_id, limit=args.limit)))
             else:
                 print(_json(client.diff_agent_versions(args.agent_id, args.from_revision, args.to_revision)))
+        elif args.command == "security":
+            if args.security_command == "me":
+                print(_json(client.standing()))
+            elif args.security_command == "check":
+                print(_json(client.check_text(args.text)))
+            elif args.security_command == "tool":
+                print(_json(client.authorize_tool(args.tool, _payload(args.arguments), task_id=args.task_id)))
+            elif args.security_command == "lend":
+                print(_json(client.create_delegation(
+                    args.agent_id,
+                    args.capabilities,
+                    targets=args.targets,
+                    hours=args.hours,
+                    needs_approval=args.needs_approval,
+                )))
+            elif args.security_command == "lent":
+                print(_json(client.list_delegations()))
+            else:
+                client.revoke_delegation(args.delegation_id)
+                print("ended")
         elif args.command == "proof" and args.proof_command == "verify":
             print(_json(client.verify_privacy_proof(args.task_id)))
     return 0

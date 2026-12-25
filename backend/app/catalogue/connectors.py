@@ -25,7 +25,7 @@ from app.catalogue.taxonomy import BY_SLUG
 
 ACTIVE_DAYS, STALE_DAYS = 180, 730  # since the last push; the same limits as in enrich.py
 log = logging.getLogger(__name__)
-USER_AGENT = "OpenAgentNet-Catalogue/0.1 (+https://github.com/vincenzo-afk/OpenAgentNet)"
+USER_AGENT = "OpenAgentNet-catalogue/0.1"  # says what it is, and nothing about who runs it
 
 
 class SourceUnavailable(RuntimeError):
@@ -1250,7 +1250,19 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceTrending, HuggingFaceDatasets, HuggingFaceDatasetsTrending, MCPRegistry, MCPRegistryRecent, Smithery, N8nTemplates, GitHubTopics, GitHubNew, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
+class FreeHub(Connector):
+    """What our editors keep in the free hubs. Nothing is fetched."""
+
+    name = "free-hub"
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        from app.catalogue import free_listings
+
+        for record in free_listings.records():
+            yield record
+
+
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (FreeHub, HuggingFaceModels, HuggingFaceTrending, HuggingFaceDatasets, HuggingFaceDatasetsTrending, MCPRegistry, MCPRegistryRecent, Smithery, N8nTemplates, GitHubTopics, GitHubNew, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

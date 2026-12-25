@@ -10,6 +10,7 @@ Rules that hold everywhere here:
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -44,6 +45,17 @@ def frontier(points: list[Doc], better: str = "high") -> None:
             best = sign * p["score"]
 
 
+_FREE_TERMS = re.compile(r"^(apache|mit\b|bsd|isc\b|unlicense|cc0|cc-by-[234]|cc by [234]|cc-by-sa|openmdw|mpl|artistic)", re.I)
+
+
+def terms_of(license_: str | None) -> str:
+    """"free" for well-known licences that allow any use, "limits" for any other that is stated, "" when none is."""
+    name = (license_ or "").strip()
+    if not name or name.lower() in ("other", "unknown", "none", "noassertion"):
+        return ""
+    return "free" if _FREE_TERMS.match(name) else "limits"
+
+
 class Board:
     def __init__(self, records: Iterable[Doc] = (), *, facts: Iterable[Doc] = (), prices: Iterable[Doc] = (), runs: Doc | None = None,
                  gone: Iterable[Doc] = ()):
@@ -66,7 +78,8 @@ class Board:
         makers: dict[str, Counter[str]] = defaultdict(Counter)
         for r in rows:
             m = self.models.setdefault(r["key"], {"slug": r["key"], "hf": None, "released": None, "access": None, "license": None, "open": None, "params_b": None,
-                                                  "context": None, "vram_gb": None, "catalogue": None, "price": None, "paper": None})
+                                                  "context": None, "vram_gb": None, "catalogue": None, "price": None, "paper": None,
+                                                  "modalities": None, "tools": None, "hardware": None, "formats": None})
             labels[r["key"]][r["label"]] += 1
             if r.get("maker"):
                 makers[r["key"]][r["maker"]] += 1
@@ -130,7 +143,7 @@ class Board:
             if m := find(f.get("hf"), f.get("name")):
                 m["catalogue"] = m["catalogue"] or f.get("slug")
                 m["hf"] = m["hf"] or f.get("hf")
-                for k in ("released", "license", "params_b", "context", "vram_gb"):
+                for k in ("released", "license", "params_b", "context", "vram_gb", "modalities", "tools", "hardware", "formats"):
                     if m[k] is None:
                         m[k] = f.get(k)
                 if m["open"] is None and f.get("hf"):
@@ -168,7 +181,8 @@ class Board:
             out["model"] = self.model_card(r["key"])
         return out
 
-    def _wanted(self, key: str, *, q: str = "", maker: str = "", access: str = "", max_price: float | None = None, since: str = "", max_params: float | None = None) -> bool:
+    def _wanted(self, key: str, *, q: str = "", maker: str = "", access: str = "", max_price: float | None = None, since: str = "", max_params: float | None = None,
+                max_vram: float | None = None, min_context: float | None = None, terms: str = "", takes: str = "") -> bool:
         """Whether a model passes the filters. A model whose detail is unknown does not pass a filter on that detail."""
         m = self.models[key]
         return not ((q and not all(w in f"{m['name']} {m['maker'] or ''} {key}".lower() for w in q.lower().split()))
@@ -176,13 +190,18 @@ class Board:
                     or (access and m["open"] is not (access == "open"))
                     or (max_price is not None and (m["price"] is None or m["price"]["output"] > max_price))
                     or (since and (m["released"] or "") < since)
-                    or (max_params is not None and (m["params_b"] is None or m["params_b"] > max_params)))
+                    or (max_params is not None and (m["params_b"] is None or m["params_b"] > max_params))
+                    or (max_vram is not None and (m["vram_gb"] is None or m["vram_gb"] > max_vram))
+                    or (min_context is not None and (m["context"] or 0) < min_context)
+                    or (terms and terms_of(m["license"]) != terms)
+                    or (takes and not (m["tools"] if takes == "tools" else takes in (m["modalities"] or ()))))
 
     def _option_counts(self, keys: Iterable[str], filters: Doc) -> dict[str, dict[str, int]]:
         """How many of these models each filter option would leave, given the other filters."""
         year = datetime.now(UTC).year
         steps: dict[str, list[Any]] = {"access": ["open", "closed"], "since": [str(year), str(year - 1), str(year - 2)], "max_price": [1, 5, 15],
-                                       "max_params": [4, 10, 35, 100]}
+                                       "max_params": [4, 10, 35, 100], "max_vram": [8, 16, 24, 48],
+                                       "min_context": [128_000, 1_000_000], "terms": ["free", "limits"], "takes": ["image", "audio", "video", "tools"]}
         keys, out = list(dict.fromkeys(keys)), {}
         for name in (*steps, "maker"):
             rest = {k: v for k, v in filters.items() if k != name}
@@ -241,7 +260,14 @@ class Board:
             x["rank"] = items[i - 1]["rank"] if i and items[i - 1]["order"] == x["order"] else i + 1
         return items
 
-    def ranking(self, category: str, *, page: int = 1, per_page: int = 50, **filters: Any) -> Doc:
+    def _worth_it(self, items: list[Doc]) -> list[Doc]:
+        priced = [x for x in items if self.models[x["key"]]["price"]]
+        points = [{"cost": self.models[x["key"]]["price"]["output"], "score": -x["rank"]} for x in priced]
+        frontier(points)
+        return [x for x, p in zip(priced, points, strict=True) if p["frontier"]]
+
+    def ranking(self, category: str, *, page: int = 1, per_page: int = 50, value: bool = False, **filters: Any) -> Doc:
+        """``value`` leaves only models that no cheaper model beats, by the price of their answers."""
         c = reg.CATEGORIES[category]
         core = [t for t in c["core"] if len(self.tracks.get(t, ())) > 1]
         need = len(c["core"]) // 2 + 1 if c["core"] else 0
@@ -251,6 +277,8 @@ class Board:
         items = self._orders[category]
         makers, counts = self._makers(x["key"] for x in items), self._option_counts((x["key"] for x in items), filters)
         shown = [x for x in items if self._wanted(x["key"], **filters)] if filters else items
+        if value:
+            shown = self._worth_it(shown)
         out = _paged(shown, page, per_page)
         out["items"] = [{"rank": x["rank"], "score": x["score"], "unit": x["unit"], "model": self.model_card(x["key"]),
                          "results": {r["track"]: self.row(r, False) for r in x["rows"]}} for x in out["items"]]

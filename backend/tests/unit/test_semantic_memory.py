@@ -37,6 +37,12 @@ class _UpdateDB:
     async def execute(self, _statement):
         return _MemoryResult(self.memory)
 
+    async def get(self, *_):  # no earlier version is kept yet
+        return None
+
+    def add(self, _value):
+        return None
+
     async def flush(self):
         return None
 
@@ -91,7 +97,7 @@ async def test_memory_update_replaces_supplied_embedding() -> None:
         is_ephemeral=False,
         version=1,
         created_at=None,
-        updated_at=None,
+        updated_at=None, origin="agent", trust="own", source_agent_id=None,
         embedding=[0.1] * 1536,
     )
     replacement = [0.2] * 1536
@@ -118,7 +124,7 @@ async def test_memory_update_preserves_embedding_when_omitted() -> None:
         is_ephemeral=False,
         version=1,
         created_at=None,
-        updated_at=None,
+        updated_at=None, origin="agent", trust="own", source_agent_id=None,
         embedding=existing_embedding,
     )
     await MemoryService().update_memory(_UpdateDB(memory), str(owner), str(memory.id), data={"v": 1})

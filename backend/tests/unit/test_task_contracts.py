@@ -66,7 +66,7 @@ async def test_acceptance_creates_contract_snapshot(monkeypatch):
         return None
     monkeypatch.setattr("app.services.negotiation.service._emit_negotiation_event", emit)
 
-    db = _DB(_Result(rows=[]), _Result(negotiation))
+    db = _DB(_Result(rows=[]), _Result(negotiation), _Result(requester_id))  # the last offer was the requester's
     result = await NegotiationService().respond(
         db,
         str(negotiation.id),
@@ -96,7 +96,7 @@ async def test_contract_backed_task_is_validated_and_bound(monkeypatch):
         negotiation_id=uuid.uuid4(),
     )
     recipient = SimpleNamespace(id=target_id, endpoint="https://target.example/task")
-    sender = SimpleNamespace(id=requester_id, public_key="unused")
+    sender = SimpleNamespace(id=requester_id, did="did:oan:sender", public_key="unused")
     db = _DB(_Result(None), _Result(recipient), _Result(sender), _Result(contract))
 
     async def audit(*_args, **_kwargs):

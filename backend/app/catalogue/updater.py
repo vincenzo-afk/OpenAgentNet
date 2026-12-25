@@ -27,7 +27,7 @@ def steps() -> list[Step]:
 
     return [
         intel("announcements", 0, True), intel("prices", 0, True),
-        src("huggingface-trending", 500, True), src("huggingface-datasets-trending", 200, True),
+        src("free-hub", 2000, True), src("huggingface-trending", 500, True), src("huggingface-datasets-trending", 200, True),
         src("mcp-registry-recent", 600, True), intel("papers", 1000, True),
         intel("hackathons-devpost", 0, True), intel("hackathons-unstop", 0, True),
         intel("hackathons-hackerearth", 0, True), intel("hackathons-hackclub", 0, True),

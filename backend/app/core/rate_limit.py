@@ -32,13 +32,19 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/intel/papers/live": (20, 60),  # arXiv takes one request every three seconds
     "/v1/intel": (240, 60),  # 240/min per IP: papers, feeds, trends, prompts, events
     "/v1/profiles": (240, 60),  # reading; writing has its own limits below
+    "/v1/security/check": (30, 60),  # 30/min per IP: each reads a whole text
+    "/v1/security": (240, 60),
     "/v1/auth": (30, 60),  # 30/min key sign-ins and refreshes
     "/v1/discovery/search": (200, 60),  # 200/min
     "/v1/messages": (1000, 60),  # 1000/min
+    "/v1/tasks": (1000, 60),  # the same thing by its other address
     "/v1/trust": (50, 3600),  # 50/hour (endorse)
 }
 # Writes that need a stricter limit than reads of the same address. The first that fits counts.
 WRITE_LIMIT_MAP: dict[str, tuple[int, int]] = {
+    "/v1/security/check": (30, 60),
+    "/v1/security/tools": (300, 60),  # asked before every tool a worker runs
+    "/v1/security": (120, 60),
     "/v1/profiles/messages": (120, 60),  # 120/min: messages, receipts and retries. Nothing is stored
     "/v1/profiles/": (60, 3600),  # 60/hour: edits, entries and reports
     "/v1/profiles": (5, 3600),  # 5/hour per IP: new profiles

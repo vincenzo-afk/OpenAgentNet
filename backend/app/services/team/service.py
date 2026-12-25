@@ -11,6 +11,8 @@ from app.core.identifiers import parse_agent_id
 from app.core.nats_client import publish_event
 from app.models.agent import Agent
 from app.models.team import Team, TeamMember
+from app.security import engine
+from app.security.rules import deny
 
 
 def utcnow() -> datetime:
@@ -47,6 +49,8 @@ class TeamService:
             missing = member_ids - {owner_id} - active_ids
             if missing:
                 raise ValueError("All team members must be active registered agents")
+            for agent_id in sorted(member_ids - {owner_id}, key=str):
+                await self._may_add(db, owner_id, agent_id)
 
         team = Team(name=clean_name, description=description, owner_agent_id=owner_id, status="active")
         db.add(team)
@@ -60,17 +64,30 @@ class TeamService:
         )
         return await self._team_to_dict(db, team)
 
-    async def get_team(self, db: AsyncSession, team_id: str) -> dict[str, Any] | None:
+    @staticmethod
+    async def _may_add(db: AsyncSession, owner_id: uuid.UUID, member_id: uuid.UUID) -> None:
+        """A team sends work to its members, so only an agent the owner could ask anyway may be put on it."""
+        if not await engine.may_contact(db, owner_id, member_id):
+            raise engine.Refused(deny("needs-access", "This agent answers only to those its owner approved, so it cannot be added yet."))
+
+    async def get_team(self, db: AsyncSession, team_id: str, viewer_id: str | None = None) -> dict[str, Any] | None:
+        """`viewer_id` limits it to a team that agent is on; None is for operators."""
         team = await self._load_team(db, team_id)
-        return await self._team_to_dict(db, team) if team else None
+        found = await self._team_to_dict(db, team) if team else None
+        if found and viewer_id is not None and str(parse_agent_id(viewer_id)) not in {m["agent_id"] for m in found["members"]}:
+            return None
+        return found
 
     async def list_teams(
-        self, db: AsyncSession, limit: int = 20, offset: int = 0, status: str = "active"
+        self, db: AsyncSession, limit: int = 20, offset: int = 0, status: str = "active", viewer_id: str | None = None
     ) -> dict[str, Any]:
-        count_result = await db.execute(select(func.count(Team.id)).where(Team.status == status))
+        shown = [Team.status == status]
+        if viewer_id is not None:
+            shown.append(Team.id.in_(select(TeamMember.team_id).where(TeamMember.agent_id == parse_agent_id(viewer_id))))
+        count_result = await db.execute(select(func.count(Team.id)).where(*shown))
         total = count_result.scalar() or 0
         result = await db.execute(
-            select(Team).where(Team.status == status).order_by(Team.created_at.desc()).offset(offset).limit(limit)
+            select(Team).where(*shown).order_by(Team.created_at.desc()).offset(offset).limit(limit)
         )
         teams = result.scalars().all()
         return {
@@ -98,6 +115,7 @@ class TeamService:
         )
         if existing_result.scalar_one_or_none():
             raise ValueError("Agent is already a team member")
+        await self._may_add(db, team.owner_agent_id, member_id)
         db.add(TeamMember(team_id=team.id, agent_id=member_id, role="member"))
         team.updated_at = utcnow()
         await db.flush()

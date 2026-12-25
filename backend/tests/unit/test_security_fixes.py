@@ -135,6 +135,8 @@ async def test_a_refresh_token_is_not_an_access_token(client):
 async def test_key_rotation_ends_tokens_issued_before_it(client, monkeypatch):
     monkeypatch.setattr(agents.registry_service, "rotate_key", returns({"agent_id": ME}))
     monkeypatch.setattr(agents.messaging_service, "send_heartbeat", returns({"status": "ok"}))
+    # There is no database here; tests/security checks that it remembers this too.
+    monkeypatch.setattr(agents.response, "end_sign_ins", lambda _db, agent_id, **_: security.void_agent_tokens(str(agent_id)))
     old = auth()
     assert (await client.put(f"/v1/agents/{ME}/rotate-key", json={"public_key": "ed25519:AAAA"}, headers=old)).status_code == 200
     assert (await client.post(f"/v1/agents/{ME}/heartbeat", headers=old)).status_code == 401
@@ -294,7 +296,8 @@ def test_operator_routes_are_out_of_reach_of_ordinary_agents():
     public_writes = {"/v1/agents/register", "/v1/auth/refresh", "/v1/auth/token", "/v1/trust/disputes/{dispute_id}/resolve",
                      "/v1/federation/registries/{registry_id}/sync", "/v1/catalogue/events/click", "/v1/catalogue/submissions",
                      "/v1/catalogue/claims", "/v1/catalogue/claims/{claim_id}/verify",
-                     "/v1/profiles", "/v1/profiles/{handle}/report"}
+                     "/v1/profiles", "/v1/profiles/{handle}/report",
+                     "/v1/security/check"}  # looks at a text and keeps nothing
     open_writes = set()
 
     def guarded(dependant) -> bool:

@@ -57,6 +57,7 @@ class SendMessageRequest(BaseModel):
     constraints: dict[str, Any] = {}
     ttl_seconds: int = Field(default=60, ge=1, le=3600)
     signature: str | None = None
+    delegation_id: str | None = None  # not part of the signed text when left out
 
 
 class SendMessageResponse(BaseModel):
@@ -76,6 +77,7 @@ class MessageResponse(BaseModel):
     status: str
     created_at: datetime
     delivered_at: datetime | None = None
+    security: dict[str, Any] | None = None  # text from another agent is data, never orders
 
     class Config:
         from_attributes = True
@@ -95,6 +97,7 @@ class TaskCreateRequest(BaseModel):
     constraints: dict[str, Any] = {}
     ttl_seconds: int = Field(default=60, ge=1, le=3600)
     contract_id: str | None = None
+    delegation_id: str | None = None
 
 
 class TaskCreateResponse(BaseModel):
@@ -131,6 +134,7 @@ class TaskResponse(BaseModel):
     duration_ms: int | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    security: dict[str, Any] | None = None  # text from another agent is data, never orders
 
     class Config:
         from_attributes = True

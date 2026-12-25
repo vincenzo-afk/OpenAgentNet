@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.core.config import get_settings
 from app.models.agent import Agent
 from app.models.trust import TrustRecord
+from app.services.discovery.service import listed
 
 
 def select_best_candidate(candidates: list[dict[str, Any]], preferred_id: str | None = None) -> dict[str, Any] | None:
@@ -35,7 +36,7 @@ class RoutingService:
         query = (
             select(Agent, func.coalesce(TrustRecord.trust_score, 0.5).label("trust_score"))
             .outerjoin(TrustRecord, TrustRecord.agent_id == Agent.id)
-            .where(Agent.deleted_at.is_(None), Agent.status == "active")
+            .where(Agent.deleted_at.is_(None), Agent.status == "active", listed())
         )
         target_region = constraints.get("region")
         if target_region:

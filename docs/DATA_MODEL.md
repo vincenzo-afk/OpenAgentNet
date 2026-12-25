@@ -407,6 +407,25 @@ Audit events are append-only. No UPDATE or DELETE is permitted on this table.
 
 ---
 
+### Security tables
+
+Made by migration `035_zero_trust`. Models are in `backend/app/models/security.py`.
+
+| Table | Holds |
+|---|---|
+| `workspaces`, `workspace_members` | Closed rooms, their policy, and who holds which role |
+| `policy_versions` | Every earlier policy and who changed it |
+| `agent_security` | Per agent: proven owner, workspace, who may call it, state, and the time before which tokens are refused |
+| `revoked_tokens` | Tokens ended before their time |
+| `access_grants` | Which agent may call which, for what and until when |
+| `approval_requests` | Questions for a person, bound to a digest of the exact request |
+| `delegation_grants` | Lent access, signed |
+| `security_events`, `security_chains` | The record and the head of each chain. A trigger refuses changes |
+| `security_incidents` | What went wrong, step by step |
+| `memory_versions` | Earlier versions of memories |
+
+`memory_objects` gained `origin`, `trust`, `source_agent_id` and `verified_by`; `tasks` gained `security`; `profiles` gained `suspended`.
+
 ### Catalogue and ecosystem tables
 
 Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (migrations up to 034):

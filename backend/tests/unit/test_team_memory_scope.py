@@ -16,6 +16,9 @@ class _Result:
     def scalar_one_or_none(self):
         return self.value
 
+    def scalars(self):
+        return self.value
+
 
 class _DB:
     def __init__(self, *results):
@@ -68,9 +71,9 @@ async def test_team_member_can_read_team_granted_memory():
     memory = SimpleNamespace(
         id=uuid.uuid4(), owner_agent_id=owner_id, namespace="team:shared", key="brief",
         data={"text": "hello"}, data_type="json", is_ephemeral=False,
-        version=1, created_at=None, updated_at=None, expires_at=None, embedding=None,
+        version=1, created_at=None, updated_at=None, expires_at=None, embedding=None, origin="agent", trust="own",
     )
-    db = _DB(_Result(memory), _Result(None), _Result(SimpleNamespace(id=uuid.uuid4())))
+    db = _DB(_Result(memory), _Result(["read"]))  # what the reader's team was granted
     result = await MemoryService().read_memory(db, str(member_id), str(memory.id))
     assert result["id"] == str(memory.id)
 

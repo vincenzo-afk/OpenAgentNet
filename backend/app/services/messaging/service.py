@@ -21,6 +21,7 @@ from app.models.agent import Agent
 from app.models.task import Task
 from app.models.task_contract import TaskContract
 from app.models.team import Team, TeamMember
+from app.security import engine
 
 
 def utcnow() -> datetime:
@@ -118,6 +119,9 @@ class MessagingService:
     async def send_message(
         self, db: AsyncSession, envelope: dict[str, Any], sender_id: str
     ) -> dict[str, Any]:
+        # Left out when empty, so that the text an older client signed stays the same.
+        envelope = {k: v for k, v in envelope.items() if k != "delegation_id" or v}
+        delegation_id = envelope.get("delegation_id")
         if str(envelope.get("to", "")).startswith("team:"):
             return await self.broadcast_to_team(db, envelope, sender_id)
 
@@ -134,15 +138,14 @@ class MessagingService:
         if message_id:
             try:
                 msg_uuid = uuid.UUID(message_id)
-            except (ValueError, AttributeError):
-                msg_uuid = None
-            if msg_uuid:
-                existing = await db.execute(select(Task).where(Task.id == msg_uuid))
-                if existing.scalar_one_or_none():
-                    raise ValueError("Duplicate message_id")
+            except (ValueError, AttributeError) as exc:
+                raise ValueError("message_id must be a UUID") from exc
+            existing = await db.execute(select(Task).where(Task.id == msg_uuid))
+            if existing.scalar_one_or_none():
+                raise ValueError("Duplicate message_id")
         else:
             existing = await db.execute(
-                select(Task).where(Task.envelope_hash == envelope_hash)
+                select(Task).where(Task.envelope_hash == envelope_hash, Task.from_agent_id == parse_agent_id(sender_id)).limit(1)
             )
             if existing.scalar_one_or_none():
                 raise ValueError("Duplicate message")
@@ -199,7 +202,7 @@ class MessagingService:
             capability = task_data
             task_data = {"name": task_data, "payload": envelope.get("payload", {})}
         elif isinstance(task_data, dict):
-            capability = task_data.get("name", task_data.get("slug", ""))
+            capability = str(task_data.get("name") or task_data.get("slug") or "")
         else:
             capability = ""
             task_data = {}
@@ -237,9 +240,13 @@ class MessagingService:
             ):
                 raise ValueError("Task does not match the accepted contract")
 
+        # The last thing before anything is stored or delivered. A good signature or contract does not replace it.
+        cleared = await engine.send(db, sender.id, recipient.id, capability, {"task": task_data, "constraints": envelope.get("constraints") or {}},
+                                    delegation_id=delegation_id, task_id=message_id)
+
         # Create task record
         task = Task(
-            id=message_id,
+            id=uuid.UUID(message_id),
             from_agent_id=sender.id,
             to_agent_id=recipient.id,
             capability_name=capability,
@@ -250,6 +257,7 @@ class MessagingService:
             envelope_hash=envelope_hash,
             negotiation_id=contract.negotiation_id if contract else None,
             contract_id=contract.id if contract else None,
+            security=cleared.mark,
         )
         db.add(task)
         await db.flush()
@@ -276,17 +284,20 @@ class MessagingService:
         # endpoint: they pull work from GET /tasks/inbox instead. Keep the push
         # attempt short so the sender is never blocked by an unreachable host.
         delivery_mode = "queued"
+        # A signed envelope goes out as it was signed; the marks are then in the task itself.
+        sent = {**envelope, "message_id": message_id}
+        if not signature:
+            sent |= {"from": sender.did, "security": cleared.mark}
         if _pushable(recipient.endpoint):
             try:
-                code = await post_json(recipient.endpoint, {**envelope, "message_id": message_id},
-                                       timeout=PUSH_TIMEOUT_SECONDS)
+                code = await post_json(recipient.endpoint, sent, timeout=PUSH_TIMEOUT_SECONDS)
                 if code < 300:
                     delivery_mode = "http"
             except Exception:
                 pass
 
         try:
-            nats_ok = await publish_to_agent(str(recipient.id), envelope)
+            nats_ok = await publish_to_agent(str(recipient.id), sent)
             if nats_ok and delivery_mode == "queued":
                 delivery_mode = "nats"
         except Exception:
@@ -361,18 +372,31 @@ class MessagingService:
             capability = task_data
             task_data = {"name": task_data, "payload": envelope.get("payload", {})}
         elif isinstance(task_data, dict):
-            capability = task_data.get("name", task_data.get("slug", ""))
+            capability = str(task_data.get("name") or task_data.get("slug") or "")
         else:
             capability = ""
             task_data = {}
 
         original_message_id = envelope.get("message_id")
+        envelope_hash = hashlib.sha256(canonical_json_bytes({k: v for k, v in envelope.items() if k != "signature"})).hexdigest()
         try:
             broadcast_id = uuid.UUID(original_message_id) if original_message_id else uuid.uuid4()
         except (ValueError, AttributeError):
             broadcast_id = uuid.uuid4()
-        task_ids = []
+        if original_message_id:
+            again = await db.execute(select(Task.id).where(Task.envelope_hash == envelope_hash, Task.from_agent_id == sender.id).limit(1))
+            if again.scalar_one_or_none():
+                raise ValueError("Duplicate message_id")
+        task_ids, reached, refused = [], [], None
         for member in members:
+            # Being put on a team does not make an agent callable: its owner's rules still count.
+            try:
+                cleared = await engine.send(db, sender.id, member.id, capability, {"task": task_data, "constraints": envelope.get("constraints") or {}},
+                                            operation="team.send")
+            except engine.Refused as exc:
+                refused = exc
+                continue
+            reached.append(member)
             task = Task(
                 id=uuid.uuid4(),
                 from_agent_id=sender.id,
@@ -385,12 +409,13 @@ class MessagingService:
                 constraints=envelope.get("constraints", {}),
                 status="pending",
                 ttl_seconds=ttl_seconds,
-                envelope_hash=hashlib.sha256(
-                    canonical_json_bytes({k: v for k, v in envelope.items() if k != "signature"})
-                ).hexdigest(),
+                envelope_hash=envelope_hash,
+                security=cleared.mark,
             )
             db.add(task)
             task_ids.append(str(task.id))
+        if not reached and refused is not None:
+            raise refused
         await db.flush()
         await db.commit()
         await log_audit_event(
@@ -402,9 +427,10 @@ class MessagingService:
             payload={"broadcast_id": str(broadcast_id), "task_ids": task_ids},
         )
 
-        nats_ok = await publish_to_team(str(team_id), envelope)
+        # The team subject reaches everyone who listens to it, so it is only used when nobody was left out.
+        nats_ok = await publish_to_team(str(team_id), envelope) if len(reached) == len(members) else False
         http_delivered = 0
-        for member in members:
+        for member in reached:
             if not _pushable(member.endpoint):
                 continue
             try:
@@ -416,7 +442,7 @@ class MessagingService:
             "message_id": str(broadcast_id),
             "status": "queued",
             "delivery_mode": "team-nats" if nats_ok else "team-http",
-            "member_count": len(members),
+            "member_count": len(reached),
             "http_delivered": http_delivered,
             "task_ids": task_ids,
         }
@@ -532,6 +558,12 @@ class MessagingService:
                 changed = True
                 continue
             if len(claimed) < limit:
+                # Sent under the rules of then, picked up under the rules of now.
+                if reason := await engine.no_longer(db, task.from_agent_id, task.to_agent_id):
+                    task.status, task.completed_at = "cancelled", now
+                    task.error_code, task.error_message = "NOT_ALLOWED", reason[:500]
+                    changed = True
+                    continue
                 task.status = "running"
                 claimed.append(task)
                 changed = True
@@ -560,4 +592,5 @@ class MessagingService:
             "ttl_seconds": task.ttl_seconds,
             "created_at": task.created_at.isoformat() if task.created_at else None,
             "delivered_at": task.completed_at.isoformat() if task.completed_at else None,
+            "security": getattr(task, "security", None),
         }

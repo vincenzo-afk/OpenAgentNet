@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/compare/models" },
 };
 const MAX = 6;
+const plainWord = (s: string) => s.replace(/-/g, " ");
 
 export default async function CompareModelsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
@@ -36,6 +37,10 @@ export default async function CompareModelsPage({ searchParams }: { searchParams
     ["Size", (m) => m.params_b && `${m.params_b.toLocaleString("en-GB", { maximumSignificantDigits: 3 })} billion`],
     ["Context", (m) => m.context && `${m.context.toLocaleString("en-GB")} tokens`],
     ["Memory", (m) => m.vram_gb && `About ${m.vram_gb} GB`],
+    ["Works with", (m) => m.modalities?.join(", ")],
+    ["Tools", (m) => m.tools && "Can call tools"],
+    ["Hardware", (m) => m.hardware?.map(plainWord).join(", ")],
+    ["Formats", (m) => m.formats?.join(", ")],
     ["Price in", (m) => m.price && money(m.price.input)],
     ["Price out", (m) => m.price && money(m.price.output)],
     ["Clear leads", (m) => (models.length > 1 ? `${m.leads} of ${data?.shared}` : null)],
