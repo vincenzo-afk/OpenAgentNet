@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
-import { Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
+import { ActiveFilters, FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { ForYouStrip } from "@/components/intel/ForYou";
 import { FreeMatches } from "@/components/intel/FreeHub";
 import { PublishedMatches } from "@/components/profiles/PublishedMatches";
 import { Endless } from "@/components/site/Endless";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { endlessPaths, getCategories, searchResources, type CategorySummary, type Params } from "@/lib/catalogue";
+import { endlessPaths, getCategories, getCategory, searchQuery, searchResources, type CategorySummary, type Facet, type Params } from "@/lib/catalogue";
 import { Sorry } from "@/components/catalogue/Unavailable";
-import { TOPICS } from "@/lib/plain";
+import { TOPICS, topicName } from "@/lib/plain";
 
 export const metadata: Metadata = {
   title: "Find AI for what you want to do — OpenAgentNet",
@@ -20,11 +20,24 @@ export const metadata: Metadata = {
 };
 
 
+/** What can be asked of every kind of listing. */
+const COMMON: Facet[] = [
+  { key: "pricing", label: "Price", type: "enum", options: ["free", "freemium", "paid", "usage-based", "unknown"] },
+  { key: "license_class", label: "Licence", type: "enum", options: ["open-source", "open-weight", "source-available", "proprietary", "unknown"] },
+  { key: "maintenance_status", label: "Maintenance", type: "enum", options: ["active", "maintained", "unmaintained", "archived", "unknown"] },
+  { key: "source", label: "Found on", type: "multi" },
+];
+
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
   const searching = Boolean(q) || Object.keys(params).some((k) => /^(f|min|max)\./.test(k));
-  const [cats, results] = await Promise.all([getCategories(), searchResources(searching ? params : { sort: "newest" })]);
+  const [cats, results] = await Promise.all([getCategories(), searching ? searchResources(params, { facets: "true" }) : searchResources({ sort: "newest" })]);
+  // Words such as "coding models" already say which kind is meant; then its own filters fit.
+  const read = searching ? results?.query.category : null;
+  const readAs = read ? await getCategory(read) : null;
+  const kinds = Object.entries(results?.facets?.category ?? {}).sort((a, b) => b[1] - a[1]);
+  const within = searchQuery({ ...params, page: undefined });
   const { key, more, live } = endlessPaths(searching ? params : { sort: "newest" });
 
   const shown = Object.keys(TOPICS).flatMap((slug) => cats?.categories.filter((c) => c.slug === slug) ?? []);
@@ -39,6 +52,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     </Link>
   );
 
+  // Only what every kind has can be asked of all of them at once; the kind's own page has the rest.
+  const kindLink = ([slug, n]: [string, number]) => (
+    <li key={slug}>
+      <Link href={`/explore/${slug}?${within}`} rel="nofollow" className="is-go">
+        <span>{topicName(slug)}</span>
+        <small>{n.toLocaleString("en-GB")}</small>
+      </Link>
+    </li>
+  );
+
   return (
     <div className="s-page">
       <section className="s-page-head s-explore-head">
@@ -50,8 +73,24 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {!results && <Sorry />}
 
       {searching && results && (
+        <div className="s-browse">
+        <FacetPanel base="/explore" facets={readAs?.facets ?? COMMON} params={params} counts={results.facets} total={results.total} category={read ?? undefined}>
+          {kinds.length > 1 && (
+            <details className="s-facet" open>
+              <summary>Kind</summary>
+              <ul>{kinds.slice(0, 8).map(kindLink)}</ul>
+              {kinds.length > 8 && (
+                <details className="s-facet-rest">
+                  <summary>{kinds.length - 8} more</summary>
+                  <ul>{kinds.slice(8).map(kindLink)}</ul>
+                </details>
+              )}
+            </details>
+          )}
+        </FacetPanel>
         <section aria-label="Search results">
-          <Interpretation result={results} base="/explore" q={q} />
+          <Interpretation result={results} base="/explore" q={q} params={params} />
+          <ActiveFilters base="/explore" params={params} category={read ?? undefined} />
           {q && (!results.page || results.page === 1) && <FreeMatches q={q} />}
           {q && (!results.page || results.page === 1) && <PublishedMatches q={q} />}
           <FollowList />
@@ -77,6 +116,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             <Pagination base="/explore" params={params} page={results.page} pages={results.pages} />
           </noscript>
         </section>
+        </div>
       )}
 
       {!searching && <ForYouStrip />}

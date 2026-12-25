@@ -23,7 +23,7 @@ from app.catalogue.identity import (
 )
 from app.catalogue import facts, semantic
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
-from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, validate_attributes
+from app.catalogue.taxonomy import BY_SLUG, COLUMN_FACETS, COMMON_FACETS, validate_attributes
 from app.models.catalogue import (
     CatalogueRelation,
     CatalogueVersion,
@@ -340,7 +340,7 @@ async def search(
         "items": [card(r) for r in rows],
         "semantic": vector is not None,
     }
-    if with_facets and parsed.category:
+    if with_facets:
         result["facets"] = await facet_counts(db, conds, parsed.category)
         # A filter's other options are counted as if it were not set, so a second choice can be added to the first.
         for key in [k for k in parsed.filters if k in result["facets"]]:
@@ -354,13 +354,20 @@ async def search(
     return result
 
 
-async def facet_counts(db: AsyncSession, conds: list, category: str, only: str | None = None) -> dict[str, dict[str, int]]:
+async def facet_counts(db: AsyncSession, conds: list, category: str | None, only: str | None = None) -> dict[str, dict[str, int]]:
     """How many results each option of each facet would keep (for the filter panel)."""
-    cat = BY_SLUG[category]
+    known = BY_SLUG[category].all_facets if category else COMMON_FACETS
     base = select(R).where(*conds).subquery()
     counts: dict[str, dict[str, int]] = {}
-    for f in cat.all_facets:
-        if f.type == "range" or (only and f.key != only):
+    if not category and not only:
+        counts["category"] = {str(k): int(n) for k, n in (await db.execute(
+            select(func.unnest(R.categories), func.count()).where(*conds).group_by(literal_column("1")))).all()}
+    for f in known:
+        if only and f.key != only:
+            continue
+        if f.type == "range":  # a number can only be asked for where it is known
+            counts[f.key] = {"stated": int((await db.execute(
+                select(func.count()).select_from(base).where(func.jsonb_typeof(base.c.attributes[f.key]) == "number"))).scalar() or 0)}
             continue
         if f.key in COLUMN_FACETS:
             col = base.c[f.key]

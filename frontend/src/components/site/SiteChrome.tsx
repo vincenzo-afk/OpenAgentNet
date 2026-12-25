@@ -11,7 +11,8 @@ type Item = { href: string; label: string; also?: string[] };
 
 const LINKS: Item[] = [
   { href: "/start", label: "Start" },
-  { href: "/explore", label: "Explore", also: ["/r/", "/compare", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/explore", label: "Explore", also: ["/r/", "/hardware", "/collections", "/stack", "/publishers"] },
+  { href: "/arena", label: "Arena", also: ["/models", "/benchmarks", "/compare/models"] },
   { href: "/free-apis", label: "Free", also: ["/free-compute"] },
   { href: "/news", label: "News", also: ["/announcements"] },
   { href: "/connect", label: "Connect" },
@@ -65,6 +66,16 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/publishers", "Makers"],
       ["/explore/submit", "Suggest"],
       ["/explore/claim", "Claim"],
+    ],
+  },
+  {
+    title: "Arena",
+    links: [
+      ["/arena", "Rankings"],
+      ["/models", "Models"],
+      ["/benchmarks", "Benchmarks"],
+      ["/compare/models", "Versus"],
+      ["/arena/speed", "Speed"],
     ],
   },
   {

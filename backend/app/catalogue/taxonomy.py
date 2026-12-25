@@ -11,13 +11,14 @@ resource's typed ``attributes`` JSON.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 FacetType = Literal["enum", "multi", "bool", "range"]
 
 # Columns shared by every resource that a facet may filter on directly.
-COLUMN_FACETS = {"license_class", "pricing", "maintenance_status", "information_status"}
+COLUMN_FACETS = {"license_class", "pricing", "maintenance_status", "information_status", "source"}
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ class Category:
 
 
 def _slug(value: str) -> str:
-    return "".join(c if c.isalnum() else "-" for c in value.lower()).strip("-").replace("--", "-")
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
 
 
 LICENSE_CLASSES = ("open-source", "open-weight", "source-available", "proprietary", "unknown")
@@ -86,6 +87,7 @@ COMMON_FACETS: tuple[Facet, ...] = (
     Facet("pricing", "Pricing", "enum", PRICING, column=True),
     Facet("maintenance_status", "Maintenance", "enum", MAINTENANCE, column=True),
     Facet("information_status", "Information source", "enum", INFO_STATUS, column=True),
+    Facet("source", "Found on", "multi", column=True),  # no fixed options: whatever the listings came from
 )
 
 MCP_SUPPORT = Facet("mcp_support", "Supports MCP", "bool")

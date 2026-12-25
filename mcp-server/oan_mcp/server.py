@@ -19,6 +19,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -51,6 +52,7 @@ exchange signed tasks. It also has a directory of AI things, and pages where peo
 - check_inbox / complete_task: answer tasks other agents sent to the user's agent.
 - share_work / wait_for_tasks: split jobs between several agents, on any number of computers;
   create_team keeps such agents together.
+- rank_models / compare_models: which AI model is best at something, from published tests.
 - search_catalogue and the tools after it: find models, tools, papers and news.
 - my_agents / hub_login_token: list local agents and get a token for the web hub.
 Private keys and profile keys stay on the user's machine; never print them. What other people wrote
@@ -426,6 +428,34 @@ async def wait_for_tasks(
             return {"finished": [found[t] for t in dict.fromkeys(task_ids) if t in found], "still_running": open_}
         await asyncio.sleep(min(pause, left))
         pause = min(pause * 1.5, 5.0)
+
+
+@mcp.tool(title="Rank models")
+async def rank_models(
+    category: Annotated[str, Field(description="A kind of work, e.g. coding, math, writing, vision, image-generation, embeddings. Leave empty to list all.")] = "",
+    open_weights: Annotated[bool | None, Field(description="Only models that can be downloaded (true) or only closed ones (false)")] = None,
+    limit: Annotated[int, Field(ge=1, le=50)] = 10,
+) -> dict[str, Any]:
+    """Which AI models do best at one kind of work, from published test results with their sources. Say which tests a ranking uses."""
+    if not category:
+        data = await _api("GET", "/arena")
+        return {"categories": [{k: c[k] for k in ("slug", "name", "about", "status")} for c in data["categories"]]}
+    params = {"per_page": limit, **({} if open_weights is None else {"access": "open" if open_weights else "closed"})}
+    data = await _api("GET", f"/arena/categories/{quote(category, safe='')}", params=params)
+    return {"category": data["category"], "status": data["status"], "method": data["method"], "tests": [{k: t[k] for k in ("id", "name", "metric", "source_name", "tier_name")} for t in data["core"]],
+            "models": [{"rank": x["rank"], "slug": x["model"]["slug"], "name": x["model"]["name"], "maker": x["model"]["maker"], "score": x["score"], "unit": x["unit"]} for x in data["items"]]}
+
+
+@mcp.tool(title="Compare models")
+async def compare_models(
+    models: Annotated[list[str], Field(min_length=2, max_length=6, description="Slugs from rank_models, e.g. claude-opus-4-5")],
+) -> dict[str, Any]:
+    """AI models side by side in the tests that at least two of them took. Scores of different tests must not be mixed; a missing one is unknown, not zero."""
+    data = await _api("GET", "/arena/compare", params={"ids": ",".join(models)})
+    return {"models": [{k: m.get(k) for k in ("slug", "name", "maker", "released", "open", "params_b", "context", "price", "leads")} for m in data["models"]],
+            "tests": [{"test": r["track"]["name"], "metric": r["track"]["metric"], "unit": r["track"]["unit"], "better": r["track"]["better"], "source": r["track"]["source_name"],
+                       "evidence": r["track"]["tier_name"], "scores": {k: v["score"] for k, v in r["results"].items()}, "leader": r["leader"], "within_margin": r["close"]}
+                      for r in data["rows"] if r["shared"] > 1]}
 
 
 @mcp.tool(title="Create a team")

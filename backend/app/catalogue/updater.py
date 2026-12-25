@@ -37,7 +37,7 @@ def steps() -> list[Step]:
         src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60),
         src("uci-datasets", 200), src("datagov-datasets", 90),
         intel("releases", 350, True), intel("changelogs", 100), intel("citations", 200), intel("scholar", 50),
-        intel("crossref", 100), ("refresh", False, lambda: run_refresh(300, 7, True)),
+        intel("crossref", 100), intel("arena", 0), ("refresh", False, lambda: run_refresh(300, 7, True)),
         ("derive", False, run_derive),
     ]
 

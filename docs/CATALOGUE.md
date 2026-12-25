@@ -111,6 +111,17 @@ AND-ed:
 Unknown filters, unknown values and wrong types return `400` rather than being
 silently ignored.
 
+### Filters
+
+`GET /v1/catalogue/resources?facets=true` counts what every option would leave. `f.<filter>=<option>` can be repeated: options of one
+filter add up, different filters narrow. `min.` and `max.` are for numbers. `f.source` picks where a listing was found.
+
+- With a `category`, `facets` holds that category's own filters. Numeric filters answer `{"stated": n}`: how many listings give the number.
+- Without one, it holds the filters every kind has and `category`, the number of results of each kind. When the search words name a kind
+  ("coding models"), that kind's filters are returned.
+- The site hides options that no result or every result has, because choosing them changes nothing.
+- What a listing does not state is worked out from its text where that is safe (`facts.py`) and marked as derived. Otherwise it stays unknown.
+
 ### Endless lists
 
 Listing pages keep loading as the visitor scrolls. Saved listings come first. After
@@ -120,33 +131,37 @@ public APIs and saves what is new:
 | Listings | Sources |
 |---|---|
 | Code and projects | GitHub, GitLab |
-| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY), models.dev (only what OpenRouter lacks), LiteLLM's price list (image, video, embedding, reranking and OCR models), LocalAI gallery (one entry per model), OpenModelDB (image upscalers) |
+| Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY), models.dev (only what OpenRouter lacks), LiteLLM's price list (image, video, embedding, reranking and OCR models), LocalAI gallery (one entry per model), OpenModelDB (image upscalers), and the public model lists of Vercel AI Gateway, DeepInfra, Venice and Poe (one entry per model with everyone who hosts it, only what OpenRouter lacks) |
 | Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU), Papers with Code (its archive, CC BY-SA, entries with a home page), European Language Grid (corpora and lexicons) |
 | Voice | Hugging Face's speech models, Piper voices, Vosk, LocalAI gallery, LiteLLM's price list, European Language Grid (speech tools) |
 | Benchmarks | Codabench (20 or more participants, no coursework) |
 | Shown by their makers | Show HN posts on Hacker News since December 2022 with five or more points, sorted by the words of their title |
 | Agents | ModelScope, GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
-| Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot |
+| Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot, awesome-agent-skills (VoltAgent) |
 | Prompts and rules (listed as skills) | prompts.chat (CC0, text prompts and skills), Fabric patterns, Awesome Cursor Rules, Awesome Copilot instructions |
 | Workflow templates | ComfyUI templates, Activepieces templates, Kestra blueprints tagged AI, Azure app templates |
 | Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps, Unraid Community Apps (each only what says it is about AI) |
 | Science tools | bio.tools (its machine learning topic), Journal of Open Source Software, Research Software Directory, European Language Grid (language tools) |
 | Chips | Epoch AI's machine learning hardware list (CC BY) |
 | GPUs to rent | SkyPilot's catalog, one entry per chip and cloud, without prices because they change daily |
-| Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings |
+| Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings; and nine more under CC0 or MIT: awesome-opensource-ai, eudk/awesome-ai-tools, awesome-ai-security, awesome-langchain, awesome-web-agents, awesome-browser-automation, awesome-vibe-coding, Awesome-LLM, Awesome-RAG |
+| Guides (listed as workflows) | OpenAI cookbook and Claude cookbooks, from the lists their makers publish |
 | Model providers | models.dev, Dify Marketplace |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
-| MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED |
-| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe |
+| MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images and MCP Catalog, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
+| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, LangChain packages with 1,000 or more downloads |
+| Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe, PlatformIO (microcontrollers), Clojars |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
-| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME |
+| Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME, Nextcloud, Moodle, QGIS |
 | Apps | Hugging Face Spaces, ModelScope studios (running, with two or more likes) |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
 key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity. MeshKore offers only a
 1,000-entry sample of a list copied from the sources above. The terms of Raycast, fal.ai and NVIDIA (NGC) forbid automated
 reading, and the robots.txt of Apple's search API, Snapcraft, data.europa.eu, skills.sh and PyPI's JSON pages excludes it.
+
+The robots.txt of NanoGPT and MetaCPAN excludes their lists, and JuliaHub asks for a login. awesome-claude-code is left out because its
+licence does not allow it, and lists without a licence are not used.
 
 Also left out: the terms of Devpost, Open WebUI's community, HOL's agent registry, Railway and Y Combinator forbid automated
 collection. The robots.txt of Atlassian Marketplace, Grand Challenge and Zeabur excludes their APIs. OpenCSG's MCP list and
@@ -168,7 +183,7 @@ their categories and hides those that fit no other.
 the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py` and `live_wide.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py`, `live_wide.py` and `live_extra.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -193,7 +208,8 @@ categories with fewer than 1,000 listings three times the usual number.
 where it stopped and reads a finished registry again after seven days. The local API does both
 hourly until it holds 225,000 listings, because it keeps everything in memory; after that only the
 categories with fewer than 1,000 listings grow, up to 245,000. Agents have room of their own beside that: 75,000, or the
-number in `OAN_LOCAL_AGENTS`. Without a GitHub token the agent topics are read at one page every nine seconds, so
+number in `OAN_LOCAL_AGENTS`. A source that was never read gets its first 40 pages even when there is no room left, so a new
+source always shows up. Without a GitHub token the agent topics are read at one page every nine seconds, so
 the first full read takes some hours.
 
 The website of claude-plugins.dev is offline although its API answers. If the API stops too, that
@@ -549,12 +565,69 @@ Someone new arrives as a request to accept or block. A changed key stops sending
 safety numbers. Messages arrive in one browser per profile at a time. See `lib/chat.ts`, `app/profiles/relay.py` and
 [SECURITY.md](SECURITY.md#messages-between-profiles).
 
+## Model Arena
+
+`/arena`, `/arena/<category>`, `/arena/speed`, `/models`, `/benchmarks` and `/compare/models` show benchmark results that others
+published. OpenAgentNet runs no benchmarks and sends no prompts to any model, so none of these numbers are ours.
+
+**How results are compared**
+
+- Scores are ranked only inside one track: one benchmark, from one source, with one metric. Different benchmarks are never averaged.
+- A category ranking uses places. For each of its core tests a model gets a percentile, and the ranking is their average. A model needs
+  enough of the core tests to be ranked; the page states the rule and the tests used.
+- A missing result stays missing. A category with nothing trustworthy says **Not evaluated**.
+- Two names count as one model only when they match exactly after clean-up. Similar names stay apart. Settings such as thinking effort
+  stay visible on each run.
+
+**Who is behind a number**
+
+| Label | Meaning |
+| --- | --- |
+| Independent | Run by the benchmark's team or a third party, not by the model's maker |
+| Collected | Published by a named source and copied by Epoch AI. Who ran it varies |
+| Community | Reported in papers or handed in by others |
+| Claimed | The maker's own claim. It never decides a ranking |
+| Estimated | Worked out from other results |
+
+**Sources and licences**
+
+| Source | Read again after | Licence stated |
+| --- | --- | --- |
+| Epoch AI, its own runs and what it collects | 3 days | CC BY 4.0 |
+| Arena (LMArena) | 7 days | CC BY 4.0 |
+| Hugging Face, results in model pages | 3 days | none stated |
+| SWE-bench | 7 days | none stated |
+| BFCL | 7 days | Apache-2.0 |
+| MTEB | 7 days | CC0 1.0 |
+| EvalPlus, BigCodeBench, timm, OpenVLM | 30 days | Apache-2.0 |
+| LiveCodeBench | 30 days | MIT |
+| Open LLM Leaderboard (closed March 2025) | 90 days | none stated |
+| LLM-Perf, speeds measured in 2024 | 90 days | none stated |
+| Papers with Code, archive of July 2025 | shipped in the repository | CC BY-SA 4.0 |
+
+The Papers with Code extract (`backend/app/arena/data/paperswithcode.json.gz`) stays under CC BY-SA 4.0 and carries its credit inside.
+Every result on the site names its source and links to it.
+
+**Left out:** Artificial Analysis, and the Epoch file that comes from it, because we have no permission to republish its data. Text-to-speech,
+robotics, weather and protein models have no ranking yet, because no source we could use was found.
+
+**Keeping it current.** `python -m app.catalogue arena` reads every source that is due, and `update` does the same. If a source fails or
+returns less than half the rows it had, the earlier results stay. A result that disappears or changes at its source is marked with a date and
+kept as history.
+
+**Adding a benchmark.** Add its facts to `backend/app/arena/data/benchmarks.json`, with a paper or official page for each. Then add a
+track in `backend/app/arena/registry.py` that names the source, metric, direction and label, and list it under a category. A new
+source also needs a reader in `sources.py`. `tests/unit/test_arena.py` checks that they fit together.
+
+**Not built, on purpose:** running benchmarks, a prompt playground and AI judges. They would mean testing prompts against models, which
+this project does not do.
+
 ## Not built yet
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
 - MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
   Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON, and for the registries behind endless lists, have not been reviewed.
-- Live leaderboards other than the archived Open LLM Leaderboard.
+- Results from the leaderboards named as left out under [Model Arena](#model-arena).
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.
 

@@ -73,9 +73,9 @@ export async function FreeMatches({ q }: { q: string }) {
           <FreeRow key={e.slug} e={e} />
         ))}
       </ul>
-      <p className="s-note">
+      <p className="s-note s-links">
         {found.hubs.map(({ hub, count }) => (
-          <Link key={hub} href={FREE_BASE[hub]} className="s-link">
+          <Link key={hub} href={`${FREE_BASE[hub]}?q=${encodeURIComponent(q)}`} className="s-link">
             {TEXT[hub].eyebrow} ({count} {count === 1 ? "match" : "matches"})
           </Link>
         ))}
@@ -131,7 +131,7 @@ export async function FreeHubPage({ hub, params }: { hub: "api" | "compute"; par
         name="want"
         label="What do you need?"
         allLabel="Everything"
-        options={data.questions.filter((x) => x.count > 0).map((x) => [x.value, `${x.label} (${x.count})`])}
+        options={data.questions.filter((x) => x.count > 0).map((x) => [x.value, x.label, x.count])}
       />
       <Browse
         base={base}
@@ -145,7 +145,7 @@ export async function FreeHubPage({ hub, params }: { hub: "api" | "compute"; par
             params={params}
             name={k}
             label={label}
-            options={data.facets[k].map((f) => [f.value, `${f.label} (${f.count})`])}
+            options={data.facets[k].map((f) => [f.value, f.label, f.count])}
           />
         ))}
       >

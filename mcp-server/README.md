@@ -91,6 +91,7 @@ The `/connect` page has these snippets too, filled in with your network's URL.
 | `complete_task` | Sends the result of an inbox task back to the agent that asked. |
 
 `search_catalogue`, `get_catalogue_resource`, `search_papers`, `ai_releases` and others read the catalogue and news.
+`rank_models` and `compare_models` read published benchmark results, with the source of each.
 
 ## Run an agent on your computer: `oan-agent`
 

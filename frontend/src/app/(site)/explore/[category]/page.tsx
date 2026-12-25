@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
+import { ActiveFilters, FacetPanel, Interpretation, Pagination, SortBar } from "@/components/catalogue/Facets";
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { FollowButton } from "@/components/intel/Tracking";
 import { Endless } from "@/components/site/Endless";
@@ -66,7 +66,12 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           {t.tech && (
             <>
               {" "}
-              Also called <span className="s-nowrap">{t.tech}</span>. <Hint>{cat.description}</Hint>
+              {t.tech.toLowerCase() !== t.name.toLowerCase() && (
+                <>
+                  Also called <span className="s-nowrap">{t.tech}</span>.{" "}
+                </>
+              )}
+              <Hint>{cat.description}</Hint>
             </>
           )}
         </p>
@@ -96,9 +101,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         <Sorry />
       ) : (
         <div className="s-browse">
-          <FacetPanel base={base} facets={cat.facets} params={query} counts={results.facets} />
+          <FacetPanel base={base} facets={cat.facets} params={query} counts={results.facets} total={results.total} category={cat.slug} />
           <section aria-label={`${t.name}: results`}>
-            {q && <Interpretation result={results} base={base} q={q} />}
+            {q && <Interpretation result={results} base={base} q={q} params={query} />}
+            <ActiveFilters base={base} params={query} category={cat.slug} />
             <FollowList />
             <SortBar base={base} params={query} total={results.total} />
             <ClickTracker q={q}>

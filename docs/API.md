@@ -544,6 +544,9 @@ Endless lists: `GET /v1/catalogue/live`, `GET /v1/intel/papers/live` and `GET /v
 batch from public sources. Pass the returned `cursor` back to continue; `null` means there is nothing more. See
 [CATALOGUE.md](CATALOGUE.md#endless-lists).
 
+Filters: `facets=true` on `GET /v1/catalogue/resources` counts every option, with or without a category. See
+[CATALOGUE.md](CATALOGUE.md#filters). Arena lists return the same as `counts`.
+
 Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
 
 Free hubs: `GET /v1/intel/free/api` and `GET /v1/intel/free/compute`, with `q`, `want` (one of the `questions` in the answer), `type`,
@@ -558,6 +561,28 @@ Conferences: `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`.
 News: `GET /v1/intel/announcements?kind=official|press&publisher=&q=&page=`.
 
 Site-wide search of both hubs: `GET /v1/intel/free/search?q=`.
+
+## Model Arena
+
+Published benchmark results, read-only. How they are collected and compared is in [CATALOGUE.md](CATALOGUE.md#model-arena).
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /v1/arena` | Counts, sources with their licences, and the leaders of every category |
+| `GET /v1/arena/categories/{category}` | One ranking with its method and the tests behind it |
+| `GET /v1/arena/benchmarks` | Every benchmark (`q`, `category`, `tier`, `page`) |
+| `GET /v1/arena/benchmarks/{slug}` | One benchmark with its ranking. `track` picks the source, `every=true` lists every run instead of the best one per model |
+| `GET /v1/arena/models` | Models with results (`category`, `sort=results\|new\|name\|price\|size`, `page`) |
+| `GET /v1/arena/models/{slug}` | One model: every result, its place, earlier results, speed, price |
+| `GET /v1/arena/compare?ids=a,b` | Two to six models, only on tests they share |
+| `GET /v1/arena/costs/{track}` | Score against what the run cost, where the source states a cost |
+| `GET /v1/arena/speed` | Measured speeds (`unit`, `hardware`, `precision`, `q`) |
+| `GET /v1/arena/lookup?hf=&name=` | The arena page of a model known by its Hugging Face id or name |
+| `GET /v1/arena/slugs` | Slugs for the sitemap |
+
+Rankings and the model list take `q`, `maker`, `access=open|closed`, `max_price` (US$ per million output tokens), `since` (release
+date) and `max_params` (billions). `tier` is `independent`, `collected`, `community`, `official` (shown as "Claimed") or `estimated`.
+A category without trustworthy results answers with an empty ranking marked as not evaluated. What a source does not state is `null`, never zero.
 
 ## Profiles
 

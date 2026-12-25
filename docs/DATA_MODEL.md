@@ -409,7 +409,7 @@ Audit events are append-only. No UPDATE or DELETE is permitted on this table.
 
 ### Catalogue and ecosystem tables
 
-Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (migrations up to 030):
+Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (migrations up to 034):
 
 - Catalogue: `catalogue_resources`, `catalogue_relations`, `catalogue_source_records`, `catalogue_submissions`,
   `catalogue_versions`, `catalogue_search_events`, `catalogue_collections`, `catalogue_releases`,
@@ -419,6 +419,9 @@ Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (
 - Events: `hackathons` (with `changes`, the last 50 changes to dates, prize, location and cancellation).
 - Profiles: `profiles` (public page, hashed key, public message key, reports) and `profile_entries` (what was published, with up to 8,000 characters of `details`, or a linked network agent). Messages between profiles are in no table: the server only passes them on.
 - People and alerts: `intel_subscribers` (email accounts, follows, `notify` choices) and `push_subscriptions`.
+- Model Arena (`backend/app/models/arena.py`, migration 034): `arena_records` holds one published result, speed or model
+  fact per row, exactly as its source gave it. The id is a hash of what makes the row itself, so a changed score is a new
+  row; the old one gets a `gone_at` date and is kept. `arena_runs` holds the last time each source was read and any error.
 - Market data: `model_prices` (OpenRouter snapshots) and `announcements` (publisher feeds).
 
 ## Pydantic Schemas (Key Types)

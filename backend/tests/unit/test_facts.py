@@ -175,3 +175,13 @@ async def test_two_saves_at_once_write_one_file(tmp_path):
     await first
     await store.save_gently()
     assert not store._dirty and [p.name for p in tmp_path.iterdir()] == ["catalogue.json"]
+
+
+def test_a_language_is_listed_once_however_it_is_written():
+    said = ["English", "en", "eng", "Modern Greek (1453-)", "Mandarin Chinese", "zh", "Ancient Hebrew (to 500)", "awa", ""]
+    rec = {"name": "d", "categories": ["datasets"], "attributes": {"languages": said}}
+    facts.derive(rec)
+    assert rec["attributes"]["languages"] == ["en", "el", "zh", "ancient hebrew", "awa"]
+    code = {"name": "c", "categories": ["sdks"], "attributes": {"languages": ["python", "go"]}}
+    facts.derive(code)
+    assert code["attributes"]["languages"] == ["python", "go"]

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { KindIcon } from "@/components/site/KindIcon";
 import { SaveButton } from "@/components/intel/Tracking";
 import { CARD_FACTS, oneOf, plainValue } from "@/lib/plain";
+import { sourceName } from "@/lib/sources";
 import { formatCount, heading, label, type ResourceCard as Card } from "@/lib/catalogue";
 
 const HIGHLIGHT_KEYS = ["functions", "tasks", "platform", "surfaces", "host", "hardware", "parameters_b"];
@@ -24,6 +25,10 @@ export function popularityText(r: Card): string | null {
   const stars = Number(r.attributes?.github_stars);
   const unit: Record<string, string> = {
     huggingface: "downloads",
+    "langchain-packages": "downloads",
+    qgis: "downloads",
+    "docker-mcp": "GitHub stars",
+    platformio: "stars",
     "huggingface-datasets": "downloads",
     npm: "downloads a month",
     "huggingface-spaces": "likes",
@@ -87,114 +92,6 @@ export function popularityText(r: Card): string | null {
   return null;
 }
 
-const SOURCES: Record<string, string> = {
-  huggingface: "Hugging Face",
-  "huggingface-trending": "Hugging Face",
-  "huggingface-datasets": "Hugging Face",
-  "huggingface-datasets-trending": "Hugging Face",
-  "huggingface-spaces": "Hugging Face Spaces",
-  github: "GitHub",
-  "github-new": "GitHub",
-  gitlab: "GitLab",
-  "mcp-registry": "MCP Registry",
-  "mcp-registry-recent": "MCP Registry",
-  "n8n-templates": "n8n",
-  "n8n-nodes": "n8n",
-  apify: "Apify",
-  clawhub: "ClawHub",
-  activepieces: "Activepieces",
-  nuget: "NuGet",
-  packagist: "Packagist",
-  rubygems: "RubyGems",
-  hex: "Hex",
-  "docker-hub": "Docker Hub",
-  "artifact-hub": "Artifact Hub",
-  jetbrains: "JetBrains Marketplace",
-  wordpress: "WordPress",
-  "firefox-addons": "Firefox Add-ons",
-  modelscope: "ModelScope",
-  "modelscope-datasets": "ModelScope",
-  openrouter: "OpenRouter",
-  zenodo: "Zenodo",
-  "models-dev": "models.dev",
-  cline: "Cline Marketplace",
-  "home-assistant": "Home Assistant (HACS)",
-  obsidian: "Obsidian",
-  "conda-forge": "conda-forge",
-  "r-universe": "R-universe",
-  terraform: "Terraform Registry",
-  comfyui: "ComfyUI Registry",
-  "a2a-registry": "A2A Registry",
-  virtuals: "Virtuals",
-  agentverse: "Agentverse",
-  "8004scan": "8004scan",
-  lobehub: "LobeHub",
-  "acp-registry": "ACP Registry",
-  "agent-skills": "claude-plugins.dev",
-  "claude-plugins": "claude-plugins.dev",
-  "claude-official": "Claude plugins (Anthropic)",
-  "gemini-extensions": "Gemini CLI extensions",
-  "awesome-copilot": "Awesome Copilot",
-  "github-mcp": "GitHub MCP Registry",
-  zed: "Zed",
-  "dify-plugins": "Dify Marketplace",
-  "apis-guru": "APIs.guru",
-  openml: "OpenML",
-  "aws-open-data": "AWS Open Data",
-  "lfai-landscape": "LF AI & Data Landscape",
-  "cncf-landscape": "CNCF Landscape",
-  "open-vsx": "Open VSX",
-  crates: "crates.io",
-  "prompts-chat": "prompts.chat",
-  fabric: "Fabric",
-  "awesome-lists": "Curated lists",
-  "awesome-mcp": "Awesome MCP Servers",
-  goose: "Goose",
-  "comfy-templates": "ComfyUI templates",
-  "activepieces-templates": "Activepieces",
-  kestra: "Kestra",
-  "azd-templates": "Azure app templates",
-  composio: "Composio",
-  "node-red": "Node-RED",
-  "cursor-plugins": "Cursor",
-  "sd-webui": "Stable Diffusion web UI",
-  thunderbird: "Thunderbird Add-ons",
-  melpa: "MELPA (Emacs)",
-  joplin: "Joplin",
-  logseq: "Logseq",
-  "gnome-extensions": "GNOME Extensions",
-  napari: "napari hub",
-  "bio-tools": "bio.tools",
-  homebrew: "Homebrew",
-  appimage: "AppImage",
-  truenas: "TrueNAS Apps",
-  coolify: "Coolify",
-  flathub: "Flathub",
-  "f-droid": "F-Droid",
-  "epoch-ai": "Epoch AI",
-  "epoch-hardware": "Epoch AI",
-  physionet: "PhysioNet",
-  datacite: "DataCite",
-  "show-hn": "Hacker News",
-  "papers-with-code": "Papers with Code",
-  elg: "European Language Grid",
-  "modelscope-agents": "ModelScope",
-  "modelscope-skills": "ModelScope",
-  "modelscope-studios": "ModelScope",
-  litellm: "LiteLLM",
-  "models-dev-models": "models.dev",
-  localai: "LocalAI",
-  openmodeldb: "OpenModelDB",
-  "piper-voices": "Piper",
-  vosk: "Vosk",
-  codabench: "Codabench",
-  unraid: "Unraid Community Apps",
-  joss: "Journal of Open Source Software",
-  "research-software": "Research Software Directory",
-  skypilot: "SkyPilot",
-  editorial: "Our editors",
-  community: "Community",
-};
 
 export function ResourceCard({ r }: { r: Card }) {
   const pop = popularityText(r);
@@ -234,7 +131,7 @@ export function ResourceCard({ r }: { r: Card }) {
         </div>
       )}
       <div className="s-res-foot">
-        <span>From {SOURCES[r.source] ?? label(r.source)}</span>
+        <span>From {sourceName(r.source)}</span>
         {pop && <span>{pop}</span>}
       </div>
     </Link>

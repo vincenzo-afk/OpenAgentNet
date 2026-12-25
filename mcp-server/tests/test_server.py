@@ -157,6 +157,27 @@ async def test_catalogue_tools_are_public(api):
     assert api.calls[-1][3]["params"] == {"device": "cpu", "ram_gb": 16, "task": "coding"}
 
 
+async def test_model_arena_tools(monkeypatch):
+    track = {"id": "x@y", "name": "X", "metric": "Accuracy", "unit": "%", "better": "high", "source_name": "Y", "tier_name": "Independent"}
+    model = {"slug": "a", "name": "A", "maker": None}
+    answers = {
+        "/arena": {"categories": [{"slug": "math", "name": "Math", "about": "", "status": "ranked"}]},
+        "/arena/categories/a%2Fb": {"category": {}, "status": "ranked", "method": "m", "core": [track], "items": [{"rank": 1, "score": 5, "unit": "%", "model": model}]},
+        "/arena/compare": {"models": [model], "rows": [{"track": track, "shared": n, "leader": "a", "close": False, "results": {"a": {"score": 5}}} for n in (1, 2)]},
+    }
+    calls = []
+
+    async def fake(method, path, token=None, **kwargs):
+        calls.append(kwargs.get("params"))
+        return answers[path]
+    monkeypatch.setattr(server, "_api", fake)
+    assert (await server.rank_models())["categories"][0]["slug"] == "math"
+    ranked = await server.rank_models(category="a/b", open_weights=True, limit=3)
+    assert ranked["models"][0]["slug"] == "a" and calls[-1] == {"per_page": 3, "access": "open"}
+    out = await server.compare_models(models=["a", "b"])
+    assert calls[-1] == {"ids": "a,b"} and [t["scores"] for t in out["tests"]] == [{"a": 5}]  # only what both took
+
+
 async def test_recommend_stack_is_public(api):
     await server.recommend_stack(goal="voice", self_hosted=True)
     method, path, token, kwargs = api.calls[-1]

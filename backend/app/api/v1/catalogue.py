@@ -8,6 +8,7 @@ shareable URLs::
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalogue import extras, service
 from app.catalogue.identity import VERIFICATION_CHECKS, normalize_url
 from app.catalogue.query import parse_query, typed_words
-from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_
+from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_, Facet
 from app.core.dependencies import get_db_session, require_scope
 from app.intel import free
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
@@ -32,11 +33,11 @@ def parse_facet_params(
     params: list[tuple[str, str]], category: str | None
 ) -> tuple[dict[str, list[str]], dict[str, tuple[float | None, float | None]]]:
     """Read ``f.<facet>``, ``min.<facet>`` and ``max.<facet>`` parameters, rejecting unknown facets."""
-    known = (
-        {f.key: f for f in BY_SLUG[category].all_facets}
-        if category
-        else {f.key: f for c in CATEGORIES for f in c.all_facets}
-    )
+    known: dict[str, Facet] = {}
+    for f in (f for c in ([BY_SLUG[category]] if category else CATEGORIES) for f in c.all_facets):
+        have = known.setdefault(f.key, f)
+        if have is not f and have.options:  # searching everything: an option of any category will do
+            known[f.key] = replace(have, options=tuple(dict.fromkeys((*have.options, *f.options))) if f.options else ())
     filters: dict[str, list[str]] = {}
     ranges: dict[str, list[float | None]] = {}
     for name, value in params:

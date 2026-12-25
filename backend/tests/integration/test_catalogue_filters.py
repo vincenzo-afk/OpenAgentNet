@@ -54,6 +54,15 @@ async def test_a_memory_limit_lists_the_largest_model_that_fits_first(db: AsyncS
     assert typed["items"][0]["name"] == "Filtertest Big-120B"
     assert found["facets"]["hardware"]["nvidia-gpu"] == 3
     assert found["subcategories"] == {"large-language-models": 3}
+    assert found["facets"]["parameters_b"] == {"stated": 3}
+
+
+async def test_searching_every_kind_counts_kinds_and_sources(db: AsyncSession):
+    await _models(db)
+    found = await service.search(db, q="filtertest", understand=False, with_facets=True, filters={"source": ["huggingface"]})
+    assert found["total"] == 4 and found["facets"]["category"] == {"models": 4} and found["facets"]["source"] == {"huggingface": 4}
+    none = await service.search(db, q="filtertest", understand=False, with_facets=True, filters={"source": ["npm"]})
+    assert none["total"] == 0 and none["facets"]["source"] == {"huggingface": 4}
 
 
 async def test_hardware_match_and_derive(db: AsyncSession):

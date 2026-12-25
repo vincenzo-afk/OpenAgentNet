@@ -23,7 +23,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <h1>Which one suits you?</h1>
         <p className="s-lead">
           Put up to four side by side. Differences are marked. The easy way: open anything you like and choose{" "}
-          <em>Compare them side by side</em>. Or type their names here, separated by commas.
+          <em>Compare them side by side</em>. Or type their names here, separated by commas. For test scores of models, use <Link href="/compare/models">the model comparison</Link>.
         </p>
         <form action="/compare" className="s-inline-form">
           <label htmlFor="slugs" className="sr-only">
