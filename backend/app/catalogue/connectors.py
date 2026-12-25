@@ -356,6 +356,74 @@ class UCIDatasets(Connector):
         }
 
 
+class DataGovDatasets(Connector):
+    """US government open data (catalog.data.gov) that matches machine-learning searches.
+
+    Licences are not guessed: only an explicit public-domain / CC0 licence URL becomes a licence, anything
+    else keeps the stated URL in the attributes and leaves the licence unknown."""
+
+    name = "datagov-datasets"
+    API = "https://catalog.data.gov/search"
+    QUERIES = ("machine learning dataset", "training data labeled", "benchmark dataset")
+    PUBLIC_DOMAIN = ("publicdomain/zero", "creativecommons.org/publicdomain", "usa.gov/publicdomain")
+
+    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
+        seen, ids = 0, set()
+        for q in self.QUERIES:
+            data = await self._get(self.API, {"q": q, "per_page": min(limit, 50)})
+            for item in (data or {}).get("results") or []:
+                if seen >= limit:
+                    return
+                record = self.map(item)
+                if record and record["source_id"] not in ids:
+                    ids.add(record["source_id"])
+                    seen += 1
+                    yield record
+            await asyncio.sleep(self.delay)
+
+    @classmethod
+    def map(cls, item: dict[str, Any]) -> dict[str, Any] | None:
+        dcat = item.get("dcat") if isinstance(item.get("dcat"), dict) else {}
+        slug, title = str(item.get("slug") or "").strip(), str(item.get("title") or "").strip()
+        if not slug or not title or item.get("access_level") not in (None, "public"):
+            return None
+        pub = dcat.get("publisher") if isinstance(dcat.get("publisher"), dict) else {}
+        publisher = str(pub.get("name") or item.get("publisher") or "").strip() or "US government"
+        lic_url = str(dcat.get("license") or "").strip()
+        public_domain = any(k in lic_url for k in cls.PUBLIC_DOMAIN)
+        formats = sorted({str(d.get("format")).lower() for d in dcat.get("distribution") or []
+                          if isinstance(d, dict) and d.get("format")})[:8]
+        attrs: dict[str, Any] = {"access": "open", "government": True}
+        if lic_url:
+            attrs["license_url"] = lic_url
+        if formats:
+            attrs["formats"] = formats
+        desc = " ".join(str(item.get("description") or dcat.get("description") or "").split())
+        url = str(dcat.get("landingPage") or f"https://catalog.data.gov/dataset/{slug}")
+        return {
+            "name": title[:200],
+            "slug": "datagov-" + slugify(slug)[:80],
+            "resource_type": "datasets",
+            "categories": ["datasets"],
+            "subcategories": ["Domain-specific"],
+            "summary": desc[:300] or title,
+            "description": desc[:1500] or None,
+            "publisher": publisher,
+            "website_url": url,
+            "download_url": None,
+            "license": "CC0-1.0" if public_domain else None,
+            "pricing": "free",
+            "attributes": attrs,
+            "tags": [str(k).lower() for k in (item.get("keyword") or [])[:8] if isinstance(k, str)],
+            "popularity": 0,
+            "released_at": None,
+            "source": "datagov-datasets",
+            "source_id": slug,
+            "source_url": f"https://catalog.data.gov/dataset/{slug}",
+            "information_status": "extracted",
+        }
+
+
 class KaggleDatasets(Connector):
     """Most-voted datasets from Kaggle's official API (needs KAGGLE_USERNAME and KAGGLE_KEY)."""
 
@@ -982,7 +1050,7 @@ class NpmPackages(Connector):
         }
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, KaggleDatasets)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (HuggingFaceModels, HuggingFaceDatasets, MCPRegistry, Smithery, N8nTemplates, GitHubTopics, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

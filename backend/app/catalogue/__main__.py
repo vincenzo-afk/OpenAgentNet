@@ -97,6 +97,8 @@ async def run_intel(cmd: str, limit: int) -> dict:
             return await exec_check.check(db, limit=limit)
         if cmd == "scholar":
             return await papers.refresh_scholar(db, limit=limit)
+        if cmd == "crossref":
+            return await papers.refresh_crossref(db, limit=limit)
         if cmd == "changelogs":
             return await releases.refresh_changelogs(db, limit=limit)
         if cmd == "releases":
@@ -121,7 +123,7 @@ async def run_intel(cmd: str, limit: int) -> dict:
         return {"created": await prompts.seed(db)}
 
 
-INTEL_COMMANDS = ("papers", "citations", "scholar", "changelogs", "prices", "announcements", "leaderboard",
+INTEL_COMMANDS = ("papers", "citations", "scholar", "crossref", "changelogs", "prices", "announcements", "leaderboard",
                   "exec-check", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
                   "send-digests", "install-check", "seed-prompts")
 

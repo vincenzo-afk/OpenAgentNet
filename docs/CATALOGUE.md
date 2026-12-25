@@ -344,6 +344,18 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
   are added to `hackathons.changes` (the last 50 are kept). They are shown as a Changes table on the event page.
   Migration 030 adds both columns.
 
+## Security reports, Crossref and government datasets
+
+- `GET /v1/catalogue/security/{slug}` gathers the advisory (OSV), integrity, install, execution and licence checks for
+  a resource. A check that was never run is shown as "not checked", never as a pass. `GET /v1/catalogue/security`
+  lists resources where a check ran and failed. Website: `/security` and `/security/<slug>`, linked from each
+  resource's verification section.
+- `python -m app.catalogue crossref` fills the journal or conference of papers that have a publisher DOI and no venue.
+  arXiv's own DOIs are skipped. Only the venue and paper type Crossref states are stored.
+- Connector `datagov-datasets` reads US government datasets from the new `catalog.data.gov/search` API (the old CKAN
+  `/api/3/action` paths no longer exist). Only an explicit public-domain or CC0 licence URL becomes a licence; any other
+  stated licence URL is kept in the attributes and the licence stays unknown.
+
 ## Not built yet
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
@@ -352,7 +364,4 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 - Live leaderboards other than the archived Open LLM Leaderboard.
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.
-- A security report page that brings OSV, integrity, install and execution checks together for each resource.
-- Crossref details (journal, publication date) for papers with a DOI.
-- Government open datasets (data.gov CKAN).
 

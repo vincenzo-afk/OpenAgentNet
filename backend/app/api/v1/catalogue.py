@@ -275,6 +275,23 @@ async def click(body: ClickIn, db: DB) -> None:
     await insights.log_click(db, body.slug, body.q)
 
 
+@router.get("/security")
+async def security_flagged(db: DB) -> dict[str, Any]:
+    from app.catalogue import security
+
+    return {"items": await security.flagged(db)}
+
+
+@router.get("/security/{slug}")
+async def security_report(slug: str, db: DB) -> dict[str, Any]:
+    from app.catalogue import security
+
+    r = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalar_one_or_none()
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
+    return security.report(r)
+
+
 @router.get("/verification-checks")
 async def verification_checks() -> dict[str, Any]:
     return {"checks": [{"key": k, "label": label} for k, label in VERIFICATION_CHECKS]}

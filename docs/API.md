@@ -537,3 +537,4 @@ reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in l
 (`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
 Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
 
+Security reports: `GET /v1/catalogue/security` and `GET /v1/catalogue/security/{slug}`.
