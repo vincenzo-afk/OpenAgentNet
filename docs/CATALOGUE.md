@@ -182,8 +182,8 @@ categories with fewer than 1,000 listings three times the usual number.
 **Reading whole registries.** The same command also reads the registries in `WHOLE`
 (`app/catalogue/live_lists.py`) to their last page, one request per second and host. It goes on
 where it stopped and reads a finished registry again after seven days. The local API does both
-hourly until it holds 205,000 listings, because it keeps everything in memory; after that only the
-categories with fewer than 1,000 listings grow, up to 225,000. Agents have room of their own beside that: 75,000, or the
+hourly until it holds 225,000 listings, because it keeps everything in memory; after that only the
+categories with fewer than 1,000 listings grow, up to 245,000. Agents have room of their own beside that: 75,000, or the
 number in `OAN_LOCAL_AGENTS`. Without a GitHub token the agent topics are read at one page every nine seconds, so
 the first full read takes some hours.
 
