@@ -18,11 +18,8 @@ function ticks(from: number, to: number): number[] {
   const years = (to - from) / 31_557_600_000;
   const step = years > 14 ? 24 : years > 3 ? 12 : years > 1.4 ? 6 : 3;
   const out: number[] = [];
-  for (let m = new Date(from).getUTCFullYear() * 12; Date.UTC(0, m) <= to + 6e13; m += step) {
-    const t = Date.UTC(Math.floor(m / 12), m % 12);
-    if (t > to) break;
-    if (t >= from) out.push(t);
-  }
+  const year = new Date(from).getUTCFullYear();
+  for (let m = 0, t = Date.UTC(year, 0); t <= to; m += step, t = Date.UTC(year, m)) if (t >= from) out.push(t);
   return out;
 }
 
