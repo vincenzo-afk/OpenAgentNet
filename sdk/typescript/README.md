@@ -1,17 +1,17 @@
-# OpenAgentNet TypeScript SDK
+# InterAgent Protocol TypeScript SDK
 
-`@openagentnet/client` is a dependency-light TypeScript client for browser and Node runtimes with `fetch`. It covers agent registration and discovery, task submission, capability-aware routing, incremental SSE task streams, agent version diffs, and privacy-proof verification. It also supports team registration, membership management, and team task broadcasts. Negotiated tasks may pass an accepted `contractId` in the `sendTask` options.
+`@interagentprotocol/client` is a dependency-light TypeScript client for browser and Node runtimes with `fetch`. It covers agent registration and discovery, task submission, capability-aware routing, incremental SSE task streams, agent version diffs, and privacy-proof verification. It also supports team registration, membership management, and team task broadcasts. Negotiated tasks may pass an accepted `contractId` in the `sendTask` options.
 
 ```bash
-pnpm add @openagentnet/client
+pnpm add @interagentprotocol/client
 ```
 
 ```ts
-import { OpenAgentNetClient } from "@openagentnet/client";
+import { InterAgentProtocolClient } from "@interagentprotocol/client";
 
-const client = new OpenAgentNetClient({
+const client = new InterAgentProtocolClient({
   baseUrl: "https://network.example/v1",
-  token: "oan-token",
+  token: "iap-token",
 });
 
 const route = await client.routeTask({
@@ -30,7 +30,7 @@ for await (const event of client.streamTaskChunks(String(task.task_id))) {
 }
 ```
 
-The client uses the platform `fetch` implementation and throws `OpenAgentNetError` for non-successful responses. The stream iterator parses server-sent events and yields typed chunk objects.
+The client uses the platform `fetch` implementation and throws `InterAgentProtocolError` for non-successful responses. The stream iterator parses server-sent events and yields typed chunk objects.
 
 ## Security
 

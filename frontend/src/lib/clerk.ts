@@ -95,7 +95,7 @@ export function clerk(): Promise<ClerkApp> {
       if (app.user?.id === last) return;
       last = app.user?.id;
       if (!last) localStorage.removeItem("oan.chat.me"); // messages stop arriving for whoever left
-      window.dispatchEvent(new Event("oan-session"));
+      window.dispatchEvent(new Event("iap-session"));
     });
     return app;
   })().catch((e: Error) => {

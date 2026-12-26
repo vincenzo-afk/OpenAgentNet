@@ -29,7 +29,7 @@ from app.catalogue.seed_data import RELATIONS, SEED
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel import announcements, hackathons, leaderboard, papers, pricing, prompts, releases
 
-log = logging.getLogger("openagentnet.local")
+log = logging.getLogger("interagentprotocol.local")
 
 
 def now() -> datetime:
@@ -84,7 +84,7 @@ FAST, SLOW = timedelta(hours=1), timedelta(hours=12)
 THIN = 1000  # categories with fewer listings than this are read ahead faster
 KEPT_FOR_THIN = 20_000  # room that only those categories may fill once the rest has reached the limit
 MAX_GATHERED = 225_000  # everything is held in memory, so reading ahead stops here; scrolling still adds more
-KEPT_FOR_AGENTS = int(os.environ.get("OAN_LOCAL_AGENTS", 75_000))  # agents have room of their own beside that
+KEPT_FOR_AGENTS = int(os.environ.get("IAP_LOCAL_AGENTS", 75_000))  # agents have room of their own beside that
 SECTIONS = ("resources", "relations", "papers", "releases", "events", "news", "prices", "prompts", "snapshots",
             "clicks", "runs", "places")
 
@@ -282,7 +282,7 @@ class Store:
             slug = slugify(s["title"])[:60]
             if slug not in self.prompts:
                 at = now()
-                self.prompts[slug] = Row({"language": "en", "license": "CC0-1.0", "author": "OpenAgentNet editors",
+                self.prompts[slug] = Row({"language": "en", "license": "CC0-1.0", "author": "InterAgent Protocol editors",
                                           "stated_models": [], "tags": [], **s, "slug": slug, "version": 1,
                                           "variables": prompts.variables(s["content"]), "helpful": 0,
                                           "status": "published", "created_at": at, "updated_at": at})
@@ -557,4 +557,4 @@ class Store:
 
 
 def default_path() -> Path:
-    return Path(os.environ.get("OAN_LOCAL_DATA", Path(__file__).resolve().parents[2] / ".local-data" / "catalogue.json"))
+    return Path(os.environ.get("IAP_LOCAL_DATA", Path(__file__).resolve().parents[2] / ".local-data" / "catalogue.json"))

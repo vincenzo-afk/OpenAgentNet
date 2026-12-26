@@ -56,7 +56,7 @@ function Account() {
   useEffect(() => {
     call("/account").then(
       async (r) => (r.ok ? setAcct(await r.json()) : setMsg("Could not load your digest settings. Try again later.")),
-      () => setMsg("Could not reach OpenAgentNet."),
+      () => setMsg("Could not reach InterAgent Protocol."),
     );
   }, [call]);
 

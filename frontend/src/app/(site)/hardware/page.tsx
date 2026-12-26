@@ -5,7 +5,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { hardwareMatch, label, type HardwareMatch, type Params } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
-  title: "Which AI models can my computer run? — OpenAgentNet",
+  title: "Which AI models can my computer run? — InterAgent Protocol",
   description:
     "Enter your memory and GPU to find open models that should fit, with memory estimates at 4-bit and 16-bit.",
   alternates: { canonical: "/hardware" },

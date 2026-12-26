@@ -47,7 +47,7 @@ function Friends() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const r = await authed("profile", "/friends");
-    if (!r.ok) throw new Error(r.status === 404 ? "Friends work on openagentnet.vercel.app, not in this preview." : await said(r));
+    if (!r.ok) throw new Error(r.status === 404 ? "Friends work on interagentprotocol.vercel.app, not in this preview." : await said(r));
     setAll(await r.json());
   }, []);
   useEffect(() => {
@@ -159,7 +159,7 @@ function Friends() {
     </>
   );
 }
-const AWAY = "Could not reach OpenAgentNet. Trying again in a moment.";
+const AWAY = "Could not reach InterAgent Protocol. Trying again in a moment.";
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="s-res-section">

@@ -34,7 +34,7 @@ def files(tmp_path, monkeypatch):
     archive.write(tmp_path / "archive.db", [entry("agents", "old"), *(entry("rag", f"r{i}") for i in range(20))], {"built": ago(days=2), "folded": folded})
     fresh_file(tmp_path / "fresh.db", [(ago(minutes=5), entry("agents", "today", 3)), (ago(days=2), entry("agents", "tuesday")), (ago(days=5), entry("agents", "old")),
                                        (ago(hours=2), entry("rag", "newrag"))])
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "archive.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path / "archive.db"))
     archive.reset()
     yield tmp_path
     archive.reset()
@@ -134,7 +134,7 @@ def test_a_run_keeps_only_what_is_new(tmp_path, monkeypatch, capsys):
     for new in (2, 0):
         gather_fresh.main(tmp_path, 0.1)
         assert json.loads(capsys.readouterr().out)["new"] == new
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "none.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path / "none.db"))
     archive.reset()
     rag = archive.page("rag", "", 0, 5)[1][0]
     archive.reset()

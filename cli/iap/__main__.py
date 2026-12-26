@@ -1,3 +1,3 @@
-from oan.main import main
+from iap.main import main
 
 raise SystemExit(main())

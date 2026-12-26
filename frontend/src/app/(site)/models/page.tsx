@@ -7,7 +7,7 @@ import { getArena, getModels, money } from "@/lib/arena";
 import { day, first, pages, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI models with test results — OpenAgentNet",
+  title: "AI models with test results — InterAgent Protocol",
   description: "Every AI model with published benchmark results or speed measurements, with size, price, weights and release date where known.",
   alternates: { canonical: "/models" },
 };

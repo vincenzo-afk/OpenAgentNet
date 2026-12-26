@@ -4,7 +4,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getSecurityFlagged } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "Security reports — OpenAgentNet",
+  title: "Security reports — InterAgent Protocol",
   description: "Resources where an automated security check found a problem, such as known advisories for the published package.",
   alternates: { canonical: "/security" },
 };

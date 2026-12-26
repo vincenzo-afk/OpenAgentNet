@@ -16,7 +16,7 @@ AGENT_ID = str(uuid.uuid4())
 def _agent(status="active"):
     return {
         "agent_id": AGENT_ID,
-        "did": f"did:oan:{AGENT_ID}",
+        "did": f"did:iap:{AGENT_ID}",
         "name": "sum",
         "display_name": "Summarizer",
         "version": "1.0.0",

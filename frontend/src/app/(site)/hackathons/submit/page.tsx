@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SubmitForm } from "@/components/intel/PromptTools";
 
-export const metadata: Metadata = { title: "List a hackathon — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "List a hackathon — InterAgent Protocol", robots: { index: false } };
 
 export default function SubmitEvent() {
   return (

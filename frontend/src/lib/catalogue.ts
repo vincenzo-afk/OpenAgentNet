@@ -195,7 +195,7 @@ export const LABELS: Record<string, string> = {
   official: "Official information",
   extracted: "Extracted automatically",
   community: "Community submitted",
-  verified: "Verified by OpenAgentNet",
+  verified: "Verified by InterAgent Protocol",
   unverified: "Unverified",
   typescript: "TypeScript",
   javascript: "JavaScript",

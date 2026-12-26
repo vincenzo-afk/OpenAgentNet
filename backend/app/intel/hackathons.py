@@ -150,7 +150,7 @@ def ics(events: list[dict[str, Any]], site_url: str) -> str:
         return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
     stamp = _now().strftime("%Y%m%dT%H%M%SZ")
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OpenAgentNet//Hackathons//EN", "CALSCALE:GREGORIAN"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//InterAgentProtocol//Hackathons//EN", "CALSCALE:GREGORIAN"]
     for e in events:
         entries = [("event", e.get("starts_at"), e.get("ends_at")),
                    ("registration closes", e.get("registration_deadline"), None),
@@ -160,7 +160,7 @@ def ics(events: list[dict[str, Any]], site_url: str) -> str:
                 continue
             s = datetime.fromisoformat(start)
             e_end = datetime.fromisoformat(end) if end else s
-            lines += ["BEGIN:VEVENT", f"UID:{e['slug']}-{label.replace(' ', '-')}@openagentnet",
+            lines += ["BEGIN:VEVENT", f"UID:{e['slug']}-{label.replace(' ', '-')}@interagentprotocol",
                       f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{s:%Y%m%d}",
                       f"DTEND;VALUE=DATE:{(e_end + timedelta(days=1)):%Y%m%d}",
                       f"SUMMARY:{esc(e['name'] + ('' if label == 'event' else ' — ' + label))}",

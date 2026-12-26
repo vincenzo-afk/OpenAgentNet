@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Pair } from "@/components/site/Pair";
 
-export const metadata: Metadata = { title: "Connect a computer — OpenAgentNet", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Connect a computer — InterAgent Protocol", robots: { index: false }, referrer: "no-referrer" };
 
 export default function PairPage() {
   return (

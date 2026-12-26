@@ -52,7 +52,7 @@ async def use(site, name, arguments=None, handle=None):
 
 async def test_an_app_that_begins_with_initialize(site):
     r = (await ask(site, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "x", "version": "1"}})).json()["result"]
-    assert r["protocolVersion"] == "2025-06-18" and r["serverInfo"]["name"] == "openagentnet" and "tools" in r["capabilities"]
+    assert r["protocolVersion"] == "2025-06-18" and r["serverInfo"]["name"] == "interagentprotocol" and "tools" in r["capabilities"]
     assert (await ask(site, "initialize", {"protocolVersion": "2099-01-01"})).json()["result"]["protocolVersion"] == "2025-11-25"
     done = await site.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert done.status_code == 202 and not done.content
@@ -65,7 +65,7 @@ async def test_an_app_that_begins_with_initialize(site):
 
 async def test_an_app_that_says_its_version_every_time(site):
     found = (await ask_new(site, "server/discover")).json()["result"]
-    assert found["supportedVersions"][0] == NEW and found["resultType"] == "complete" and found["_meta"][META + "serverInfo"]["name"] == "openagentnet"
+    assert found["supportedVersions"][0] == NEW and found["resultType"] == "complete" and found["_meta"][META + "serverInfo"]["name"] == "interagentprotocol"
     listed = (await ask_new(site, "tools/list")).json()["result"]
     assert listed["ttlMs"] and listed["cacheScope"] == "public"
     called = (await ask_new(site, "tools/call", {"name": "search_catalogue", "arguments": {"query": "speech"}})).json()["result"]
@@ -117,5 +117,5 @@ async def test_what_does_not_fit_is_refused(site):
 
 
 def test_the_program_for_your_computer_has_these_tools_too():
-    program = (Path(__file__).parents[3] / "mcp-server/oan_mcp/server.py").read_text(encoding="utf-8")
+    program = (Path(__file__).parents[3] / "mcp-server/iap_mcp/server.py").read_text(encoding="utf-8")
     assert [t for t in TOOLS if f"def {t}(" not in program] == []

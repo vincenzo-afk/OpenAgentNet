@@ -4,7 +4,7 @@ import { YouTabs } from "@/components/intel/YouTabs";
 import { FriendsView } from "@/components/profiles/Friends";
 import { Loader } from "@/components/site/Loader";
 
-export const metadata: Metadata = { title: "Friends — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Friends — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

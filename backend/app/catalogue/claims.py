@@ -1,8 +1,8 @@
 """Publisher claims: prove control of a listing's website or repository, then edit that listing.
 
 1. ``start_claim`` returns a one-time code (only its hash is stored).
-2. The publisher puts the code in ``/.well-known/openagentnet.txt`` on the listing's
-   website, or in ``.well-known/openagentnet.txt`` in its GitHub repository.
+2. The publisher puts the code in ``/.well-known/interagentprotocol.txt`` on the listing's
+   website, or in ``.well-known/interagentprotocol.txt`` in its GitHub repository.
 3. ``verify_claim`` fetches those two places only, never following redirects and
    never connecting to private addresses, and on a match issues a publisher token
    that can edit that one listing.
@@ -25,7 +25,8 @@ from app.core.outbound import BlockedAddress, pinned
 from app.core.security import create_access_token
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
 
-PROOF_PATH = "/.well-known/openagentnet.txt"
+PROOF_PATH = "/.well-known/interagentprotocol.txt"
+OLD_PATH = "/.well-known/openagentnet.txt"  # codes placed before the rename
 PUBLISH_SCOPE = "catalogue:publish"
 MAX_PROOF_BYTES = 4096
 
@@ -46,7 +47,7 @@ def proof_urls(resource: CatalogueResource) -> list[str]:
 
 
 def new_claim(resource: CatalogueResource, contact: str | None) -> tuple[CatalogueSubmission, str]:
-    code = "oan-claim-" + secrets.token_urlsafe(24)
+    code = "iap-claim-" + secrets.token_urlsafe(24)
     sub = CatalogueSubmission(kind="claim", resource_slug=resource.slug,
                               payload={"code_sha256": _hash(code), "contact": contact}, note=None)
     return sub, code
@@ -84,7 +85,8 @@ async def verify(resource: CatalogueResource, sub: CatalogueSubmission, code: st
     """Return the proof location and a publisher token, or None when no proof was found."""
     if not hmac.compare_digest(_hash(code), str(sub.payload.get("code_sha256", ""))):
         return None
-    for url in proof_urls(resource):
+    places = proof_urls(resource)
+    for url in places + [u.replace(PROOF_PATH, OLD_PATH) for u in places]:
         text = await fetch_proof(url, client)
         if text and code in text.split():
             verification = dict(resource.verification or {})

@@ -22,7 +22,7 @@ def engine_options(url: str, serverless: bool) -> dict[str, Any]:
         return {"pool_size": 20, "max_overflow": 10}
     return {
         "pool_size": 3, "max_overflow": 4, "pool_pre_ping": True, "pool_recycle": 240,  # the process may have slept in between
-        "connect_args": {"statement_cache_size": 0, "prepared_statement_cache_size": 0, "prepared_statement_name_func": lambda: f"__oan_{uuid.uuid4().hex}__"},
+        "connect_args": {"statement_cache_size": 0, "prepared_statement_cache_size": 0, "prepared_statement_name_func": lambda: f"__iap_{uuid.uuid4().hex}__"},
     }
 
 

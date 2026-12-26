@@ -15,10 +15,10 @@ const load = cache(getProfile);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).handle);
-  if (!p) return { title: "Profile — OpenAgentNet", robots: { index: false } };
+  if (!p) return { title: "Profile — InterAgent Protocol", robots: { index: false } };
   return {
-    title: `${p.name} (@${p.handle}) — OpenAgentNet`,
-    description: p.bio || `What ${p.name} published on OpenAgentNet.`,
+    title: `${p.name} (@${p.handle}) — InterAgent Protocol`,
+    description: p.bio || `What ${p.name} published on InterAgent Protocol.`,
     alternates: { canonical: `/u/${p.handle}` },
     robots: p.items.length ? undefined : { index: false },
   };

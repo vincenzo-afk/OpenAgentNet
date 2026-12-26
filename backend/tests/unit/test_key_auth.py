@@ -35,7 +35,7 @@ def agent_setup(monkeypatch):
     agent_id = str(uuid.uuid4())
     agent = {
         "agent_id": agent_id,
-        "did": f"did:oan:{agent_id}",
+        "did": f"did:iap:{agent_id}",
         "status": "active",
         "public_key": public_key_to_base64(key.public_key()),
     }

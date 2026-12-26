@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <id>${esc(self)}</id>
-  <title>OpenAgentNet catalogue${safe ? ` — ${esc(safe)}` : ""}: recent changes</title>
+  <title>InterAgent Protocol catalogue${safe ? ` — ${esc(safe)}` : ""}: recent changes</title>
   <link rel="self" href="${esc(self)}"/>
   <link href="${SITE_URL}/explore${safe ? `/${safe}` : ""}"/>
   <updated>${esc(updated)}</updated>

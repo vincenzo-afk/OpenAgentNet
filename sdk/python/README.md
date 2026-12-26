@@ -1,15 +1,15 @@
-# OpenAgentNet Python SDK
+# InterAgent Protocol Python SDK
 
-The Python SDK provides a synchronous client for the OpenAgentNet HTTP API. It supports registration, discovery, task submission, capability-aware routing, incremental task-result streaming, agent version history and diffs, and privacy-proof verification. It also supports team registration, membership management, and team task broadcasts. Negotiated tasks may pass an accepted `contract_id` to `send_task`.
+The Python SDK provides a synchronous client for the InterAgent Protocol HTTP API. It supports registration, discovery, task submission, capability-aware routing, incremental task-result streaming, agent version history and diffs, and privacy-proof verification. It also supports team registration, membership management, and team task broadcasts. Negotiated tasks may pass an accepted `contract_id` to `send_task`.
 
 ```bash
-python -m pip install openagentnet
+python -m pip install interagentprotocol
 ```
 
 ```python
-from openagentnet import OpenAgentNetClient
+from interagentprotocol import InterAgentProtocolClient
 
-with OpenAgentNetClient("https://network.example/v1", token="oan-token") as client:
+with InterAgentProtocolClient("https://network.example/v1", token="iap-token") as client:
     route = client.route_task("Summarize this article", ["summarization"])
     task = client.send_task(
         route["selected_agent_id"],
@@ -20,7 +20,7 @@ with OpenAgentNetClient("https://network.example/v1", token="oan-token") as clie
         print(event["chunk"])
 ```
 
-The client raises `OpenAgentNetError` for non-successful responses. The streaming iterator consumes the server-sent event stream and yields decoded JSON events in sequence order.
+The client raises `InterAgentProtocolError` for non-successful responses. The streaming iterator consumes the server-sent event stream and yields decoded JSON events in sequence order.
 
 ## Security
 

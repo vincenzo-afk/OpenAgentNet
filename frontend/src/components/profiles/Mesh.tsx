@@ -37,7 +37,7 @@ interface Job {
   error: string | null;
 }
 const KEPT = "oan.mesh";
-const AWAY = "Could not reach OpenAgentNet. Trying again in a moment.";
+const AWAY = "Could not reach InterAgent Protocol. Trying again in a moment.";
 const STATE: Record<string, string> = {
   pending: "Sent",
   acked: "Sent",

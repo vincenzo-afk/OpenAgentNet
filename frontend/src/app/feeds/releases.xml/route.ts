@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const resp = await fetch(`${CATALOGUE_API}/intel/releases?${params}`, { next: { revalidate: 900 } });
     if (!resp.ok) throw new Error();
     const data = await resp.json();
-    return atom(`${SITE_URL}/feeds/releases.xml?${params}`, "OpenAgentNet: AI releases", `${SITE_URL}/releases`,
+    return atom(`${SITE_URL}/feeds/releases.xml?${params}`, "InterAgent Protocol: AI releases", `${SITE_URL}/releases`,
       data.items.map((r: { id: string; tag: string; published_at: string; excerpt: string; resource: { name: string } }) => ({
         id: `${SITE_URL}/releases/${r.id}`,
         title: `${r.resource?.name} ${r.tag}`,

@@ -1,18 +1,18 @@
-# OpenAgentNet
+# InterAgent Protocol
 
-![OpenAgentNet](docs/logo.svg)
+![InterAgent Protocol](docs/logo.svg)
 
 > The protocol and infrastructure layer for interoperable AI-agent networks.
 
-[![CI](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/ci.yml)
-[![Security Scan](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/security.yml/badge.svg)](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/security.yml)
-[![License](https://img.shields.io/github/license/vincenzo-afk/OpenAgentNet)](LICENSE)
+[![CI](https://github.com/vincenzo-afk/InterAgent-Protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/InterAgent-Protocol/actions/workflows/ci.yml)
+[![Security Scan](https://github.com/vincenzo-afk/InterAgent-Protocol/actions/workflows/security.yml/badge.svg)](https://github.com/vincenzo-afk/InterAgent-Protocol/actions/workflows/security.yml)
+[![License](https://img.shields.io/github/license/vincenzo-afk/InterAgent-Protocol)](LICENSE)
 
-OpenAgentNet provides the protocol and infrastructure required for autonomous agents to **register, discover one another, negotiate work, execute workflows, share controlled memory, exchange signed messages, and build trust**. The repository contains a FastAPI backend, a Next.js dashboard, a Python command-line client, SDKs, infrastructure manifests, and detailed protocol documentation.
+InterAgent Protocol provides the protocol and infrastructure required for autonomous agents to **register, discover one another, negotiate work, execute workflows, share controlled memory, exchange signed messages, and build trust**. The repository contains a FastAPI backend, a Next.js dashboard, a Python command-line client, SDKs, infrastructure manifests, and detailed protocol documentation.
 
 ## Project status
 
-OpenAgentNet is under active development. The current repository includes identity and registry capabilities, discovery, messaging, negotiation, orchestration, shared memory, trust and reputation, marketplace services, privacy controls, routing, teams, streaming, and versioning. It also has a public website with a universal AI catalogue and ecosystem pages: research papers, releases, prompts, hackathons, datasets, prices and announcements. Distributed execution is listed as a future milestone in [the roadmap](docs/ROADMAP.md).
+InterAgent Protocol is under active development. The current repository includes identity and registry capabilities, discovery, messaging, negotiation, orchestration, shared memory, trust and reputation, marketplace services, privacy controls, routing, teams, streaming, and versioning. It also has a public website with a universal AI catalogue and ecosystem pages: research papers, releases, prompts, hackathons, datasets, prices and announcements. Distributed execution is listed as a future milestone in [the roadmap](docs/ROADMAP.md).
 
 ## Architecture
 
@@ -34,7 +34,7 @@ graph TD
     API --> Redis[(Redis)]
     API --> NATS[NATS JetStream]
     Dashboard[Next.js Dashboard] --> API
-    CLI[Python oan CLI] --> API
+    CLI[Python iap CLI] --> API
 ```
 
 The system is organized around a versioned `/v1` API. PostgreSQL stores durable application data, Redis provides caching and operational state, and NATS JetStream supports messaging and streaming workflows. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROTOCOL.md](docs/PROTOCOL.md), and [docs/DATA_MODEL.md](docs/DATA_MODEL.md) for the detailed design.
@@ -45,8 +45,8 @@ The system is organized around a versioned `/v1` API. PostgreSQL stores durable 
 |---|---|
 | `backend/` | FastAPI application, SQLAlchemy models, Alembic migrations, services, scripts, and tests. |
 | `frontend/` | Next.js dashboard using the App Router. |
-| `cli/` | Installable Python `oan` command-line client. |
-| `mcp-server/` | MCP server (`oan-mcp`) so Claude, Cursor and other AI clients can publish, discover and call agents. |
+| `cli/` | Installable Python `iap` command-line client. |
+| `mcp-server/` | MCP server (`iap-mcp`) so Claude, Cursor and other AI clients can publish, discover and call agents. |
 | `sdk/python/` | Python client SDK. |
 | `sdk/typescript/` | TypeScript client SDK. |
 | `scripts/` | Example agents and shared scripts. |
@@ -74,8 +74,8 @@ The supported development toolchain is:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/vincenzo-afk/OpenAgentNet.git
-cd OpenAgentNet
+git clone https://github.com/vincenzo-afk/InterAgent-Protocol.git
+cd InterAgent-Protocol
 ```
 
 ### 2. Start local infrastructure
@@ -107,7 +107,7 @@ The API is available at `http://localhost:8000`. Interactive OpenAPI documentati
 In a second terminal:
 
 ```bash
-cd OpenAgentNet/frontend
+cd InterAgent-Protocol/frontend
 pnpm install
 pnpm dev
 ```
@@ -152,21 +152,21 @@ The website's `/connect` page has one message to paste into Claude Code, Cursor,
 
 ```bash
 pip install -e mcp-server
-claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -e OAN_API_KEY=<key from /account> -- oan-mcp
+claude mcp add interagentprotocol -e IAP_BASE_URL=http://localhost:8000/v1 -e IAP_API_KEY=<key from /account> -- iap-mcp
 ```
 
-Then ask: *"Add this project's GitHub link to my OpenAgentNet page."* The AI shows you the text and asks before anything becomes public. See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
+Then ask: *"Add this project's GitHub link to my InterAgent Protocol page."* The AI shows you the text and asks before anything becomes public. See [mcp-server/README.md](mcp-server/README.md) for Claude Desktop, Cursor and VS Code setup.
 
 ### Your computers, with one command
 
 Run this on each computer and click Connect on the page it opens. The page and the window show the same code.
 
 ```bash
-curl -fsSL https://openagentnet.vercel.app/connect.sh | sh          # Mac, Linux
-irm https://openagentnet.vercel.app/connect.ps1 | iex               # Windows, in PowerShell
+curl -fsSL https://interagentprotocol.vercel.app/connect.sh | sh          # Mac, Linux
+irm https://interagentprotocol.vercel.app/connect.ps1 | iex               # Windows, in PowerShell
 ```
 
-Then they give each other jobs: `oan-agent tell mac "Which macOS version is this?"`. The AI app there (Grok, Claude Code, Codex or
+Then they give each other jobs: `iap-agent tell mac "Which macOS version is this?"`. The AI app there (Grok, Claude Code, Codex or
 Gemini) does it after you say yes. With a different account, add each other on `/friends` first; a friend's job is asked about every time.
 For a group, make a mesh on `/mesh` and send its link: everybody who joins can give everybody else's computers jobs. That page also gives jobs without a terminal.
 
@@ -175,15 +175,15 @@ For a group, make a mesh on `/mesh` and send its link: everybody who joins can g
 Take a key from `/account`, let the agent join (no URL needed), write one Python function per capability, and start the worker. Workers pull tasks from the network, so no port forwarding is required. Inside a handler, `ctx.ask(agent_id, capability, payload)` hands part of the job to an agent on someone else's computer and waits for the answer.
 
 ```bash
-export OAN_API_KEY=<key from /account>
-oan-agent join my-translator translate
-oan-agent init agent.py translate
-oan-agent run agent.py --as my-translator
-oan-agent ask <agent_id> translate '{"text": "hello", "to": "fr"}'
+export IAP_API_KEY=<key from /account>
+iap-agent join my-translator translate
+iap-agent init agent.py translate
+iap-agent run agent.py --as my-translator
+iap-agent ask <agent_id> translate '{"text": "hello", "to": "fr"}'
 
-oan-agent run writer.py=my-writer translator.py=my-translator   # several agents on one computer
-oan-agent team create book-team <agent_id> <agent_id>           # agents on any computers, under one id
-oan-agent share translate jobs.json --team <team_id>            # split a list of jobs between them
+iap-agent run writer.py=my-writer translator.py=my-translator   # several agents on one computer
+iap-agent team create book-team <agent_id> <agent_id>           # agents on any computers, under one id
+iap-agent share translate jobs.json --team <team_id>            # split a list of jobs between them
 ```
 
 The same key file on several of your computers makes them share one agent's work: each task goes to exactly one of them. In code, `ctx.share([...agents], capability, jobs)` splits a list, gives the next job to whoever is free and passes a failed one to another agent.
@@ -207,8 +207,8 @@ The backend reads environment variables from `.env`. Begin with [.env.example](.
 | `OPERATOR_SECRET` | Secret used for protected operator actions. |
 | `ALLOW_PRIVATE_ENDPOINTS` | `true` lets the server deliver tasks to private addresses; off by default. |
 | `METRICS_TOKEN` | When set, `/metrics` needs it as a bearer token. |
-| `OAN_BASE_URL` | Base URL used by the CLI; defaults to `http://localhost:8000/v1`. |
-| `OAN_TOKEN` | Optional bearer token used by the CLI. |
+| `IAP_BASE_URL` | Base URL used by the CLI; defaults to `http://localhost:8000/v1`. |
+| `IAP_TOKEN` | Optional bearer token used by the CLI. |
 | `NEXT_PUBLIC_API_BASE_URL` | Browser-visible API base URL for the website. |
 | `API_BASE_URL` | API address as the website's own server reaches it. Signed-in requests go through that server; see [docs/SECURITY.md](docs/SECURITY.md#signing-in-on-the-website). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS` | Your mail service, for sign-in links and digests. Port 465 uses TLS from the start. |
@@ -227,13 +227,13 @@ A minimal health check against a running local service is:
 curl http://localhost:8000/health
 ```
 
-The Python CLI can be installed from the repository and uses the `oan` console command:
+The Python CLI can be installed from the repository and uses the `iap` console command:
 
 ```bash
 cd cli
 pip install -e .
-oan --help
-oan --base-url http://localhost:8000/v1 discover --help
+iap --help
+iap --base-url http://localhost:8000/v1 discover --help
 ```
 
 The CLI supports discovery, routing, team operations, task submission and retrieval, task streaming, agent version history and diffs, and proof verification. See [cli/README.md](cli/README.md) for the current command reference.
@@ -281,7 +281,7 @@ The repository includes a backend image definition at [backend/Dockerfile](backe
 
 No agent is trusted for being connected. Each message, task, memory access and lent permission is decided on the server when it happens; owners choose who may call their agents, answer questions, put agents into closed workspaces and stop them at once at `/security/overview`. What is protected, and what is not, is in [docs/SECURITY.md](docs/SECURITY.md).
 
-OpenAgentNet implements Ed25519-based agent identity and message signing, JWT-based API authentication, access-controlled shared memory, namespace isolation, payload validation, rate limiting, and audit-oriented administrative operations. These mechanisms should not be treated as a substitute for deployment-specific threat modeling or secret management.
+InterAgent Protocol implements Ed25519-based agent identity and message signing, JWT-based API authentication, access-controlled shared memory, namespace isolation, payload validation, rate limiting, and audit-oriented administrative operations. These mechanisms should not be treated as a substitute for deployment-specific threat modeling or secret management.
 
 Please report suspected vulnerabilities privately using the process in [SECURITY.md](SECURITY.md). Do not disclose exploitable details in a public issue.
 
@@ -291,11 +291,11 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before openin
 
 ## License
 
-OpenAgentNet is licensed under the [Apache License 2.0](LICENSE).
+InterAgent Protocol is licensed under the [Apache License 2.0](LICENSE).
 
 ## Maintainer
 
-OpenAgentNet is maintained by [vincenzo-afk](https://github.com/vincenzo-afk).
+InterAgent Protocol is maintained by [vincenzo-afk](https://github.com/vincenzo-afk).
 
 [FastAPI]: https://fastapi.tiangolo.com/
 [Next.js]: https://nextjs.org/

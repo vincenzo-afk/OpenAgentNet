@@ -15,10 +15,10 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from oan_mcp import worker
-from oan_mcp.identity import StoredAgent, private_key_pem
+from iap_mcp import worker
+from iap_mcp.identity import StoredAgent, private_key_pem
 
-BASE = "http://oan.test/v1"
+BASE = "http://iap.test/v1"
 
 
 class FakeNetwork:
@@ -186,14 +186,14 @@ def test_init_writes_runnable_agent_file(tmp_path):
 
 
 def test_key_file_from_the_website_is_imported(tmp_path, monkeypatch):
-    monkeypatch.setenv("OAN_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("IAP_HOME", str(tmp_path / "home"))
     key_file = tmp_path / "downloaded.json"
     agent_id = str(uuid.uuid4())
     key_file.write_text(
         json.dumps(
             {
                 "agent_id": agent_id,
-                "did": f"did:oan:{agent_id}",
+                "did": f"did:iap:{agent_id}",
                 "name": "web-agent",
                 "display_name": None,
                 "base_url": BASE,
@@ -211,7 +211,7 @@ def test_key_file_from_the_website_is_imported(tmp_path, monkeypatch):
 def test_search_command_prints_results(monkeypatch, capsys):
     import httpx
 
-    from oan_mcp import worker
+    from iap_mcp import worker
 
     def fake_get(url, params=None, timeout=None):
         assert url.endswith("/catalogue/resources") and params["q"] == "vector db"
@@ -285,21 +285,37 @@ def test_files_find_their_agents(tmp_path):
 
 
 def test_joining_uses_the_owners_key_and_keeps_the_agents_own(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("OAN_HOME", str(tmp_path))
-    monkeypatch.setenv("OAN_BASE_URL", "https://net.example/v1")
-    monkeypatch.delenv("OAN_API_KEY", raising=False)
-    with pytest.raises(SystemExit, match="OAN_API_KEY"):
+    monkeypatch.setenv("IAP_HOME", str(tmp_path))
+    monkeypatch.setenv("IAP_BASE_URL", "https://net.example/v1")
+    monkeypatch.delenv("IAP_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="IAP_API_KEY"):
         worker.main(["join", "My worker", "summarize"])
     seen = {}
 
     def post(url, json, headers, timeout):
         seen.update(url=url, headers=headers, identity=json["identity"])
-        return httpx.Response(201, json={"agent_id": "11111111-2222-3333-4444-555555555555", "did": "did:oan:x", "api_token": "t"}, request=httpx.Request("POST", url))
+        return httpx.Response(201, json={"agent_id": "11111111-2222-3333-4444-555555555555", "did": "did:iap:x", "api_token": "t"}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(worker.httpx, "post", post)
-    monkeypatch.setenv("OAN_API_KEY", "ak_secret")
+    monkeypatch.setenv("IAP_API_KEY", "ak_secret")
     worker.main(["join", "My worker", "summarize"])
     assert seen["url"] == "https://net.example/v1/agents/register" and seen["headers"] == {"Authorization": "Bearer ak_secret"}
     assert seen["identity"]["name"] == "my-worker" and seen["identity"]["endpoint"] == "inbox:"
     saved = (tmp_path / "agents" / "11111111-2222-3333-4444-555555555555.json").read_text(encoding="utf-8")
     assert "PRIVATE KEY" in saved and "ak_secret" not in saved + capsys.readouterr().out
+
+
+def test_keys_from_before_the_rename_are_taken_along(tmp_path, monkeypatch):
+    from iap_mcp.identity import KeyStore
+
+    monkeypatch.delenv("IAP_HOME", raising=False)
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    agent_id = "11111111-2222-3333-4444-555555555555"
+    old = tmp_path / ".openagentnet" / "agents"
+    old.mkdir(parents=True)
+    (old / f"{agent_id}.json").write_text(json.dumps({
+        "agent_id": agent_id, "did": f"did:oan:{agent_id}", "name": "mac", "display_name": "Mac",
+        "base_url": "https://openagentnet.vercel.app/v1", "private_key_pem": "x"}))
+    found = KeyStore().find(None, "https://interagentprotocol.vercel.app/v1")
+    assert found and found.agent_id == agent_id
+    assert (old / f"{agent_id}.json").exists()  # the running program may still read it

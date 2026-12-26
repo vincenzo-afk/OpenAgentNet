@@ -71,7 +71,7 @@ export default function NegotiationsPage() {
       <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
         <h1 className="text-xl font-semibold text-gray-800">
           <Link href="/dashboard" className="text-indigo-600 hover:underline">
-            OpenAgentNet
+            InterAgent Protocol
           </Link>{" "}
           — Negotiations
         </h1>

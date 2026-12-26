@@ -169,7 +169,7 @@ export function ClaimFlow() {
                 </li>
               ))}
             </ul>
-            <small className="s-muted">For a GitHub repository, commit <code>.well-known/openagentnet.txt</code> to the default branch.</small>
+            <small className="s-muted">For a GitHub repository, commit <code>.well-known/interagentprotocol.txt</code> to the default branch.</small>
           </li>
           <li>
             <button className="s-btn" onClick={verify} disabled={busy}>

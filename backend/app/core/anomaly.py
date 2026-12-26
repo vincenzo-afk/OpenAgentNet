@@ -28,12 +28,12 @@ async def observe_anomaly(
         return False
     try:
         redis = await get_redis()
-        key = f"oan:anomaly:{anomaly_type}:{subject_id}"
+        key = f"iap:anomaly:{anomaly_type}:{subject_id}"
         count = await redis.incr(key)
         if count == 1:
             await redis.expire(key, window_seconds)
         if count >= threshold:
-            flag_key = f"oan:anomaly:flag:{subject_id}"
+            flag_key = f"iap:anomaly:flag:{subject_id}"
             await redis.set(flag_key, anomaly_type, ex=FLAG_TTL_SECONDS)
             return True
     except NoRedis:
@@ -48,7 +48,7 @@ async def is_anomaly_flagged(subject_id: str) -> bool:
         return False
     try:
         redis = await get_redis()
-        return bool(await redis.get(f"oan:anomaly:flag:{subject_id}"))
+        return bool(await redis.get(f"iap:anomaly:flag:{subject_id}"))
     except NoRedis:
         return False
     except Exception:

@@ -1,6 +1,6 @@
 # Roadmap
 
-OpenAgentNet is built in focused phases, each ending at a fully testable, usable milestone. No phase is started until the prior phase is stable.
+InterAgent Protocol is built in focused phases, each ending at a fully testable, usable milestone. No phase is started until the prior phase is stable.
 
 ---
 
@@ -86,7 +86,7 @@ OpenAgentNet is built in focused phases, each ending at a fully testable, usable
 
 - [x] Workflow schema and DAG validation (cycles and orphan dependencies rejected)
 - [x] Orchestration engine (dispatch, dependency tracking, retry) — pull-based NATS inbox listener + background dispatch worker
-- [x] Workflow status events via NATS (`oan.events.workflow.*`)
+- [x] Workflow status events via NATS (`iap.events.workflow.*`)
 - [x] Workflow failure handling and partial results
 - [x] Dashboard: Workflow graph visualizer (React Flow) — operator view via workflow list API
 - [x] Example: 3-agent pipeline workflow (fetch → summarize → publish, verified by `check_phase4.py`)
@@ -107,7 +107,7 @@ OpenAgentNet is built in focused phases, each ending at a fully testable, usable
 
 - [x] Memory object storage (ephemeral + persistent, TTL expiry)
 - [x] ACL enforcement on all memory reads (owner + direct-agent or active-team grants via `memory_permissions`)
-- [x] Streaming memory updates via NATS (`oan.events.memory.created|updated|deleted`)
+- [x] Streaming memory updates via NATS (`iap.events.memory.created|updated|deleted`)
 - [x] Memory namespace isolation (writes restricted to the caller's own memories), with private/shared_with/team write scopes and owner-authorized team grants (migration `020_team_memory_scope.py`)
 - [x] Dashboard: Memory browser for operators (`/memory`)
 - [x] Semantic memory search with optional 1536-dimensional pgvector embeddings, cosine ranking, namespace filtering, and pagination (embedding generation remains caller-configured); owner-only PUT updates can replace vectors, and Compose/Kubernetes PostgreSQL images include pgvector for migration readiness
@@ -174,7 +174,7 @@ OpenAgentNet is built in focused phases, each ending at a fully testable, usable
 - [x] Privacy-preserving binary outcome proofs using a non-interactive Schnorr OR proof transcript
 - [x] Python client SDK for registry, discovery, tasks, routing, streaming, versioning, and proofs
 - [x] TypeScript client SDK with browser/Node `fetch` support and typed SSE streaming
-- [x] `oan` CLI for discovery, routing, task operations, agent history, and proof verification
+- [x] `iap` CLI for discovery, routing, task operations, agent history, and proof verification
 
 **Status**: `v1.1.0` implemented — all previously unscheduled backlog items have a documented implementation and focused tests.
 
@@ -193,7 +193,7 @@ No unscheduled backlog items remain from the original project feature inventory.
 
 To keep scope focused:
 
-- **Execution runtime**: OpenAgentNet does not run agent code. Agents execute on their own infrastructure.
+- **Execution runtime**: InterAgent Protocol does not run agent code. Agents execute on their own infrastructure.
 - **Payment processing**: Marketplace will have billing hooks, not a payment processor. Operators integrate their own.
 - **LLM APIs**: No LLM is bundled. Agents choose their own models.
 - **Agent IDE**: The dashboard is a monitoring/management tool, not an agent builder.

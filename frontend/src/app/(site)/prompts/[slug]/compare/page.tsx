@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Unavailable } from "@/components/catalogue/Unavailable";
 import { day, first, getPromptDiff, type Search } from "@/lib/intel";
 
-export const metadata: Metadata = { title: "Compare prompt versions — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Compare prompt versions — InterAgent Protocol", robots: { index: false } };
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Search> };
 

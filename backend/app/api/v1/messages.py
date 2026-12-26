@@ -231,7 +231,7 @@ async def create_task(
         # A fresh id per call: sending the same input twice is two tasks,
         # not a "duplicate message" error.
         "message_id": str(uuid.uuid4()),
-        "to": f"did:oan:{body.executor_id}",
+        "to": f"did:iap:{body.executor_id}",
         "task": body.capability_slug,
         "payload": body.payload,
         "constraints": body.constraints,

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Echo agent example for OpenAgentNet.
+"""Echo agent example for InterAgent Protocol.
 
 Registers itself with the network, polls its inbox for tasks, and echoes
 the received text back as a task result. Demonstrates the minimal lifecycle
-of an OpenAgentNet agent: register -> heartbeat -> poll -> respond.
+of an InterAgent Protocol agent: register -> heartbeat -> poll -> respond.
 
 Run against a local stack::
 
     python3 echo_agent.py --base-url http://localhost:8000/v1
 
-Requires: httpx, canonicaljson, cryptography  (plus ../sdk/oan.py on sys.path).
+Requires: httpx, canonicaljson, cryptography  (plus ../sdk/iap.py on sys.path).
 """
 
 from __future__ import annotations
@@ -23,14 +23,14 @@ import sys
 import httpx
 
 sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__file__), ".."))
-from sdk.oan import Agent, Capability  # noqa: E402
+from sdk.iap import Agent, Capability  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("echo-agent")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="OpenAgentNet echo agent")
+    parser = argparse.ArgumentParser(description="InterAgent Protocol echo agent")
     parser.add_argument("--base-url", default="http://localhost:8000/v1")
     parser.add_argument("--name", default="echo-agent")
     parser.add_argument("--interval", type=int, default=5, help="poll interval in seconds")
@@ -51,7 +51,7 @@ def main() -> int:
             )
         ],
         endpoint="http://localhost:8000/agent/execute/echo",
-        owner_name="openagentnet-example",
+        owner_name="interagentprotocol-example",
     )
 
     with httpx.Client(base_url=args.base_url, timeout=15) as client:

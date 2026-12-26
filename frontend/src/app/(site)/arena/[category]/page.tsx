@@ -13,8 +13,8 @@ type Props = { params: Promise<{ category: string }>; searchParams: Promise<Sear
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category } = await params;
   const r = await getRanking(category, {});
-  if (!r) return { title: "Not found — OpenAgentNet" };
-  return { title: `Best AI models: ${r.category.name} — OpenAgentNet`, description: `${r.category.about} ${r.method}`, alternates: { canonical: `/arena/${category}` } };
+  if (!r) return { title: "Not found — InterAgent Protocol" };
+  return { title: `Best AI models: ${r.category.name} — InterAgent Protocol`, description: `${r.category.about} ${r.method}`, alternates: { canonical: `/arena/${category}` } };
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {

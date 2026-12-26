@@ -10,8 +10,8 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPrompt((await params).slug);
-  if (!p) return { title: "Prompt — OpenAgentNet", robots: { index: false } };
-  return { title: `${p.title} — prompt — OpenAgentNet`, description: p.description, alternates: { canonical: `/prompts/${p.slug}` } };
+  if (!p) return { title: "Prompt — InterAgent Protocol", robots: { index: false } };
+  return { title: `${p.title} — prompt — InterAgent Protocol`, description: p.description, alternates: { canonical: `/prompts/${p.slug}` } };
 }
 
 export default async function PromptPage({ params }: Props) {

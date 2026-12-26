@@ -67,7 +67,7 @@ async def client(redis):
 
 
 def auth(agent_id=ME, scopes=("agent:all",)):
-    token = create_access_token(f"did:oan:{agent_id}", list(scopes), {"agent_id": agent_id})
+    token = create_access_token(f"did:iap:{agent_id}", list(scopes), {"agent_id": agent_id})
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -99,7 +99,7 @@ async def test_heartbeat_is_only_for_oneself(client, monkeypatch):
     monkeypatch.setattr(agents.messaging_service, "send_heartbeat", returns({"status": "ok"}, calls))
     assert (await client.post(f"/v1/agents/{OTHER}/heartbeat", headers=auth())).status_code == 403
     assert (await client.post(f"/v1/agents/{ME}/heartbeat", headers=auth())).status_code == 200
-    assert (await client.post(f"/v1/agents/did:oan:{ME}/heartbeat", headers=auth())).status_code == 200
+    assert (await client.post(f"/v1/agents/did:iap:{ME}/heartbeat", headers=auth())).status_code == 200
     assert (await client.post(f"/v1/agents/{OTHER}/heartbeat", headers=auth(scopes=["admin"]))).status_code == 200
     assert len(calls) == 3
 
@@ -127,7 +127,7 @@ async def test_a_partial_id_finds_nobody():
 # --------------------------------------------------------------------- tokens
 @pytest.mark.asyncio
 async def test_a_refresh_token_is_not_an_access_token(client):
-    resp = await client.get("/v1/agents/me", headers={"Authorization": f"Bearer {create_refresh_token(f'did:oan:{ME}')}"})
+    resp = await client.get("/v1/agents/me", headers={"Authorization": f"Bearer {create_refresh_token(f'did:iap:{ME}')}"})
     assert resp.status_code == 401
 
 
@@ -146,8 +146,8 @@ async def test_key_rotation_ends_tokens_issued_before_it(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_refresh_is_refused_for_suspended_and_voided(client, monkeypatch):
-    body = {"refresh_token": create_refresh_token(f"did:oan:{ME}")}
-    agent = {"agent_id": ME, "did": f"did:oan:{ME}", "status": "active"}
+    body = {"refresh_token": create_refresh_token(f"did:iap:{ME}")}
+    agent = {"agent_id": ME, "did": f"did:iap:{ME}", "status": "active"}
     monkeypatch.setattr(common.registry_service, "get_agent", returns(agent))
     assert (await client.post("/v1/auth/refresh", json=body)).status_code == 200
     monkeypatch.setattr(common.registry_service, "get_agent", returns({**agent, "status": "suspended"}))

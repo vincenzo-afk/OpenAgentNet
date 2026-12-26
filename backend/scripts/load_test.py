@@ -132,7 +132,7 @@ def evaluate_thresholds(
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="OpenAgentNet asynchronous API load test")
+    parser = argparse.ArgumentParser(description="InterAgent Protocol asynchronous API load test")
     parser.add_argument("--base-url", default="http://localhost:8000")
     parser.add_argument("--path", default="/v1/health")
     parser.add_argument("--requests", type=int, default=10_000)

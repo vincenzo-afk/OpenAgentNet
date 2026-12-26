@@ -228,8 +228,8 @@ from app.core.security import decode_token  # noqa: E402
 @pytest.mark.asyncio
 async def test_claim_flow(monkeypatch):
     r = _resource(slug="acme", website_url="https://acme.example/docs", repo_url="https://github.com/acme/tool")
-    assert claims.proof_urls(r) == ["https://acme.example/.well-known/openagentnet.txt",
-                                    "https://raw.githubusercontent.com/acme/tool/HEAD/.well-known/openagentnet.txt"]
+    assert claims.proof_urls(r) == ["https://acme.example/.well-known/interagentprotocol.txt",
+                                    "https://raw.githubusercontent.com/acme/tool/HEAD/.well-known/interagentprotocol.txt"]
     sub, code = claims.new_claim(r, None)
     sub.id = uuid.uuid4()
     assert code not in str(sub.payload)  # only the hash is stored
@@ -246,7 +246,7 @@ async def test_claim_flow(monkeypatch):
         return httpx.Response(404)
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    assert await claims.verify(r, sub, "oan-claim-wrong", client) is None
+    assert await claims.verify(r, sub, "iap-claim-wrong", client) is None
     assert await claims.verify(r, sub, code, client) is None  # code not published yet
     served["body"] = code + "\n"
     result = await claims.verify(r, sub, code, client)
@@ -258,9 +258,9 @@ async def test_claim_flow(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_claim_never_fetches_private_or_plain_http():
-    assert await claims.fetch_proof("https://127.0.0.1/.well-known/openagentnet.txt") is None
-    assert await claims.fetch_proof("https://localhost/.well-known/openagentnet.txt") is None
-    assert await claims.fetch_proof("http://example.com/.well-known/openagentnet.txt") is None
+    assert await claims.fetch_proof("https://127.0.0.1/.well-known/interagentprotocol.txt") is None
+    assert await claims.fetch_proof("https://localhost/.well-known/interagentprotocol.txt") is None
+    assert await claims.fetch_proof("http://example.com/.well-known/interagentprotocol.txt") is None
 
 
 @pytest.mark.asyncio

@@ -16,7 +16,7 @@ import { Sorry } from "@/components/catalogue/Unavailable";
 import { TOPICS, topicName } from "@/lib/plain";
 
 export const metadata: Metadata = {
-  title: "Find AI for what you want to do — OpenAgentNet",
+  title: "Find AI for what you want to do — InterAgent Protocol",
   description:
     "Search AI models, agents, MCP servers, tools, skills, workflows, coding agents, frameworks and infrastructure in one catalogue, with links to every official source.",
   alternates: { canonical: "/explore", types: { "application/atom+xml": "/feed.xml" } },

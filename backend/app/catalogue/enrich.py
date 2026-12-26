@@ -152,7 +152,7 @@ async def _record(db: AsyncSession, resource: CatalogueResource, source: str, so
 def parse_model_index(card: dict[str, Any] | None, cap: int = 40) -> list[dict[str, Any]]:
     """Benchmark results a publisher reports in a Hugging Face model card (``model-index``).
 
-    These are the publisher's own numbers. OpenAgentNet never runs evaluations; the
+    These are the publisher's own numbers. InterAgent Protocol never runs evaluations; the
     ``verified`` flag is Hugging Face's, copied as-is.
     """
     out: list[dict[str, Any]] = []

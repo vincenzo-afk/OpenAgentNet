@@ -8,8 +8,8 @@ used across every foreign key), the deterministic identity is encoded as a
 **UUIDv5 derived from the base58(sha256(public_key))[:24] digest**:
 
     digest  = base58(sha256(public_key_bytes))[:24]   # 24-char base58
-    agent_id = UUIDv5(NAMESPACE_OAN, f"did:oan:{digest}")
-    did     = f"did:oan:{agent_id}"
+    agent_id = UUIDv5(NAMESPACE, f"did:oan:{digest}")   # the old prefix is part of the sum: changing it changes every id
+    did     = f"did:iap:{agent_id}"
 
 Consequences:
 - Two registries independently derive the SAME id and DID for the same key
@@ -28,7 +28,7 @@ from typing import Union
 
 import base58
 
-NAMESPACE_OAN = uuid.UUID("8f3b2c1d-9e4a-4f6b-8d2e-1a7c5b9f3e0d")
+NAMESPACE = uuid.UUID("8f3b2c1d-9e4a-4f6b-8d2e-1a7c5b9f3e0d")
 
 Ident = Union[str, uuid.UUID]
 
@@ -41,7 +41,7 @@ def public_key_digest(public_key_bytes: bytes) -> str:
 
 def derive_agent_id(digest: str) -> uuid.UUID:
     """Derive a deterministic UUIDv5 from the base58 digest."""
-    return uuid.uuid5(NAMESPACE_OAN, f"did:oan:{digest}")
+    return uuid.uuid5(NAMESPACE, f"did:oan:{digest}")  # from before the project was renamed; never change it
 
 
 def derive_agent_id_from_bytes(public_key_bytes: bytes) -> uuid.UUID:
@@ -49,7 +49,7 @@ def derive_agent_id_from_bytes(public_key_bytes: bytes) -> uuid.UUID:
 
 
 def build_did(agent_id: uuid.UUID | str) -> str:
-    return f"did:oan:{agent_id}"
+    return f"did:iap:{agent_id}"
 
 
 def parse_agent_id(value: str | None) -> uuid.UUID | None:
@@ -58,14 +58,14 @@ def parse_agent_id(value: str | None) -> uuid.UUID | None:
     Accepted forms:
     - UUID string               -> parsed directly
     - 24-char base58 digest     -> deterministic UUIDv5
-    - did:oan:<uuid|digest>     -> strip prefix then resolve
+    - did:iap:<uuid|digest>     -> strip prefix then resolve (did:oan: from before the rename too)
     """
     if not value:
         return None
     if isinstance(value, uuid.UUID):
         return value
     raw = value.strip()
-    if raw.startswith("did:oan:"):
+    if raw.startswith(("did:iap:", "did:oan:")):
         raw = raw[8:]
     # Try direct UUID parse first (covers both forms)
     try:

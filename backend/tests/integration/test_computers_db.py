@@ -16,9 +16,9 @@ from app.security import engine
 from tests.integration.test_catalogue_filters import db  # noqa: F401 - the fixture
 from tests.people import as_person, as_their_ai, clerk_knows_everyone
 
-spec = importlib.util.spec_from_file_location("oan_identity", Path(__file__).parents[3] / "mcp-server/oan_mcp/identity.py")
+spec = importlib.util.spec_from_file_location("iap_identity", Path(__file__).parents[3] / "mcp-server/iap_mcp/identity.py")
 program = importlib.util.module_from_spec(spec)
-__import__("sys").modules["oan_identity"] = program
+__import__("sys").modules["iap_identity"] = program
 spec.loader.exec_module(program)
 
 

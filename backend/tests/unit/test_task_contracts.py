@@ -96,7 +96,7 @@ async def test_contract_backed_task_is_validated_and_bound(monkeypatch):
         negotiation_id=uuid.uuid4(),
     )
     recipient = SimpleNamespace(id=target_id, endpoint="https://target.example/task")
-    sender = SimpleNamespace(id=requester_id, did="did:oan:sender", public_key="unused")
+    sender = SimpleNamespace(id=requester_id, did="did:iap:sender", public_key="unused")
     db = _DB(_Result(None), _Result(recipient), _Result(sender), _Result(contract))
 
     async def audit(*_args, **_kwargs):

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { UpdatesView } from "@/components/intel/UpdatesView";
 import { YouTabs } from "@/components/intel/YouTabs";
 
-export const metadata: Metadata = { title: "Updates — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Updates — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

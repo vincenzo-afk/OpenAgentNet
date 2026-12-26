@@ -139,8 +139,8 @@ def main() -> None:
     client = requests.Session()
 
     # 1. Start the fake agent HTTP server (skipped if an external fake server
-    #    is already bound to 9444 via OAN_SKIP_SERVER=1)
-    if os.environ.get("OAN_SKIP_SERVER") != "1":
+    #    is already bound to 9444 via IAP_SKIP_SERVER=1)
+    if os.environ.get("IAP_SKIP_SERVER") != "1":
         server = ThreadingHTTPServer(("localhost", 9444), FakeAgentHandler)
         server.socket.listen(256)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -151,9 +151,9 @@ def main() -> None:
     FAKE_AGENT_ID, FAKE_AGENT_TOKEN = register_fake_agent(client)
     check("fake agent registration", True, FAKE_AGENT_ID[:8])
 
-    # Expose the API token so an external long-lived fake server (OAN_SKIP_SERVER=1)
+    # Expose the API token so an external long-lived fake server (IAP_SKIP_SERVER=1)
     # can auto-report task results back to the platform.
-    write_private("/tmp/oan_fake_token", FAKE_AGENT_TOKEN)
+    write_private("/tmp/iap_fake_token", FAKE_AGENT_TOKEN)
 
     # Heartbeat the fake agent so it is considered active for host resolution
     hb = client.post(
@@ -258,7 +258,7 @@ def main() -> None:
             except Exception:
                 alive = False
             if not alive and not fake_server_down_reported:
-                if os.environ.get("OAN_SKIP_SERVER") != "1":
+                if os.environ.get("IAP_SKIP_SERVER") != "1":
                     print("[WARN] fake agent server on 9444 is DOWN", flush=True)
                 fake_server_down_reported = True
             resp = client.get(f"{BASE}/workflows/{wf_id}", headers=owner_auth)
@@ -316,7 +316,7 @@ def main() -> None:
     resp = client.get(f"{BASE}/workflows?limit=10", headers=owner_auth)
     check("workflow list", resp.status_code == 200, f"total={resp.json().get('total')}")
 
-    # 9. Workflow NATS events published — replay the OAN_EVENTS stream and
+    # 9. Workflow NATS events published — replay the IAP_EVENTS stream and
     # count workflow-related messages that were published during this run.
     try:
         import asyncio
@@ -326,16 +326,16 @@ def main() -> None:
             nc = _NATSClient()
             await nc.connect("nats://localhost:4222", connect_timeout=5)
             js = nc.jetstream()
-            info = await js.stream_info("OAN_EVENTS")
+            info = await js.stream_info("IAP_EVENTS")
             total = info.state.messages
             if total == 0:
                 await nc.close()
                 return 0
             # Attach an ephemeral consumer and pull a batch for replay.
             pull = await js.pull_subscribe(
-                "oan.events.>",
+                "iap.events.>",
                 "eph-check-phase4",
-                stream="OAN_EVENTS",
+                stream="IAP_EVENTS",
             )
             batch = await pull.fetch(min(total, 50), timeout=5)
             count = sum(

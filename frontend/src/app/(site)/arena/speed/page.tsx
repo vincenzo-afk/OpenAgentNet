@@ -6,7 +6,7 @@ import { getSpeed } from "@/lib/arena";
 import { first, pages, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "How fast AI models run — OpenAgentNet",
+  title: "How fast AI models run — InterAgent Protocol",
   description: "Measured speed of open AI models on named graphics cards, one card at a time.",
   alternates: { canonical: "/arena/speed" },
 };

@@ -3,7 +3,7 @@
 Each module keeps its own schema but links back to the universal catalogue
 (``catalogue_resources``) by slug or foreign key. Dates are never merged: a
 row keeps the source's publication/release date separately from the date
-OpenAgentNet discovered it and the date it was last checked.
+InterAgent Protocol discovered it and the date it was last checked.
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ class Prompt(Base):
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     variables: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     output_format: Mapped[str | None] = mapped_column(Text)
-    # What the author says it was written for. Not a compatibility claim by OpenAgentNet.
+    # What the author says it was written for. Not a compatibility claim by InterAgent Protocol.
     stated_models: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     language: Mapped[str] = mapped_column(Text, nullable=False, default="en")
     complexity: Mapped[str] = mapped_column(Text, nullable=False, default="basic")

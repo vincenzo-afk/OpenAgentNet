@@ -16,8 +16,8 @@ export function usePerson() {
   }, []);
   useEffect(() => {
     look();
-    window.addEventListener("oan-session", look);
-    return () => window.removeEventListener("oan-session", look);
+    window.addEventListener("iap-session", look);
+    return () => window.removeEventListener("iap-session", look);
   }, [look]);
   return { user, error, again: look };
 }

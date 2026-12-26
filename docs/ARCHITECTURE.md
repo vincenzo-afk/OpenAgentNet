@@ -1,6 +1,6 @@
 # Architecture
 
-OpenAgentNet is composed of loosely coupled services that together form a complete agent cooperation infrastructure. Each service has a clear responsibility boundary and communicates via defined interfaces.
+InterAgent Protocol is composed of loosely coupled services that together form a complete agent cooperation infrastructure. Each service has a clear responsibility boundary and communicates via defined interfaces.
 
 ---
 
@@ -9,7 +9,7 @@ OpenAgentNet is composed of loosely coupled services that together form a comple
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                        Client Agents                                │
-│         (any agent that speaks the OpenAgentNet protocol)           │
+│         (any agent that speaks the InterAgent Protocol protocol)           │
 └──────────────────────────────┬──────────────────────────────────────┘
                                │ HTTPS / NATS
 ┌──────────────────────────────▼──────────────────────────────────────┐
@@ -262,10 +262,10 @@ docker compose: postgres + redis + nats + api + frontend
 ### Production (Kubernetes-ready)
 
 ```
-Deployment: openagentnet-api (3 replicas)
-Deployment: openagentnet-discovery (2 replicas)
-Deployment: openagentnet-messaging (stateless, connects to NATS cluster)
-Deployment: openagentnet-trust (2 replicas)
+Deployment: interagentprotocol-api (3 replicas)
+Deployment: interagentprotocol-discovery (2 replicas)
+Deployment: interagentprotocol-messaging (stateless, connects to NATS cluster)
+Deployment: interagentprotocol-trust (2 replicas)
 StatefulSet: nats (3-node JetStream cluster)
 StatefulSet: postgres (primary + replica, or managed RDS)
 Deployment: redis (or managed ElastiCache)

@@ -90,7 +90,7 @@ export function FilterBones() {
 }
 
 /** For moves made by code (a search, a form), which leave no link click to notice. */
-export const announceMove = () => window.dispatchEvent(new Event("oan-move"));
+export const announceMove = () => window.dispatchEvent(new Event("iap-move"));
 
 function Watch() {
   const path = usePathname();
@@ -108,10 +108,10 @@ function Watch() {
       if (to.pathname + to.search !== location.pathname + location.search) start();
     };
     document.addEventListener("click", onClick);
-    window.addEventListener("oan-move", start);
+    window.addEventListener("iap-move", start);
     return () => {
       document.removeEventListener("click", onClick);
-      window.removeEventListener("oan-move", start);
+      window.removeEventListener("iap-move", start);
     };
   }, []);
   // A move that was stopped, or went to the same place, must not leave the sign on.

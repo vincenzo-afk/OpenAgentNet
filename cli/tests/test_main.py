@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from oan.main import _payload, build_parser, run
+from iap.main import _payload, build_parser, run
 
 
 def test_parser_supports_nested_task_commands() -> None:
@@ -47,7 +47,7 @@ def test_route_command_prints_selected_agent(monkeypatch, capsys) -> None:
             assert limit == 2
             return {"selected_agent_id": "agent-1"}
 
-    monkeypatch.setattr("oan.main.OpenAgentNetClient", FakeClient)
+    monkeypatch.setattr("iap.main.InterAgentProtocolClient", FakeClient)
     args = build_parser().parse_args([
         "--base-url", "https://example.test/v1",
         "route", "summarize", "--capability", "summarization", "--region", "eu", "--limit", "2",
@@ -72,7 +72,7 @@ def test_security_commands(monkeypatch, capsys) -> None:
         def __getattr__(self, name):
             return lambda *a, **k: calls.append((name, a, k)) or {"ok": name}
 
-    monkeypatch.setattr("oan.main.OpenAgentNetClient", FakeClient)
+    monkeypatch.setattr("iap.main.InterAgentProtocolClient", FakeClient)
     for line in (["me"], ["check", "hello"], ["tool", "file.write", '{"path":"x"}', "--task-id", "t"], ["lend", "b", "sum", "--target", "x", "--hours", "2"],
                  ["lent"], ["take-back", "d1"]):
         assert run(build_parser().parse_args(["security", *line])) == 0

@@ -64,7 +64,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="OpenAgentNet",
+    title="InterAgent Protocol",
     description="The protocol and infrastructure layer for AI agent networks",
     version="0.1.0",
     docs_url="/docs",
@@ -145,7 +145,7 @@ async def metrics_endpoint(request: Request):
 @app.get("/")
 async def root():
     return {
-        "name": "OpenAgentNet",
+        "name": "InterAgent Protocol",
         "version": "0.1.0",
         "docs": "/docs",
         "api": "/v1",

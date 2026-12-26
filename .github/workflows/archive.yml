@@ -42,7 +42,7 @@ jobs:
       - run: python -m pytest tests/unit/test_archive.py -q
         working-directory: backend
         env:
-          OAN_BUILT_ARCHIVE: ${{ github.workspace }}/backend/archive.db
+          IAP_BUILT_ARCHIVE: ${{ github.workspace }}/backend/archive.db
       - run: gzip -9 -k archive.db && ls -l archive.db archive.db.gz
         working-directory: backend
       - run: gh release upload archive backend/archive.db.gz backend/known.bin.gz backend/built.json backend/projects.jsonl.gz --clobber

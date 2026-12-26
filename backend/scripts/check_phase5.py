@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenAgentNet Phase 5 (Shared Memory) verification.
+"""InterAgent Protocol Phase 5 (Shared Memory) verification.
 
 Checks:
  1. Owner writes a memory object and can read it back
@@ -93,7 +93,7 @@ def main() -> int:
             json={
                 "namespace": ns,
                 "key": "shared-context",
-                "data": {"query": "summarize protocol draft", "context": "OAN v0.1"},
+                "data": {"query": "summarize protocol draft", "context": "IAP v0.1"},
                 "permissions": [{"grantee_agent_id": grantee_id, "permission": "read"}],
             },
             timeout=20,
@@ -143,7 +143,7 @@ def main() -> int:
             json={
                 "namespace": ns,
                 "key": "shared-context",
-                "data": {"query": "summarize protocol draft v2", "context": "OAN v0.1"},
+                "data": {"query": "summarize protocol draft v2", "context": "IAP v0.1"},
             },
             timeout=20,
         )
@@ -197,7 +197,7 @@ def main() -> int:
 
         # 9. NATS memory events: capture events emitted during this run via a
         #    push subscription (stream replay is unreliable because prior
-        #    verification runs ack messages out of the OAN_EVENTS stream).
+        #    verification runs ack messages out of the IAP_EVENTS stream).
         try:
             import asyncio
 
@@ -215,9 +215,9 @@ def main() -> int:
                 from nats.js.api import ConsumerConfig, DeliverPolicy
 
                 pull = await js.pull_subscribe(
-                    "oan.events.memory.>",
+                    "iap.events.memory.>",
                     None,  # ephemeral
-                    stream="OAN_EVENTS",
+                    stream="IAP_EVENTS",
                     config=ConsumerConfig(deliver_policy=DeliverPolicy.LAST),
                 )
                 await nc.flush(timeout=3)
@@ -249,9 +249,9 @@ def main() -> int:
                         total_fetched += len(batch)
                         for m in batch:
                             if (
-                                m.subject.startswith("oan.events.memory.created")
-                                or m.subject.startswith("oan.events.memory.updated")
-                                or m.subject.startswith("oan.events.memory.deleted")
+                                m.subject.startswith("iap.events.memory.created")
+                                or m.subject.startswith("iap.events.memory.updated")
+                                or m.subject.startswith("iap.events.memory.deleted")
                             ):
                                 events += 1
                             try:

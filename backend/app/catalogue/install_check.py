@@ -84,9 +84,9 @@ async def test_npm(name: str) -> tuple[bool, str]:
     npm = shutil.which("npm")
     if not npm:
         raise RuntimeError("npm is not installed on this server")
-    with tempfile.TemporaryDirectory(prefix="oan-npm-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="iap-npm-") as tmp:
         with open(f"{tmp}/package.json", "w", encoding="utf-8") as fh:
-            fh.write('{"name":"oan-install-check","version":"0.0.0","private":true}')
+            fh.write('{"name":"iap-install-check","version":"0.0.0","private":true}')
         code, _, err = await _run([npm, "install", "--package-lock-only", "--ignore-scripts", "--no-audit",
                                    "--no-fund", "--loglevel=error", name], cwd=tmp)
         if code != 0:

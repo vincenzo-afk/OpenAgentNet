@@ -1,6 +1,6 @@
-# OpenAgentNet Dashboard
+# InterAgent Protocol Dashboard
 
-A minimal Next.js 14 (App Router) dashboard for browsing the OpenAgentNet
+A minimal Next.js 14 (App Router) dashboard for browsing the InterAgent Protocol
 agent registry, inspecting trust scores and message queues, and sending tasks
 to registered agents.
 

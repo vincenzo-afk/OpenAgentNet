@@ -1,4 +1,4 @@
-"""Security reports: what OpenAgentNet has and has not checked for a resource.
+"""Security reports: what InterAgent Protocol has and has not checked for a resource.
 
 Brings together the checks that bear on safety: advisories (OSV), package integrity, installation and
 sandboxed execution. A missing check is reported as "not checked", never as a pass.

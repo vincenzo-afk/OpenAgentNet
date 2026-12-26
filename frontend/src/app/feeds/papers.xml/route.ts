@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     if (resp.status === 400) return new Response("Unknown topic", { status: 404 });
     if (!resp.ok) throw new Error();
     const data = await resp.json();
-    return atom(`${SITE_URL}/feeds/papers.xml?${params}`, "OpenAgentNet: new AI papers", `${SITE_URL}/research`,
+    return atom(`${SITE_URL}/feeds/papers.xml?${params}`, "InterAgent Protocol: new AI papers", `${SITE_URL}/research`,
       data.items.map((p: { slug: string; title: string; published_at: string; abstract: string }) => ({
         id: `${SITE_URL}/research/${p.slug}`,
         title: p.title,

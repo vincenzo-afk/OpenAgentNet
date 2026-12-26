@@ -44,7 +44,7 @@ def run(argv: list[str], *, seconds: float = 60, **options: object) -> int:
     engine = shutil.which("docker") or shutil.which("podman")
     if engine is None:
         raise NoContainers("Docker or Podman is needed, and neither is installed. Nothing was run")
-    name = f"oan-{uuid.uuid4().hex[:12]}"
+    name = f"iap-{uuid.uuid4().hex[:12]}"
     # The client's own surroundings stay outside: a container only gets variables that are named, and none is.
     try:
         return subprocess.run(command(engine, argv, name=name, **options), timeout=seconds, stdin=subprocess.DEVNULL, env=dict(os.environ)).returncode  # type: ignore[arg-type]

@@ -3,15 +3,16 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "oan-cli"
+name = "iap-cli"
 version = "0.1.0"
-description = "OpenAgentNet command-line client"
+description = "InterAgent Protocol command-line client"
 requires-python = ">=3.11"
-dependencies = ["openagentnet>=0.1.0"]
+dependencies = ["interagentprotocol>=0.1.0"]
 license = {text = "Apache-2.0"}
 
 [project.scripts]
-oan = "oan.main:main"
+iap = "iap.main:main"
+oan = "iap.main:main"  # the name from before the project was renamed
 
 [tool.setuptools.packages.find]
 where = ["."]

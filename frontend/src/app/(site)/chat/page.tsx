@@ -4,7 +4,7 @@ import { YouTabs } from "@/components/intel/YouTabs";
 import { MessagesView } from "@/components/profiles/Messages";
 import { Loader } from "@/components/site/Loader";
 
-export const metadata: Metadata = { title: "Messages — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Messages — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

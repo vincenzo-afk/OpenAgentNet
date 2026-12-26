@@ -416,7 +416,7 @@ class OrchestrationService:
         logger.info("Executing workflow step %s", node_def["id"])
         messaging = MessagingService()
         envelope = {
-            "to": f"did:oan:{host_id}",
+            "to": f"did:iap:{host_id}",
             "task": node_def["agent_capability"],
             "payload": payload,
             "constraints": node_def.get("constraints", {}),

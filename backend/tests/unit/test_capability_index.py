@@ -63,6 +63,6 @@ async def test_update_and_remove_agent_index(monkeypatch) -> None:
     agent_id = uuid.uuid4()
     await capability_index.sync_agent(agent_id, [{"name": "summarize"}], trust_score=0.5)
     await capability_index.update_agent_score(agent_id, 0.95)
-    assert redis.sorted_sets["oan:capability:summarize"][str(agent_id)] == 0.95
+    assert redis.sorted_sets["iap:capability:summarize"][str(agent_id)] == 0.95
     await capability_index.remove_agent(agent_id)
-    assert str(agent_id) not in redis.sorted_sets["oan:capability:summarize"]
+    assert str(agent_id) not in redis.sorted_sets["iap:capability:summarize"]

@@ -8,7 +8,7 @@ import { compareHref, compareModels, getModels, money } from "@/lib/arena";
 import { day, first, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "Compare AI models — OpenAgentNet",
+  title: "Compare AI models — InterAgent Protocol",
   description: "Put up to six AI models side by side: the same tests, the same source, with price, size and margin of error.",
   alternates: { canonical: "/compare/models" },
 };

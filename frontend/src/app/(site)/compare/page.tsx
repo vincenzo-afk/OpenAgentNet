@@ -4,7 +4,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { cell, compareResources, type Params } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
-  title: "Compare AI resources — OpenAgentNet",
+  title: "Compare AI resources — InterAgent Protocol",
   description: "Compare models, agents, tools and more side by side: licence, pricing, maintenance and specs.",
   robots: { index: false, follow: true },
 };

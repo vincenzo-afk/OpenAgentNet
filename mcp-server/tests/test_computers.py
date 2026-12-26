@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from oan_mcp import computers
-from oan_mcp.worker import Decline
+from iap_mcp import computers
+from iap_mcp.worker import Decline
 
 
 def _browser(change=None, seen=None):
@@ -27,7 +27,7 @@ def _browser(change=None, seen=None):
             assert httpx.get(here, params={"state": "wrong", "pass": "stolen"}).status_code == 400
             assert httpx.get(here + "favicon.ico").status_code == 400
             done = httpx.get(here, params={"state": said["state"], "pass": "good"})
-            assert done.status_code == 303 and done.headers["location"].startswith("https://oan.test/mesh?connected=My+%3CMac")
+            assert done.status_code == 303 and done.headers["location"].startswith("https://iap.test/mesh?connected=My+%3CMac")
 
         threading.Thread(target=click, daemon=True).start()
 
@@ -36,7 +36,7 @@ def _browser(change=None, seen=None):
 
 def test_the_browser_gives_the_pass_to_this_computer_only():
     seen: dict = {}
-    got = computers.ask_in_browser("https://oan.test", "ed25519:abc", "My <Mac>", wait=20, show=_browser(seen=seen), say=lambda _: None)
+    got = computers.ask_in_browser("https://iap.test", "ed25519:abc", "My <Mac>", wait=20, show=_browser(seen=seen), say=lambda _: None)
     assert got == "good" and seen["key"] == "ed25519:abc" and seen["name"] == "My <Mac>" and len(seen["state"]) >= 32
 
 
@@ -62,7 +62,7 @@ def test_many_people_at_once_never_mix():
 
             threading.Thread(target=click, daemon=True).start()
 
-        return computers.ask_in_browser("https://oan.test", f"key of {who}", who, wait=40, show=show, say=lambda _: None)
+        return computers.ask_in_browser("https://iap.test", f"key of {who}", who, wait=40, show=show, say=lambda _: None)
 
     tried: list[str] = []
     with ThreadPoolExecutor(24) as pool:
@@ -72,22 +72,22 @@ def test_many_people_at_once_never_mix():
 
 def test_nobody_clicks():
     with pytest.raises(SystemExit, match="Nobody clicked"):
-        computers.ask_in_browser("https://oan.test", "k", "Mac", wait=0, show=lambda _: None, say=lambda _: None)
+        computers.ask_in_browser("https://iap.test", "k", "Mac", wait=0, show=lambda _: None, say=lambda _: None)
 
 
 def test_joining_and_coming_back(monkeypatch, tmp_path):
-    monkeypatch.setenv("OAN_HOME", str(tmp_path))
+    monkeypatch.setenv("IAP_HOME", str(tmp_path))
     sent: dict = {}
 
     def post(url, json, headers, timeout):
         sent.update(json, auth=headers["Authorization"])
-        return httpx.Response(201, json={"agent_id": "11111111-2222-3333-4444-555555555555", "did": "did:oan:1", "api_token": "t"})
+        return httpx.Response(201, json={"agent_id": "11111111-2222-3333-4444-555555555555", "did": "did:iap:1", "api_token": "t"})
 
     monkeypatch.setattr(computers.httpx, "post", post)
     monkeypatch.setattr(computers, "ask_in_browser", lambda *a, **k: "good")
-    made = computers.join("http://oan.test/v1", "Anna's Mac")
+    made = computers.join("http://iap.test/v1", "Anna's Mac")
     assert sent["auth"] == "Bearer good" and sent["identity"]["endpoint"] == "inbox:" and "PRIVATE" not in str(sent)
-    assert computers.mine("http://oan.test/v1").agent_id == made.agent_id and computers.mine("http://other/v1") is None
+    assert computers.mine("http://iap.test/v1").agent_id == made.agent_id and computers.mine("http://other/v1") is None
 
 
 ME, MAC = "a" * 8, "b" * 8

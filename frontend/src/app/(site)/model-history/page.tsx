@@ -6,7 +6,7 @@ import { FollowButton } from "@/components/intel/Tracking";
 import { day, first, getFamilies, getFamily, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "Model release history — OpenAgentNet",
+  title: "Model release history — InterAgent Protocol",
   description: "How AI model families evolved: base models, official variants, fine-tunes and quantizations over time.",
   alternates: { canonical: "/model-history" },
 };

@@ -140,7 +140,7 @@ def whole(url: str) -> str:
     """Fetch a large file with one request and say where it lies. Read piece by piece, some thousand requests, Hugging Face stops answering."""
     target = Path(tempfile.gettempdir()) / url.rpartition("/")[2]
     for turn in range(6):  # goes on where a broken transfer stopped
-        if subprocess.run(["curl", "-fsSL", "-C", "-", "--retry", "5", "-A", "OpenAgentNet-catalogue", "-o", str(target), url], check=False).returncode == 0:  # noqa: S603, S607 - fixed addresses
+        if subprocess.run(["curl", "-fsSL", "-C", "-", "--retry", "5", "-A", "InterAgentProtocol-catalogue", "-o", str(target), url], check=False).returncode == 0:  # noqa: S603, S607 - fixed addresses
             log("fetched", target.name, target.stat().st_size // 10**6, "MB")
             return target.as_posix()
         time.sleep(30 * (turn + 1))
@@ -322,7 +322,7 @@ def _lines(url: str) -> list[dict]:
     """A file of JSON lines of one of the smaller collections, or one document with a list of tools."""
     import urllib.request
 
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InterAgentProtocol-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
         data = answer.read()
     text = (gzip.decompress(data) if url.endswith(".gz") else data).decode("utf-8")
     return next(v for v in json.loads(text).values() if isinstance(v, list)) if url.endswith(".json") else [json.loads(line) for line in text.split("\n") if line.strip()]
@@ -652,7 +652,7 @@ def _ask(url: str) -> dict:
 
     for turn in range(6):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue"}), timeout=60) as answer:  # noqa: S310 - fixed https addresses
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InterAgentProtocol-catalogue"}), timeout=60) as answer:  # noqa: S310 - fixed https addresses
                 left, reset = int(answer.headers.get("x-ratelimit-remaining") or 999), int(answer.headers.get("x-ratelimit-reset") or 0)
                 data = json.load(answer)
             if left < 20:

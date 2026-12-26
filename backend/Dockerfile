@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # A break-in through the app should not come with root.
-RUN useradd --system --uid 10001 --no-create-home oan
+RUN useradd --system --uid 10001 --no-create-home iap
 USER 10001
 
 EXPOSE 8000

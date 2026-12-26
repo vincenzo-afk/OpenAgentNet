@@ -1,8 +1,8 @@
-Use this as the agent's implementation prompt. It tells the agent to inspect the existing OpenAgentNet project, add the complete resource directory, and independently discover substantially more providers instead of stopping at your collected list.
+Use this as the agent's implementation prompt. It tells the agent to inspect the existing InterAgent Protocol project, add the complete resource directory, and independently discover substantially more providers instead of stopping at your collected list.
 
-\# OpenAgentNet — Build the Complete AI Resource Discovery Directory\
+\# InterAgent Protocol — Build the Complete AI Resource Discovery Directory\
 \
-You are working on my existing \*\*OpenAgentNet\*\* project.\
+You are working on my existing \*\*InterAgent Protocol\*\* project.\
 \
 Your task is to expand the existing project by building a comprehensive, continuously discoverable directory of AI resources. This is not just a UI change or a static list of links. I want a properly researched, structured, searchable and maintainable resource directory integrated into the existing application.\
 \
@@ -10,12 +10,12 @@ Your task is to expand the existing project by building a comprehensive, continu
 \
 \## 1. Main objective\
 \
-Expand OpenAgentNet with two major resource directories:\
+Expand InterAgent Protocol with two major resource directories:\
 \
 1\. \*\*Free API Hub\*\* — discover free and freemium AI APIs, model endpoints and developer access programs.\
 2\. \*\*Free Compute Hub\*\* — discover free and subsidized AI compute, GPU notebooks, cloud development environments, training platforms and research infrastructure.\
 \
-These must be integrated into the existing OpenAgentNet experience, not built as disconnected applications.\
+These must be integrated into the existing InterAgent Protocol experience, not built as disconnected applications.\
 \
 Do not restrict the directory to the providers listed below. Research and discover additional legitimate providers, programs, services and resources beyond this collection.\
 \
@@ -274,7 +274,7 @@ Examples:\
 \
 \## 7. Directory user experience\
 \
-Build a polished, modern and highly usable interface consistent with the existing OpenAgentNet design.\
+Build a polished, modern and highly usable interface consistent with the existing InterAgent Protocol design.\
 \
 Include:\
 \
@@ -385,7 +385,7 @@ Where feasible, support scheduled re-verification and a review queue.\
 \
 \## 10. Quality requirements\
 \
-\- Do not break existing OpenAgentNet features.\
+\- Do not break existing InterAgent Protocol features.\
 \- Do not replace the existing design system unnecessarily.\
 \- Do not introduce unnecessary dependencies.\
 \- Avoid duplicated records.\
@@ -452,7 +452,7 @@ Provide:\
 \
 \## Final objective\
 \
-I want OpenAgentNet to become a comprehensive discovery platform for AI developers, researchers and students looking for AI APIs, free GPU compute, notebooks, cloud development environments, research infrastructure and developer credits.\
+I want InterAgent Protocol to become a comprehensive discovery platform for AI developers, researchers and students looking for AI APIs, free GPU compute, notebooks, cloud development environments, research infrastructure and developer credits.\
 \
 \*\*Do not simply copy my list and stop. Treat it as the initial seed collection. Find substantially more legitimate resources, verify them, organize them and integrate everything into the existing project.\*\*\
 \

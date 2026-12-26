@@ -11,7 +11,7 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
   const no = refuse(req);
   if (no) return no;
   const parts = (await params).path;
-  const kinds = (req.headers.get("x-oan-as") || "").split(",");
+  const kinds = (req.headers.get("x-iap-as") || "").split(",");
   const path = parts.map(encodeURIComponent).join("/");
   if (parts.some((p) => !p || p === "." || p === ".." || /[/\\\0]/.test(p)) || !kinds.every((k) => (k === "profile" ? PERSON : Object.hasOwn(KINDS, k) ? KINDS[k] : null)?.paths.test(path)))
     return NextResponse.json({ detail: "Not found" }, { status: 404 });
@@ -34,8 +34,8 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
     headers.set("X-Forwarded-For", visitor);
     // Where the network between here and the API writes that header itself, the API believes this one instead.
     if (process.env.OAN_SITE_SECRET) {
-      headers.set("X-Oan-Visitor", visitor);
-      headers.set("X-Oan-Site", process.env.OAN_SITE_SECRET);
+      headers.set("X-Iap-Visitor", visitor);
+      headers.set("X-Iap-Site", process.env.OAN_SITE_SECRET);
     }
   }
 
@@ -51,7 +51,7 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
   try {
     up = await fetch(`${API}/${path}${req.nextUrl.search}`, { method: req.method, headers, body, signal: req.signal, cache: "no-store", redirect: "manual" });
   } catch {
-    return NextResponse.json({ detail: "Could not reach OpenAgentNet. Try again in a moment." }, { status: 502 });
+    return NextResponse.json({ detail: "Could not reach InterAgent Protocol. Try again in a moment." }, { status: 502 });
   }
   // "no-transform" keeps the live message stream from being held back for compression.
   const out = new Headers({ "Cache-Control": "no-store, no-transform" });

@@ -23,11 +23,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { category } = await params;
   const query = await searchParams;
   const cat = await getCategory(category);
-  if (cat === undefined) return { title: "Explore — OpenAgentNet", robots: { index: false } };
-  if (!cat) return { title: "Category not found — OpenAgentNet" };
+  if (cat === undefined) return { title: "Explore — InterAgent Protocol", robots: { index: false } };
+  if (!cat) return { title: "Category not found — InterAgent Protocol" };
   const filtered = Object.keys(query).some((k) => /^(f|min|max)\.|^q$|^sort$/.test(k));
   return {
-    title: `${plain(cat).name}${plain(cat).tech ? ` (${plain(cat).tech})` : ""} — OpenAgentNet`,
+    title: `${plain(cat).name}${plain(cat).tech ? ` (${plain(cat).tech})` : ""} — InterAgent Protocol`,
     description: `${plain(cat).body} ${cat.description}`,
     alternates: {
       canonical: `/explore/${cat.slug}`,

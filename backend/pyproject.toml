@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "openagentnet"
+name = "interagentprotocol"
 version = "0.1.0"
 description = "The protocol and infrastructure layer for AI agent networks"
 requires-python = ">=3.11"

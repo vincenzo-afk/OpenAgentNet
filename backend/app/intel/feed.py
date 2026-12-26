@@ -1,7 +1,7 @@
 """New This Week feed and model release history.
 
 A listing counts as *new* only when its source's own release/creation date
-falls in the window. Listings OpenAgentNet first saw in the window but that
+falls in the window. Listings InterAgent Protocol first saw in the window but that
 were released earlier are shown separately as *newly listed*, with both dates.
 """
 
@@ -158,7 +158,7 @@ async def family(db: AsyncSession, base_model: str) -> dict[str, Any] | None:
         "official_count": sum(1 for e in events if e.get("official")),
         "community_count": sum(1 for e in events if not e.get("official")),
         "completeness": ("Incomplete. This timeline only holds what the catalogue's sources reported: the Hugging "
-                         "Face repository creation date, versions seen by OpenAgentNet, and derivatives whose card "
+                         "Face repository creation date, versions seen by InterAgent Protocol, and derivatives whose card "
                          "names this base model. Announcements, API availability and deprecations are not tracked "
                          "unless listed here."),
     }

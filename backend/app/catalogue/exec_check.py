@@ -81,7 +81,7 @@ async def test_package(registry: str, name: str) -> tuple[bool, str]:
     if registry not in NAME_RE or not NAME_RE[registry].match(name):
         return False, f"{name!r} is not a valid {registry} name"
     dk = docker()
-    volume = "oan-exec-" + secrets.token_hex(6)
+    volume = "iap-exec-" + secrets.token_hex(6)
     await _run([dk, "volume", "create", volume])
     try:
         code, _, err = await _run(install_cmd(dk, registry, name, volume))

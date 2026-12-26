@@ -16,7 +16,7 @@ const LABELS: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: `${isView(slug) ? VIEWS[slug][0] : "Security report"} — OpenAgentNet`, robots: { index: false } };
+  return { title: `${isView(slug) ? VIEWS[slug][0] : "Security report"} — InterAgent Protocol`, robots: { index: false } };
 }
 
 export default async function SecurityDetail({ params }: { params: Promise<{ slug: string }> }) {

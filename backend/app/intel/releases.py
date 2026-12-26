@@ -3,7 +3,7 @@
 Only *published releases* count. A commit, a tag without a release, or a
 metadata change is never reported as a release. Flags such as "breaking" are
 read from the release notes' own wording and shown as "the notes mention...",
-not as OpenAgentNet's judgement.
+not as InterAgent Protocol's judgement.
 """
 
 from __future__ import annotations

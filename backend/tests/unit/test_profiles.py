@@ -123,7 +123,7 @@ async def test_names_are_unique_and_reserved_ones_refused(site):
     bob = as_person("bob")
     assert (await site.post("", json={"handle": "@ADA", "name": "Other"}, headers=bob)).status_code == 409
     assert (await site.post("", json={"handle": "ada-two", "name": "Second"}, headers=me)).status_code == 409  # one for each person
-    for bad in ("admin", "me", "openagentnet", "open-agent-net", "ab", "a--b", "-abc", "a b", "аdmin", "x" * 31):
+    for bad in ("admin", "me", "interagentprotocol", "open-agent-net", "ab", "a--b", "-abc", "a b", "аdmin", "x" * 31):
         assert (await site.post("", json={"handle": bad, "name": "Other"}, headers=bob)).status_code == 422, bad
 
 

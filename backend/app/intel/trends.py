@@ -123,7 +123,7 @@ async def research_topics(db: AsyncSession, days: int) -> list[dict[str, Any]]:
 
 
 async def engagement(db: AsyncSession, days: int, limit: int = 15) -> list[dict[str, Any]]:
-    """Listings opened from OpenAgentNet search results (anonymous click events)."""
+    """Listings opened from InterAgent Protocol search results (anonymous click events)."""
     now = _now()
     cur = func.count().filter(CatalogueSearchEvent.created_at >= now - timedelta(days=days))
     prev = func.count().filter(CatalogueSearchEvent.created_at < now - timedelta(days=days))

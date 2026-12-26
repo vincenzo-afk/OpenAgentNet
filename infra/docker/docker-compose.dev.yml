@@ -4,15 +4,15 @@ services:
     # pgvector is required by Alembic migration 016 for semantic memory search.
     image: pgvector/pgvector:pg15
     environment:
-      POSTGRES_USER: openagentnet
-      POSTGRES_PASSWORD: openagentnet
-      POSTGRES_DB: openagentnet
+      POSTGRES_USER: interagentprotocol
+      POSTGRES_PASSWORD: interagentprotocol
+      POSTGRES_DB: interagentprotocol
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U openagentnet"]
+      test: ["CMD-SHELL", "pg_isready -U interagentprotocol"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -35,7 +35,7 @@ services:
       - "127.0.0.1:4222:4222"
       - "127.0.0.1:8222:8222"
     environment:
-      NATS_SERVER_NAME: oan-dev-nats
+      NATS_SERVER_NAME: iap-dev-nats
     env_file: .env # made by scripts/dev-passwords.sh
     command: ["-c", "/etc/nats/nats-server.conf"]
     volumes:
@@ -54,9 +54,9 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@postgres:5432/openagentnet
+      DATABASE_URL: postgresql+asyncpg://interagentprotocol:interagentprotocol@postgres:5432/interagentprotocol
       REDIS_URL: redis://redis:6379/0
-      NATS_CLUSTER_NAME: openagentnet-dev
+      NATS_CLUSTER_NAME: interagentprotocol-dev
       REGION: local
       REGISTRY_ID: local-registry
       OPEN_REGISTRATION: "true" # agents may join this development network without a Clerk account
@@ -84,7 +84,7 @@ services:
       context: ../../backend
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@postgres:5432/openagentnet
+      DATABASE_URL: postgresql+asyncpg://interagentprotocol:interagentprotocol@postgres:5432/interagentprotocol
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     depends_on:
       backend:

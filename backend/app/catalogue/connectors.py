@@ -25,7 +25,7 @@ from app.catalogue.taxonomy import BY_SLUG
 
 ACTIVE_DAYS, STALE_DAYS = 180, 730  # since the last push; the same limits as in enrich.py
 log = logging.getLogger(__name__)
-USER_AGENT = "OpenAgentNet-catalogue/0.1"  # says what it is, and nothing about who runs it
+USER_AGENT = "InterAgentProtocol-catalogue/0.1"  # says what it is, and nothing about who runs it
 
 
 class SourceUnavailable(RuntimeError):

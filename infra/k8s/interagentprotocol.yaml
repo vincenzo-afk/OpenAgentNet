@@ -1,17 +1,17 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: openagentnet
+  name: interagentprotocol
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: openagentnet-secrets
-  namespace: openagentnet
+  name: interagentprotocol-secrets
+  namespace: interagentprotocol
 type: Opaque
 stringData:
   POSTGRES_PASSWORD: change-me
-  DATABASE_URL: postgresql+asyncpg://openagentnet:change-me@postgres:5432/openagentnet
+  DATABASE_URL: postgresql+asyncpg://interagentprotocol:change-me@postgres:5432/interagentprotocol
   OPERATOR_SECRET: change-me
   # Must start with a letter.
   NATS_API_PASSWORD: change-me
@@ -20,13 +20,13 @@ stringData:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: openagentnet-config
-  namespace: openagentnet
+  name: interagentprotocol-config
+  namespace: interagentprotocol
 data:
   REDIS_URL: redis://redis:6379/0
   # Comma-separated redis:// or rediss:// startup nodes; set for managed Redis Cluster deployments.
   REDIS_CLUSTER_URLS: ""
-  NATS_CLUSTER_NAME: openagentnet
+  NATS_CLUSTER_NAME: interagentprotocol
   REGION: local
   REGISTRY_ID: local-registry
   REQUIRE_MESSAGE_SIGNATURES: "true"
@@ -35,7 +35,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres
-  namespace: openagentnet
+  namespace: interagentprotocol
 spec:
   selector:
     app: postgres
@@ -48,7 +48,7 @@ apiVersion: v1
 kind: StatefulSet
 metadata:
   name: postgres
-  namespace: openagentnet
+  namespace: interagentprotocol
 spec:
   serviceName: postgres
   replicas: 1
@@ -69,17 +69,17 @@ spec:
               containerPort: 5432
           env:
             - name: POSTGRES_USER
-              value: openagentnet
+              value: interagentprotocol
             - name: POSTGRES_DB
-              value: openagentnet
+              value: interagentprotocol
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: POSTGRES_PASSWORD
           readinessProbe:
             exec:
-              command: ["sh", "-c", "pg_isready -U openagentnet -d openagentnet"]
+              command: ["sh", "-c", "pg_isready -U interagentprotocol -d interagentprotocol"]
             periodSeconds: 5
           volumeMounts:
             - name: postgres-data
@@ -97,7 +97,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: redis
-  namespace: openagentnet
+  namespace: interagentprotocol
 spec:
   selector:
     app: redis
@@ -110,7 +110,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: redis
-  namespace: openagentnet
+  namespace: interagentprotocol
 spec:
   replicas: 1
   selector:
@@ -142,11 +142,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: oan-nats
-  namespace: openagentnet
+  name: iap-nats
+  namespace: interagentprotocol
 spec:
   selector:
-    app: oan-nats
+    app: iap-nats
   ports:
     - name: client
       port: 4222
@@ -164,13 +164,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: oan-nats-headless
-  namespace: openagentnet
+  name: iap-nats-headless
+  namespace: interagentprotocol
 spec:
   clusterIP: None
   publishNotReadyAddresses: true
   selector:
-    app: oan-nats
+    app: iap-nats
   ports:
     - name: cluster
       port: 6222
@@ -179,8 +179,8 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: oan-nats-config
-  namespace: openagentnet
+  name: iap-nats-config
+  namespace: interagentprotocol
 data:
   nats.conf: |
     port: 4222
@@ -188,12 +188,12 @@ data:
     server_name: $POD_NAME
     # Only the API has an account. Agents have none: they use HTTPS.
     accounts {
-      OAN {
+      IAP {
         jetstream: enabled
         users: [
           { user: api, password: $NATS_API_PASSWORD, permissions: {
-            publish: ["oan.>", "$JS.API.>", "$JS.ACK.>", "_INBOX.>"]
-            subscribe: ["oan.>", "_INBOX.>"]
+            publish: ["iap.>", "$JS.API.>", "$JS.ACK.>", "_INBOX.>"]
+            subscribe: ["iap.>", "_INBOX.>"]
           } }
         ]
       }
@@ -206,12 +206,12 @@ data:
       max_file_store: 10Gb
     }
     cluster {
-      name: openagentnet
+      name: interagentprotocol
       port: 6222
       routes: [
-        nats://oan-nats-0.oan-nats-headless.openagentnet.svc.cluster.local:6222,
-        nats://oan-nats-1.oan-nats-headless.openagentnet.svc.cluster.local:6222,
-        nats://oan-nats-2.oan-nats-headless.openagentnet.svc.cluster.local:6222
+        nats://iap-nats-0.iap-nats-headless.interagentprotocol.svc.cluster.local:6222,
+        nats://iap-nats-1.iap-nats-headless.interagentprotocol.svc.cluster.local:6222,
+        nats://iap-nats-2.iap-nats-headless.interagentprotocol.svc.cluster.local:6222
       ]
       connect_retries: 10
     }
@@ -222,19 +222,19 @@ data:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: oan-nats
-  namespace: openagentnet
+  name: iap-nats
+  namespace: interagentprotocol
 spec:
-  serviceName: oan-nats-headless
+  serviceName: iap-nats-headless
   replicas: 3
   podManagementPolicy: Parallel
   selector:
     matchLabels:
-      app: oan-nats
+      app: iap-nats
   template:
     metadata:
       labels:
-        app: oan-nats
+        app: iap-nats
     spec:
       terminationGracePeriodSeconds: 60
       containers:
@@ -250,12 +250,12 @@ spec:
             - name: NATS_API_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: NATS_API_PASSWORD
             - name: NATS_SYS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: NATS_SYS_PASSWORD
           ports:
             - name: client
@@ -279,7 +279,7 @@ spec:
       volumes:
         - name: nats-config
           configMap:
-            name: oan-nats-config
+            name: iap-nats-config
   volumeClaimTemplates:
     - metadata:
         name: nats-data
@@ -292,11 +292,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: openagentnet
-  namespace: openagentnet
+  name: interagentprotocol
+  namespace: interagentprotocol
 spec:
   selector:
-    app: openagentnet
+    app: interagentprotocol
   ports:
     - name: http
       port: 8000
@@ -305,26 +305,26 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: openagentnet
-  namespace: openagentnet
+  name: interagentprotocol
+  namespace: interagentprotocol
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: openagentnet
+      app: interagentprotocol
   template:
     metadata:
       labels:
-        app: openagentnet
+        app: interagentprotocol
     spec:
       # Made from the two files of backend/scripts/generate-keys.sh; see README.md. They are not in the image.
       volumes:
         - name: jwt-keys
           secret:
-            secretName: openagentnet-jwt-keys
+            secretName: interagentprotocol-jwt-keys
       containers:
         - name: backend
-          image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          image: ghcr.io/vincenzo-afk/interagentprotocol-backend:latest
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -336,29 +336,29 @@ spec:
               containerPort: 8000
           envFrom:
             - configMapRef:
-                name: openagentnet-config
+                name: interagentprotocol-config
           env:
             - name: NATS_API_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: NATS_API_PASSWORD
             - name: NATS_URL
-              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
+              value: nats://api:$(NATS_API_PASSWORD)@iap-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: DATABASE_URL
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: POSTGRES_PASSWORD
             - name: OPERATOR_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: OPERATOR_SECRET
           volumeMounts:
             - name: jwt-keys
@@ -387,13 +387,13 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: openagentnet
-  namespace: openagentnet
+  name: interagentprotocol
+  namespace: interagentprotocol
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: openagentnet
+    name: interagentprotocol
   minReplicas: 3
   maxReplicas: 20
   behavior:
@@ -418,19 +418,19 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: openagentnet
-  namespace: openagentnet
+  name: interagentprotocol
+  namespace: interagentprotocol
 spec:
   minAvailable: 2
   selector:
     matchLabels:
-      app: openagentnet
+      app: interagentprotocol
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: openagentnet-migrations
-  namespace: openagentnet
+  name: interagentprotocol-migrations
+  namespace: interagentprotocol
 spec:
   backoffLimit: 4
   template:
@@ -438,7 +438,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrations
-          image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          image: ghcr.io/vincenzo-afk/interagentprotocol-backend:latest
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -448,47 +448,47 @@ spec:
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
-                name: openagentnet-config
+                name: interagentprotocol-config
           env:
             - name: NATS_API_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: NATS_API_PASSWORD
             - name: NATS_URL
-              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
+              value: nats://api:$(NATS_API_PASSWORD)@iap-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: DATABASE_URL
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: POSTGRES_PASSWORD
 ---
 # Keeps news, models, papers, releases and events current. One replica only: it is a scheduler.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: openagentnet-catalogue-updater
-  namespace: openagentnet
+  name: interagentprotocol-catalogue-updater
+  namespace: interagentprotocol
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: openagentnet-catalogue-updater
+      app: interagentprotocol-catalogue-updater
   template:
     metadata:
       labels:
-        app: openagentnet-catalogue-updater
+        app: interagentprotocol-catalogue-updater
     spec:
       containers:
         - name: updater
-          image: ghcr.io/vincenzo-afk/openagentnet-backend:latest
+          image: ghcr.io/vincenzo-afk/interagentprotocol-backend:latest
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -498,24 +498,24 @@ spec:
           command: ["python", "-m", "app.catalogue", "update", "--every", "60"]
           envFrom:
             - configMapRef:
-                name: openagentnet-config
+                name: interagentprotocol-config
           env:
             - name: NATS_API_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: NATS_API_PASSWORD
             - name: NATS_URL
-              value: nats://api:$(NATS_API_PASSWORD)@oan-nats:4222
+              value: nats://api:$(NATS_API_PASSWORD)@iap-nats:4222
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: DATABASE_URL
             - name: GITHUB_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: openagentnet-secrets
+                  name: interagentprotocol-secrets
                   key: GITHUB_TOKEN
                   optional: true
           resources:
@@ -530,24 +530,24 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: oan-nats
-  namespace: openagentnet
+  name: iap-nats
+  namespace: interagentprotocol
 spec:
   podSelector:
     matchLabels:
-      app: oan-nats
+      app: iap-nats
   policyTypes: ["Ingress"]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              app: openagentnet
+              app: interagentprotocol
       ports:
         - port: client
     - from:
         - podSelector:
             matchLabels:
-              app: oan-nats
+              app: iap-nats
       ports:
         - port: cluster
     - ports:

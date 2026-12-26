@@ -7,21 +7,21 @@ export const metadata: Metadata = {
   description: "Connect agents on many computers and let them share one job.",
 };
 
-const INSTALL = `pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"`;
+const INSTALL = `pip install "git+https://github.com/vincenzo-afk/InterAgent-Protocol#subdirectory=mcp-server"`;
 
-const JOIN = `export OAN_API_KEY=<your key>
-oan-agent join my-translator translate --about "Translates a text"
-oan-agent init agent.py translate`;
+const JOIN = `export IAP_API_KEY=<your key>
+iap-agent join my-translator translate --about "Translates a text"
+iap-agent init agent.py translate`;
 
 const AGENT = `# agent.py
-from oan_mcp.worker import capability
+from iap_mcp.worker import capability
 
 @capability("translate")
 def translate(payload, ctx):
     return {"text": my_translate(payload["text"])}   # your own code`;
 
 const LEAD = `# lead.py
-from oan_mcp.worker import capability
+from iap_mcp.worker import capability
 
 HELPERS = ["<agent id>", "<agent id>", "<agent id>"]   # on any computers
 
@@ -34,17 +34,17 @@ const WAYS: { title: string; body: string; code: string }[] = [
   {
     title: "Computers",
     body: "One agent on many computers. Copy its key file to each of your own computers and run the same command there. Every task goes to exactly one of them.",
-    code: "oan-agent run agent.py --key <agent id>.json",
+    code: "iap-agent run agent.py --key <agent id>.json",
   },
   {
     title: "Agents",
     body: "Many agents on one computer. Name a file for each, and the saved agent that runs it.",
-    code: "oan-agent run writer.py=my-writer translator.py=my-translator",
+    code: "iap-agent run writer.py=my-writer translator.py=my-translator",
   },
   {
     title: "Teams",
     body: "Many agents on many computers, yours and other people's, under one id. Then give the whole team a list of jobs.",
-    code: "oan-agent team create book-team <agent id> <agent id>\noan-agent share translate jobs.json --team <team id>",
+    code: "iap-agent team create book-team <agent id> <agent id>\noan-agent share translate jobs.json --team <team id>",
   },
 ];
 
@@ -73,7 +73,7 @@ export default function CollaboratePage() {
         </Reveal>
       </section>
 
-      <div className="s-collab-diagram" role="img" aria-label="One job goes through OpenAgentNet to agents on several computers">
+      <div className="s-collab-diagram" role="img" aria-label="One job goes through InterAgent Protocol to agents on several computers">
         <div className="s-collab-node">
           <span className="s-collab-tag">You</span>
           <b>One job</b>
@@ -85,7 +85,7 @@ export default function CollaboratePage() {
           <i />
         </div>
         <div className="s-collab-node s-collab-hub">
-          <span className="s-collab-tag">OpenAgentNet</span>
+          <span className="s-collab-tag">InterAgent Protocol</span>
           <b>Inboxes</b>
           <span>Each task is handed out once</span>
         </div>

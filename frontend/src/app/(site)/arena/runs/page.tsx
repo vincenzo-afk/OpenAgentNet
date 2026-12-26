@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ArenaTabs } from "@/components/arena/Bits";
 import { Runs } from "@/components/arena/Runs";
 
-export const metadata: Metadata = { title: "Your runs — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Your runs — InterAgent Protocol", robots: { index: false } };
 
 export default function RunsPage() {
   return (

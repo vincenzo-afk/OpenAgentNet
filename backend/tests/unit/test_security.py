@@ -9,7 +9,7 @@ from app.core.security import create_access_token, create_refresh_token, decode_
 class TestJWT:
     def test_create_access_token(self):
         token = create_access_token(
-            subject="did:oan:test123",
+            subject="did:iap:test123",
             scopes=["agent:all"],
             extra_claims={"agent_id": "test123"},
         )
@@ -18,20 +18,20 @@ class TestJWT:
 
     def test_decode_access_token(self):
         token = create_access_token(
-            subject="did:oan:test123",
+            subject="did:iap:test123",
             scopes=["agent:all"],
         )
         payload = decode_token(token)
         assert payload is not None
-        assert payload["sub"] == "did:oan:test123"
+        assert payload["sub"] == "did:iap:test123"
         assert "agent:all" in payload["scopes"]
         assert payload["type"] == "access"
 
     def test_create_refresh_token(self):
-        token = create_refresh_token(subject="did:oan:test123")
+        token = create_refresh_token(subject="did:iap:test123")
         payload = decode_token(token)
         assert payload is not None
-        assert payload["sub"] == "did:oan:test123"
+        assert payload["sub"] == "did:iap:test123"
         assert payload["type"] == "refresh"
 
     def test_decode_invalid_token(self):

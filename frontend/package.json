@@ -1,8 +1,8 @@
 {
-  "name": "openagentnet-dashboard",
+  "name": "interagentprotocol-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "Agent registry and network dashboard for OpenAgentNet",
+  "description": "Agent registry and network dashboard for InterAgent Protocol",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
