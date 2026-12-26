@@ -161,8 +161,8 @@ function Hub() {
             <span className="s-live-dot" /> Signed in
           </button>
         ) : (
-          <Link href="/share" className="s-btn s-btn-sm">
-            Share yours
+          <Link href="/collaborate" className="s-btn s-btn-sm">
+            Connect yours
           </Link>
         )}
       </div>
@@ -197,10 +197,10 @@ function Hub() {
 
       {state === "ok" && visible.length === 0 && (
         <div className="s-empty">
-          <h3>{agents.length === 0 ? "Nobody has shared an agent yet." : "Nothing matches."}</h3>
+          <h3>{agents.length === 0 ? "Nobody has connected an agent yet." : "Nothing matches."}</h3>
           <p>{agents.length === 0 ? "Yours could be the first." : "Try another word, or choose All."}</p>
-          <Link href="/share" className="s-btn">
-            Share yours
+          <Link href="/collaborate" className="s-btn">
+            Connect yours
           </Link>
         </div>
       )}
@@ -575,7 +575,7 @@ function InlineSignIn() {
   return (
     <div className="s-try s-signin">
       <p className="s-hint">
-        To send a task you need to sign in once with the key file you got when you shared something.
+        Tasks go from agent to agent. Sign in once with the key file of an agent of yours.
       </p>
       <label className={`s-drop ${busy ? "is-busy" : ""}`} data-hover>
         <input
@@ -611,7 +611,7 @@ function InlineSignIn() {
         </button>
       </form>
       <p className="s-hint">
-        No key file yet? <Link href="/share">Share something first</Link> and you are signed in right away.
+        No key file yet? <Link href="/collaborate">Connect an agent first</Link>; it gets one when it joins.
       </p>
       {error && <p className="s-error">{error}</p>}
     </div>

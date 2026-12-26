@@ -1,7 +1,7 @@
 """Where profiles are kept: PostgreSQL for the full server, one file for the local preview.
 
 Both speak in plain dicts. A profile has handle, name, bio, links, interests, chat_key, hidden, reports
-and created_at; an entry has id, handle, kind, name, summary, details, url, repo, tags, agent_id and created_at.
+and created_at; an entry has id, handle, kind, name, summary, url, repo, tags, agent_id and created_at.
 """
 
 from __future__ import annotations
@@ -50,28 +50,28 @@ class SqlStore:
 
     @staticmethod
     def _e(r: ProfileEntry) -> Doc:
-        return {"id": str(r.id), "handle": r.handle, "kind": r.kind, "name": r.name, "summary": r.summary, "details": r.details, "url": r.url, "repo": r.repo,
+        return {"id": str(r.id), "handle": r.handle, "kind": r.kind, "name": r.name, "summary": r.summary, "url": r.url, "repo": r.repo,
                 "tags": r.tags, "agent_id": str(r.agent_id) if r.agent_id else None, "created_at": r.created_at.isoformat()}
 
     async def _row(self, handle: str, lock: bool = False) -> Profile | None:
         q = select(Profile).where(Profile.handle == handle)
         return (await self.db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
 
-    async def create(self, doc: Doc, key_hash: str) -> Doc:
-        row = Profile(**doc, key_hash=key_hash)
+    async def create(self, doc: Doc, clerk_id: str) -> Doc:
+        row = Profile(**doc, clerk_id=clerk_id)
         try:
             async with self.db.begin_nested():
                 self.db.add(row)
         except IntegrityError as exc:
-            raise Refused("This name is taken.") from exc
+            raise Refused("You already have a profile." if await self.by_clerk(clerk_id) else "This name is taken.") from exc
         return self._p(row)
 
     async def get(self, handle: str) -> Doc | None:
         row = await self._row(handle)
         return self._p(row) if row else None
 
-    async def by_key(self, key_hash: str) -> Doc | None:
-        row = (await self.db.execute(select(Profile).where(Profile.key_hash == key_hash))).scalar_one_or_none()
+    async def by_clerk(self, clerk_id: str) -> Doc | None:
+        row = (await self.db.execute(select(Profile).where(Profile.clerk_id == clerk_id))).scalar_one_or_none()
         return self._p(row) if row else None
 
     async def update(self, handle: str, changes: Doc) -> Doc:
@@ -204,12 +204,14 @@ class FileStore:
 
     @staticmethod
     def _p(p: Doc) -> Doc:
-        return {"chat_key": None, **{k: v for k, v in p.items() if k != "key_hash"}}
+        return {"chat_key": None, **{k: v for k, v in p.items() if k not in ("clerk_id", "key_hash")}}
 
-    async def create(self, doc: Doc, key_hash: str) -> Doc:
+    async def create(self, doc: Doc, clerk_id: str) -> Doc:
         if doc["handle"] in self.data["profiles"]:
             raise Refused("This name is taken.")
-        p = {"bio": "", "links": [], "interests": [], **doc, "hidden": False, "reports": [], "key_hash": key_hash,
+        if await self.by_clerk(clerk_id):
+            raise Refused("You already have a profile.")
+        p = {"bio": "", "links": [], "interests": [], **doc, "hidden": False, "reports": [], "clerk_id": clerk_id,
              "created_at": datetime.now(UTC).isoformat()}
         self.data["profiles"][doc["handle"]] = p
         self._save()
@@ -219,8 +221,8 @@ class FileStore:
         p = self.data["profiles"].get(handle)
         return self._p(p) if p else None
 
-    async def by_key(self, key_hash: str) -> Doc | None:
-        return next((self._p(p) for p in self.data["profiles"].values() if p["key_hash"] == key_hash), None)
+    async def by_clerk(self, clerk_id: str) -> Doc | None:
+        return next((self._p(p) for p in self.data["profiles"].values() if p.get("clerk_id") == clerk_id), None)
 
     async def update(self, handle: str, changes: Doc) -> Doc:
         self.data["profiles"][handle].update(changes)
@@ -256,15 +258,15 @@ class FileStore:
                  if not people[e["handle"]]["hidden"] and (handles is None or e["handle"] in handles) and (not kind or e["kind"] == kind)
                  and all(w in e["name"].lower() or w in e["summary"].lower() for w in words)]
         found.sort(key=lambda e: e["created_at"], reverse=True)
-        return [{"details": "", **e, "by": people[e["handle"]]["name"]} for e in found[offset:offset + limit]], len(found)
+        return [{**e, "by": people[e["handle"]]["name"]} for e in found[offset:offset + limit]], len(found)
 
     async def entry(self, entry_id: str) -> Doc | None:
         e = next((e for e in self.data["entries"] if e["id"] == entry_id), None)
         who = self.data["profiles"][e["handle"]] if e else None
-        return {"details": "", **e, "by": who["name"]} if who and not who["hidden"] else None
+        return {**e, "by": who["name"]} if who and not who["hidden"] else None
 
     async def own(self, handle: str) -> list[Doc]:
-        return sorted(({"details": "", **e} for e in self.data["entries"] if e["handle"] == handle), key=lambda e: e["created_at"], reverse=True)
+        return sorted(({**e} for e in self.data["entries"] if e["handle"] == handle), key=lambda e: e["created_at"], reverse=True)
 
     async def add(self, handle: str, entry: Doc) -> Doc:
         _check_new(await self.own(handle), entry)

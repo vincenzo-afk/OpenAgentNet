@@ -68,6 +68,11 @@ _EMPTY = re.compile(r"^(my |a |the )?(first|test|testing|demo|hello world|homewo
 
 # Accounts with a generated name (two random words and a number) copy popular AI projects, often to spread malware.
 _GENERATED = re.compile(r"^[A-Za-z]{3,}-[a-z]{4,}\d{2,4}$")
+# So do copies with a number behind the name of something known, by accounts nobody has heard of.
+_NUMBERED = re.compile(r"-(?!(19|20)\d\d$)\d{3,4}$")
+# Cheats for games and cracked programs often carry AI words, and malware.
+_CHEAT = re.compile(r"\b(aim ?bots?|wall ?hacks?|undetect(ed|able)|cheats?|(mod|hack) menu|trainer 20\d\d|(external|game) trainer|spoofer|keygen|cracked|"
+                    r"(free|license|activation) crack|(roblox|fivem|script) executor|auto ?farm|account generator)\b", re.I)
 
 
 def generated(owner: str, stars: int) -> bool:
@@ -102,7 +107,8 @@ def address(kind: str, word: str, page: int, *, newest: bool = False) -> str:
 
 
 def _belongs(category: str, name: str, text: str, tags: list[str]) -> bool:
-    if len(text) < 20 or not re.search(r"\w{3}", text) or _EMPTY.search(text) or _ADULT.search(f"{name} {text} {' '.join(tags)}"):
+    if len(text) < 20 or not re.search(r"\w{3}", text) or _EMPTY.search(text) or _ADULT.search(f"{name} {text} {' '.join(tags)}") \
+            or _CHEAT.search(f"{name.replace('-', ' ')} {text}"):
         return False
     said = " ".join(t.replace("-", " ") for t in tags)
     return category in OF_ITSELF or about_ai(name, text) or bool(facts._AI.search(said))
@@ -119,7 +125,8 @@ def repository(x: Row, category: str) -> Row | None:
     if x.get("fork") or x.get("archived") or x.get("private") or x.get("status") or "/" not in full or not url.startswith("https://"):
         return None
     owner, _, name = full.rpartition("/")
-    if generated(owner, int(x.get("stargazers_count") or 0)) or not _belongs(category, name, text, tags):
+    stars = int(x.get("stargazers_count") or 0)
+    if generated(owner, stars) or (stars < 3 and _NUMBERED.search(name)) or not _belongs(category, name, text, tags):
         return None
     host = re.sub(r"^www\.", "", url.split("/")[2]).split(".")[0]
     return {"kind": category, "source": SOURCE, "id": f"{host}/{full}", "name": name, "publisher": owner, "summary": text, "site": url, "repo": url,

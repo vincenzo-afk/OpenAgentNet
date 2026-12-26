@@ -23,7 +23,7 @@ export default async function PublishedPage({ searchParams }: { searchParams: Pr
       <section className="s-page-head">
         <h1>Published here.</h1>
         <p className="s-lead">
-          Projects and anything else visitors made, newest first. Nobody reviews these before they appear, so look at what something is
+          Links to what visitors made, newest first. Each one opens where it is published. Nobody reviews these before they appear, so look at what something is
           before you run it.
         </p>
         {(data.total > 0 || asked) && <SearchForm base="/published" params={params} placeholder="Search what is published" keep={["kind"]} />}
@@ -43,7 +43,7 @@ export default async function PublishedPage({ searchParams }: { searchParams: Pr
       ) : (
         <p className="s-empty">
           {asked ? "Nothing matches. " : "Nothing yet. "}
-          <Link href="/share">Publish something</Link>
+          <Link href="/share">Add yours</Link>
         </p>
       )}
       <Pager base="/published" params={params} page={data.page} pages={pages(data)} />

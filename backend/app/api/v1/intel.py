@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clerk import InPerson, SignedIn
 from app.core.dependencies import get_db_session, require_scope
 from app.catalogue.connectors import SourceUnavailable
 from app.intel import conferences, feed, hackathons, papers, prompts, releases, trends
@@ -442,64 +443,32 @@ async def moderate_hackathon(slug: str, body: DecisionIn, db: DB, _: Moderator) 
 
 
 # ---------------------------------------------------------------- accounts --
-class SignInIn(BaseModel):
-    email: str = Field(max_length=320)
-    follows: dict[str, list[str]] | None = None
-    frequency: Literal["daily", "weekly", "off"] | None = None
-
-
 class AccountIn(BaseModel):
     follows: dict[str, list[str]] | None = None
     frequency: Literal["daily", "weekly", "off"] | None = None
     notify: list[str] | None = None
 
 
-async def _account(db: AsyncSession, token: str | None):
+async def _account(db: DB, caller: SignedIn) -> Any:
     from app.intel import accounts
 
-    row = await accounts.by_token(db, token or "")
-    if row is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign-in link is invalid or was replaced by a newer one")
-    return row
+    return await accounts.find(db, caller.id)
 
 
-@router.post("/submit/account-link", status_code=status.HTTP_202_ACCEPTED)
-async def account_link(body: SignInIn, db: DB) -> dict[str, str]:
-    """Email a sign-in link. The answer is the same whether or not the address had an account."""
-    from app.intel import accounts
-
-    try:
-        await accounts.request_link(db, body.email, body.follows, body.frequency)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    except accounts.EmailUnavailable as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    except OSError as exc:  # SMTP connection or send failure
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "the email could not be sent") from exc
-    return {"status": "sent", "detail": "If the address is valid, a sign-in link is on its way."}
-
-
-@router.get("/account-options")
-async def account_options() -> dict[str, bool]:
-    """Whether a sign-in link can be sent, so the site does not offer a form that cannot work."""
-    from app.intel import accounts
-
-    return {"email": accounts.email_configured(), "direct": False}
+Account = Annotated[Any, Depends(_account, scope="function")]
 
 
 @router.get("/account")
-async def get_account(db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+async def get_account(row: Account) -> dict[str, Any]:
     from app.intel import accounts
 
-    return accounts.view(await _account(db, x_account_token))
+    return accounts.view(row)
 
 
 @router.put("/account")
-async def put_account(body: AccountIn, db: DB,
-                      x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+async def put_account(body: AccountIn, db: DB, row: Account) -> dict[str, Any]:
     from app.intel import accounts
 
-    row = await _account(db, x_account_token)
     try:
         return await accounts.update(db, row, follows=body.follows, frequency=body.frequency, notify=body.notify)
     except ValueError as exc:
@@ -507,22 +476,22 @@ async def put_account(body: AccountIn, db: DB,
 
 
 @router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(db: DB, x_account_token: Annotated[str | None, Header()] = None) -> Response:
-    row = await _account(db, x_account_token)
-    await db.delete(row)
-    await db.commit()
+async def delete_account(db: DB, row: Account, _: InPerson) -> Response:
+    """Forget what this person follows and stop the emails. The sign-in itself is deleted at Clerk."""
+    if row.id is not None:
+        await db.delete(row)
+        await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/account/digest")
-async def preview_digest(db: DB, x_account_token: Annotated[str | None, Header()] = None,
+async def preview_digest(db: DB, row: Account,
                          days: Annotated[int, Query(ge=1, le=31)] = 7) -> dict[str, Any]:
     """What the next email would contain for the last `days` days."""
     from datetime import UTC, timedelta
 
     from app.intel import accounts
 
-    row = await _account(db, x_account_token)
     return await accounts.digest(db, row.follows or {}, datetime.now(UTC) - timedelta(days=days),
                                  notify=accounts.clean_notify(row.notify))
 
@@ -532,16 +501,16 @@ class PushIn(BaseModel):
 
 
 @router.post("/account/push", status_code=status.HTTP_201_CREATED)
-async def add_push(body: PushIn, db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+async def add_push(body: PushIn, db: DB, row: Account) -> dict[str, Any]:
     """Register this browser for notifications (the browser's PushSubscription JSON)."""
-    from app.intel import push
+    from app.intel import accounts, push
 
-    row = await _account(db, x_account_token)
     if not push.configured():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "browser notifications are not set up on this server")
     sub = push.valid_subscription(body.subscription)
     if sub is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a valid push subscription")
+    row = await accounts.keep(db, row)
     await push.register(db, row, sub)
     return {"devices": await push.count(db, row)}
 
@@ -551,10 +520,9 @@ class PushOut(BaseModel):
 
 
 @router.post("/account/push/remove")
-async def remove_push(body: PushOut, db: DB, x_account_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+async def remove_push(body: PushOut, db: DB, row: Account) -> dict[str, Any]:
     from app.intel import push
 
-    row = await _account(db, x_account_token)
     await push.unregister(db, row, body.endpoint)
     return {"devices": await push.count(db, row)}
 

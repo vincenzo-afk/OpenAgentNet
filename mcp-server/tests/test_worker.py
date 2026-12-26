@@ -282,3 +282,24 @@ def test_files_find_their_agents(tmp_path):
     assert worker._pairs(["my_writer.py", "x.py=translator"], None, None) == [("my_writer.py", "my-writer"), ("x.py", "translator")]
     with pytest.raises(SystemExit, match="for one file"):
         worker._pairs(["a.py", "b.py"], None, "key.json")
+
+
+def test_joining_uses_the_owners_key_and_keeps_the_agents_own(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OAN_HOME", str(tmp_path))
+    monkeypatch.setenv("OAN_BASE_URL", "https://net.example/v1")
+    monkeypatch.delenv("OAN_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="OAN_API_KEY"):
+        worker.main(["join", "My worker", "summarize"])
+    seen = {}
+
+    def post(url, json, headers, timeout):
+        seen.update(url=url, headers=headers, identity=json["identity"])
+        return httpx.Response(201, json={"agent_id": "11111111-2222-3333-4444-555555555555", "did": "did:oan:x", "api_token": "t"}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(worker.httpx, "post", post)
+    monkeypatch.setenv("OAN_API_KEY", "ak_secret")
+    worker.main(["join", "My worker", "summarize"])
+    assert seen["url"] == "https://net.example/v1/agents/register" and seen["headers"] == {"Authorization": "Bearer ak_secret"}
+    assert seen["identity"]["name"] == "my-worker" and seen["identity"]["endpoint"] == "inbox:"
+    saved = (tmp_path / "agents" / "11111111-2222-3333-4444-555555555555.json").read_text(encoding="utf-8")
+    assert "PRIVATE KEY" in saved and "ak_secret" not in saved + capsys.readouterr().out

@@ -73,6 +73,7 @@ export class OpenAgentNetClient {
     return (await response.json()) as T;
   }
 
+  /** Connect an agent. The `token` of this client must be your API key from the website's Account page. */
   register(identity: JsonObject, proof: JsonObject): Promise<JsonObject> {
     return this.request<JsonObject>("/agents/register", {
       method: "POST",

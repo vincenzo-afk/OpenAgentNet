@@ -3,18 +3,23 @@ const api = [process.env.NEXT_PUBLIC_API_BASE_URL, process.env.API_BASE_URL || "
   .filter(Boolean)
   .map((u) => new URL(u).origin);
 const dev = process.env.NODE_ENV === "development";
+// Signing in runs Clerk's code from the address written inside the public key, plus its checks against robots.
+// Without a key none of this is allowed.
+const clerkHost = Buffer.from((process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "").split("_")[2] || "", "base64").toString().replace(/\$$/, "");
+const clerk = /^[a-z0-9.-]+\.[a-z]+$/i.test(clerkHost);
+const robots = "https://challenges.cloudflare.com https://*.protect.clerk.com";
 const policy = [
   "default-src 'self'",
   // Next.js starts each page with small inline scripts; the fast-refresh code of `next dev` also needs eval.
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${clerk ? ` https://${clerkHost} ${robots}` : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:", // publisher logos come from many hosts
   "font-src 'self' data:",
-  `connect-src ${[...new Set(["'self'", ...api, ...(dev ? ["ws:"] : [])])].join(" ")}`,
-  "worker-src 'self'",
+  `connect-src ${[...new Set(["'self'", ...api, ...(dev ? ["ws:"] : []), ...(clerk ? [`https://${clerkHost}`, "https://*.protect.clerk.com:*"] : [])])].join(" ")}`,
+  `worker-src 'self'${clerk ? " blob:" : ""}`,
   "manifest-src 'self'",
   "object-src 'none'",
-  "frame-src 'none'",
+  `frame-src ${clerk ? robots : "'none'"}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from mcp.server.mcpserver.exceptions import ToolError
 
 from oan_mcp import server
-from oan_mcp.identity import KeyStore, ProfileStore
+from oan_mcp.identity import KeyStore
 
 
 def _jwt(exp: float) -> str:
@@ -67,13 +67,13 @@ def api(monkeypatch, tmp_path):
     fake = FakeAPI()
     monkeypatch.setattr(server, "_api", fake)
     monkeypatch.setattr(server, "store", KeyStore(tmp_path))
-    monkeypatch.setattr(server, "profiles", ProfileStore(tmp_path))
+    monkeypatch.setenv("OAN_API_KEY", "ak_secret")
     monkeypatch.delenv("OAN_TOKEN", raising=False)
     return fake
 
 
 async def _publish():
-    return await server.publish_agent(
+    return await server.connect_agent(
         name="Research Summarizer",
         description="Summarizes papers",
         endpoint="https://agent.example/tasks",
@@ -84,17 +84,18 @@ async def _publish():
 
 async def test_publish_signs_valid_manifest_and_stores_key(api, tmp_path):
     result = await _publish()
-    assert result["published"] and result["handle"] == "research-summarizer"
+    assert result["connected"] and result["handle"] == "research-summarizer"
     assert result["capabilities"] == ["summarize-text"]
     assert api.registered["display_name"] == "Research Summarizer"
     saved = json.loads((tmp_path / "agents" / f"{result['agent_id']}.json").read_text())
     assert "PRIVATE KEY" in saved["private_key_pem"]
     assert "private_key_pem" not in json.dumps(result)
+    assert api.calls[0][1:3] == ("/agents/register", "ak_secret") and "ak_secret" not in json.dumps(result)
 
 
 async def test_publish_rejects_bad_endpoint(api):
     with pytest.raises(ToolError, match="endpoint"):
-        await server.publish_agent(
+        await server.connect_agent(
             name="x-bot",
             description="d",
             endpoint="ftp://nope",
@@ -129,7 +130,7 @@ async def test_browsing_works_without_identity(api):
 
 
 async def test_sending_without_identity_gives_actionable_error(api):
-    with pytest.raises(ToolError, match="publish_agent"):
+    with pytest.raises(ToolError, match="connect_agent"):
         await server.send_task(agent_id="a1", capability="summarize", payload={})
 
 
@@ -142,7 +143,7 @@ async def test_hub_login_token_and_my_agents(api):
 
 async def test_tools_are_registered():
     names = {t.name for t in await server.mcp.list_tools()}
-    assert {"publish_agent", "discover_agents", "send_task", "get_task", "get_agent", "my_agents", "hub_login_token"} <= names
+    assert {"connect_agent", "discover_agents", "send_task", "get_task", "get_agent", "my_agents", "hub_login_token"} <= names
 
 
 async def test_catalogue_tools_are_public(api):
@@ -210,11 +211,12 @@ class FakeSite(FakeAPI):
         self.calls.append((method, path, token, kwargs))
         body = kwargs.get("json")
         if path == "/profiles":
-            return {"profile": {"handle": body["handle"]}, "key": "oanp_secret"}
+            assert token == "ak_secret"
+            return {"handle": body["handle"], "items": []}
         if path == "/profiles/entries":
             return {"total": len(self.items), "items": list(self.items.values())}
         if path.startswith("/profiles/me"):
-            assert kwargs["headers"] == {"X-Profile-Key": "oanp_secret"}
+            assert token == "ak_secret"
             if path == "/profiles/me":
                 return {"handle": "ada", "name": "Ada", "bio": "", "items": list(self.items.values())}
             if method == "DELETE":
@@ -241,12 +243,12 @@ def site(api, monkeypatch):
     return fake
 
 
-async def test_an_ai_publishes_changes_and_removes_a_project(site, tmp_path):
-    with pytest.raises(ToolError, match="create_profile"):
-        await server.publish_project(name="Robot arm", summary="Picks up cups by itself.", url="https://example.com")
+async def test_an_ai_lists_changes_and_removes_a_project(site):
     made = await server.create_profile(handle="ada", name="Ada")
-    assert made["page"].endswith("/u/ada") and "oanp_secret" not in json.dumps(made)
-    out = await server.publish_project(name="Robot arm", summary="Picks up cups by itself.", url="https://example.com", tags=["robots"])
+    assert made["page"].endswith("/u/ada")
+    with pytest.raises(ToolError, match="where it is published"):
+        await server.publish_link(name="Robot arm", summary="Picks up cups by itself.")
+    out = await server.publish_link(name="Robot arm", summary="Picks up cups by itself.", repo="https://github.com/ada/arm", tags=["robots"])
     assert out["published"] and out["page"].endswith("/p/e1") and out["kind"] == "projects"
     changed = await server.update_published(entry_id="e1", summary="Picks up cups and plates.")
     assert changed["summary"] == "Picks up cups and plates." and changed["name"] == "Robot arm" and changed["tags"] == ["robots"]
@@ -254,19 +256,14 @@ async def test_an_ai_publishes_changes_and_removes_a_project(site, tmp_path):
     assert (await server.browse_published(query="robot"))["total"] == 1
     await server.remove_published(entry_id="e1")
     assert not site.items
-    with pytest.raises(ToolError, match="already has"):
-        await server.create_profile(handle="ada2", name="Ada")
 
 
-async def test_a_profile_from_the_website_is_opened_with_its_key_file(site, tmp_path):
-    good, bad = tmp_path / "key.json", tmp_path / "other.json"
-    good.write_text(json.dumps({"handle": "ada", "key": "oanp_secret"}))
-    bad.write_text(json.dumps({"key": "something else"}))
-    with pytest.raises(ToolError, match="not a profile key"):
-        await server.use_profile(key_file=str(bad))
-    assert (await server.use_profile(key_file=str(good)))["page"].endswith("/u/ada")
-    assert server.profiles.get(server.base_url())["key"] == "oanp_secret"
-    assert server.profiles.get("https://elsewhere.example/v1") is None  # a key is only sent to the network it is for
+async def test_without_an_api_key_it_says_where_to_get_one(site, monkeypatch):
+    monkeypatch.delenv("OAN_API_KEY")
+    for call in (server.my_profile, _publish):
+        with pytest.raises(ToolError, match="/account.*OAN_API_KEY"):
+            await call()
+    assert site.calls == []
 
 
 async def test_work_is_split_between_agents_and_collected(site):

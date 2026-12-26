@@ -59,6 +59,7 @@ services:
       NATS_CLUSTER_NAME: openagentnet-dev
       REGION: local
       REGISTRY_ID: local-registry
+      OPEN_REGISTRATION: "true" # agents may join this development network without a Clerk account
     env_file: .env # NATS_URL
     depends_on:
       postgres:

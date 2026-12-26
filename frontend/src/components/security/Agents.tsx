@@ -158,7 +158,7 @@ export function Agents({ only }: { only?: (a: SafeAgent) => boolean }) {
         const shown = only ? items.filter(only) : items;
         if (!shown.length)
           return only ? <p className="s-empty">None of your agents is stopped, limited or watched.</p> : (
-            <p className="s-empty">No agents yet. <Link href="/share" className="s-link">Put one on the network</Link> and link it to your profile; it then shows here.</p>
+            <p className="s-empty">No agents yet. <Link href="/collaborate" className="s-link">Connect one</Link> with a key from <Link href="/account" className="s-link">your account</Link>, and it shows here.</p>
           );
         return <ul className="s-mod-list">{shown.map((a) => <Row key={a.agent_id} a={a} reload={all.reload} />)}</ul>;
       }}

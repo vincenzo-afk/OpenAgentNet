@@ -438,8 +438,8 @@ Defined in `backend/app/models/catalogue.py` and `backend/app/models/intel.py` (
 - Research and prompts: `research_papers` (with Semantic Scholar data in `scholar`), `prompts` (with
   `edit_token_hash`, which holds only a sha256 hash of the author's token), and `prompt_versions`.
 - Events: `hackathons` (with `changes`, the last 50 changes to dates, prize, location and cancellation).
-- Profiles: `profiles` (public page, hashed key, public message key, reports) and `profile_entries` (what was published, with up to 8,000 characters of `details`, or a linked network agent). Messages between profiles are in no table: the server only passes them on.
-- People and alerts: `intel_subscribers` (email accounts, follows, `notify` choices) and `push_subscriptions`.
+- Profiles: `profiles` (public page, Clerk's number for its owner, public message key, reports) and `profile_entries` (links to what was published elsewhere, or a linked network agent). Messages between profiles are in no table: the server only passes them on.
+- People and alerts: `intel_subscribers` (Clerk's number for a person, follows, `notify` choices; no address) and `push_subscriptions`.
 - Model Arena (`backend/app/models/arena.py`, migration 034): `arena_records` holds one published result, speed or model
   fact per row, exactly as its source gave it. The id is a hash of what makes the row itself, so a changed score is a new
   row; the old one gets a `gone_at` date and is kept. `arena_runs` holds the last time each source was read and any error.

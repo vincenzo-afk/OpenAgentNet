@@ -1,4 +1,4 @@
-"""Web Push notifications (browser notifications) for email accounts.
+"""Web Push notifications (browser notifications) for people who sign in.
 
 A browser that opts in on /account registers its push endpoint against the
 account. When a digest is sent, each registered browser also gets a short

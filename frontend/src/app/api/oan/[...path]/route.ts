@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { API, keep, KINDS, refuse, secretOf } from "@/lib/serverSession";
+import { API, KINDS, PERSON, refuse, secretOf } from "@/lib/serverSession";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,11 +13,17 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
   const parts = (await params).path;
   const kinds = (req.headers.get("x-oan-as") || "").split(",");
   const path = parts.map(encodeURIComponent).join("/");
-  if (parts.some((p) => !p || p === "." || p === ".." || /[/\\\0]/.test(p)) || !kinds.every((k) => Object.hasOwn(KINDS, k) && KINDS[k].paths.test(path)))
+  if (parts.some((p) => !p || p === "." || p === ".." || /[/\\\0]/.test(p)) || !kinds.every((k) => (k === "profile" ? PERSON : Object.hasOwn(KINDS, k) ? KINDS[k] : null)?.paths.test(path)))
     return NextResponse.json({ detail: "Not found" }, { status: 404 });
 
   const headers = new Headers({ Accept: req.headers.get("accept") || "*/*" });
   for (const kind of kinds) {
+    if (kind === "profile") {
+      const pass = req.headers.get(PERSON.header);
+      if (!pass || !/^[\w.-]{20,4000}$/.test(pass)) return NextResponse.json({ detail: "Sign in first" }, { status: 401 });
+      headers.set(PERSON.header, pass);
+      continue;
+    }
     const secret = secretOf(req, kind);
     if (!secret) return NextResponse.json({ detail: "Sign in first" }, { status: 401 });
     headers.set(...KINDS[kind].header(secret));
@@ -50,17 +56,7 @@ async function pass(req: NextRequest, { params }: { params: Promise<{ path: stri
   // "no-transform" keeps the live message stream from being held back for compression.
   const out = new Headers({ "Cache-Control": "no-store, no-transform" });
   for (const name of ["content-type", "retry-after"]) if (up.headers.has(name)) out.set(name, up.headers.get(name)!);
-  if (path === "profiles/me/key" && up.ok) {
-    // The old key has just stopped working, so the new one is kept before the page hears of it.
-    const made = (await up.json()) as { key: string };
-    const res = NextResponse.json(made, { headers: out });
-    keep(req, res, "profile", made.key);
-    return res;
-  }
-  const res = new NextResponse([204, 304].includes(up.status) ? null : up.body, { status: up.status, headers: out });
-  // Whoever keeps coming back stays signed in.
-  if (up.ok && req.method === "GET" && (path === "profiles/me" || path === "intel/account")) keep(req, res, kinds[0], secretOf(req, kinds[0])!);
-  return res;
+  return new NextResponse([204, 304].includes(up.status) ? null : up.body, { status: up.status, headers: out });
 }
 
 export { pass as GET, pass as POST, pass as PUT, pass as PATCH, pass as DELETE };

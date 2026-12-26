@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${e.name} by ${e.by || e.handle} — OpenAgentNet`, description: e.summary, alternates: { canonical: `/p/${e.id}` } };
 }
 
-/** One thing somebody published, with its full text. Everything on it is plain text written by them. */
+/** Where one thing is published, in its maker's own short words. The thing itself stays where it is. */
 export default async function PublishedThing({ params }: Props) {
   const e = await load((await params).id);
   if (e === null) notFound();
@@ -63,11 +63,6 @@ export default async function PublishedThing({ params }: Props) {
           </div>
         )}
       </section>
-      {e.details && (
-        <section className="s-res-section">
-          <p className="s-prose s-story">{e.details}</p>
-        </section>
-      )}
       <p className="s-note">A visitor wrote this and nobody here checked it. Look at what something is before you run it.</p>
       <ReportProfile handle={e.handle} />
     </div>

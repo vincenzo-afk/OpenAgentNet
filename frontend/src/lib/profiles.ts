@@ -8,9 +8,6 @@ export interface Entry {
   kind: string;
   name: string;
   summary: string;
-  /** The full text: only on its own page and for its owner. In lists `more` says whether there is one. */
-  details?: string;
-  more?: boolean;
   url: string | null;
   repo: string | null;
   tags: string[];
@@ -59,6 +56,35 @@ export const KINDS: Record<string, string> = {
 };
 export const kindName = (k: string) => KINDS[k] || (k === "network-agent" ? "Network agent" : k);
 export const hostOf = (url: string) => url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** What a link gives away about the thing behind it, to save typing. Nothing is fetched. */
+export function guess(link: string): { name: string; kind?: string } | null {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^www\./, "");
+  const parts = u.pathname.split("/").filter(Boolean).map((p) => {
+    try {
+      return decodeURIComponent(p);
+    } catch {
+      return p;
+    }
+  });
+  const nice = (s = "") => s.replace(/\.git$/, "").replace(/[-_]+/g, " ").trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 60);
+  if (/^(github|gitlab|codeberg|bitbucket)\./.test(host) && parts.length >= 2) return { name: nice(parts[1]) };
+  if (host === "huggingface.co" && parts.length >= 2) {
+    const kind = { datasets: "datasets", spaces: "tools" }[parts[0]];
+    return kind ? { name: nice(parts[2]), kind } : { name: nice(parts[1]), kind: "models" };
+  }
+  if (host === "npmjs.com" && parts[0] === "package") return { name: parts.slice(1).join("/").slice(0, 60), kind: "tools" };
+  if (host === "pypi.org" && parts[0] === "project") return { name: parts[1] || "", kind: "tools" };
+  if (/^(youtube\.com|youtu\.be|vimeo\.com)$/.test(host)) return { name: "", kind: "videos" };
+  if (!parts.length) return { name: nice(host.split(".")[0]), kind: "websites" };
+  return { name: nice(parts[parts.length - 1].replace(/\.\w{2,5}$/, "")) };
+}
 
 /** Never cached: someone who just published expects to see it. `null` is "not found", `undefined` "no answer". */
 async function get<T>(path: string): Promise<T | null | undefined> {

@@ -35,13 +35,15 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Callable
 
 import httpx
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .files import Folder
-from .identity import KeyStore, StoredAgent, login_proof
+from .identity import SLUG, KeyStore, StoredAgent, build_manifest, login_proof, private_key_pem, registration_proof, slugify
 
 DEFAULT_BASE_URL = "http://localhost:8000/v1"
 FINAL_STATUSES = {"success", "partial", "failed", "declined", "cancelled", "timeout"}
@@ -492,10 +494,31 @@ def resolve_agent(key: str | None, as_agent: str | None) -> StoredAgent:
     agent = store.find(as_agent)
     if agent is None:
         raise SystemExit(
-            "No agent key found. Pass --key <downloaded key file>, or publish one first "
-            "(website /share, or the publish_agent MCP tool)."
+            "No agent key found. Connect one first with `oan-agent join <name> <capability>`, "
+            "or pass --key <key file of an agent you have>."
         )
     return agent
+
+
+def _cmd_join(args: argparse.Namespace) -> None:
+    owner = os.environ.get("OAN_API_KEY", "").strip()
+    if not owner:
+        raise SystemExit("Set OAN_API_KEY first. Make the key on the website, under Account.")
+    slug, caps = slugify(args.name), args.capabilities or ["echo"]
+    if len(slug) < 2 or not all(SLUG.match(c) for c in caps):
+        raise SystemExit("Use lowercase letters, digits and dashes for capabilities, and a name of at least two letters")
+    base = (os.environ.get("OAN_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+    key = Ed25519PrivateKey.generate()
+    manifest = build_manifest(key, name=slug, display_name=args.name, description=args.about or args.name, endpoint="inbox:",
+                              capabilities=[{"name": c, "description": c.replace("-", " ").capitalize()} for c in caps])
+    resp = httpx.post(f"{base}/agents/register", json={"identity": manifest, "proof": registration_proof(key, manifest)},
+                      headers={"Authorization": f"Bearer {owner}"}, timeout=30)
+    _raise_for(resp)
+    made = resp.json()
+    path = KeyStore().save(StoredAgent(agent_id=made["agent_id"], did=made["did"], name=slug, display_name=args.name, base_url=base,
+                                       private_key_pem=private_key_pem(key), token=made["api_token"], created_at=datetime.now(UTC).isoformat()))
+    print(f"{args.name} is connected ({made['agent_id']}).\nIts key is in {path}. Copy that file to run it on another computer, and keep it private.\n"
+          f"Next: oan-agent init agent.py {' '.join(caps)}, then oan-agent run agent.py --as {slug}")
 
 
 def _cmd_init(args: argparse.Namespace) -> None:
@@ -635,6 +658,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=_cmd_init)
 
+    p = sub.add_parser("join", help="connect a new agent to the network (needs OAN_API_KEY)")
+    p.add_argument("name")
+    p.add_argument("capabilities", nargs="*", help="what it can do, for example: summarize translate")
+    p.add_argument("--about", help="one sentence about the agent")
+    p.set_defaults(fn=_cmd_join)
+
     for name, fn, helptext in (("run", _cmd_run, "bring an agent online"), ("ask", _cmd_ask, "send one task and print the result")):
         p = sub.add_parser(name, help=helptext)
         if name == "run":
@@ -646,7 +675,7 @@ def main(argv: list[str] | None = None) -> None:
             p.add_argument("capability")
             p.add_argument("payload", nargs="?", help="JSON object, or plain text sent as {\"text\": ...}")
             p.add_argument("--timeout", type=float, default=300)
-        p.add_argument("--key", help="key file downloaded when you published the agent")
+        p.add_argument("--key", help="key file of the agent")
         p.add_argument("--as", dest="as_agent", help="saved agent id, DID or name (default: most recent)")
         p.set_defaults(fn=fn)
 

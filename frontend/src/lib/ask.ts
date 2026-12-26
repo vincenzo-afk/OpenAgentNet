@@ -6,7 +6,7 @@ import { authed, type Kind } from "@/lib/session";
 export type Refusal = Error & { status?: number };
 
 /** Calls the API below /v1 as whoever is signed in, or as nobody, and turns a refusal into words. */
-export async function ask<T>(as: Kind | Kind[] | null, path: string, method = "GET", body?: unknown): Promise<T> {
+export async function ask<T>(as: Kind | null, path: string, method = "GET", body?: unknown): Promise<T> {
   const init = { method, body: body === undefined ? undefined : JSON.stringify(body) };
   let r: Response;
   try {

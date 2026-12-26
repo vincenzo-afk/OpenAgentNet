@@ -1,8 +1,12 @@
-import asyncio
+"""Follows and digests. The sign-in itself is Clerk's: tests/unit/test_clerk.py."""
 
-import pytest
+from types import SimpleNamespace
 
+from app.core import clerk
 from app.intel import accounts
+from app.models.intel import Subscriber
+from app.models.profile import Profile
+from app.models.security import SecurityAlert
 
 
 def test_clean_follows_drops_unknown_kinds_and_duplicates():
@@ -18,41 +22,52 @@ def test_render_lists_only_recorded_items():
     assert accounts.render({"releases": [], "resources": [], "papers": [], "hackathons": []}, "u") is None
 
 
-def test_sign_in_refused_without_smtp(monkeypatch):
-    monkeypatch.setattr(accounts, "email_configured", lambda: False)
-    with pytest.raises(accounts.EmailUnavailable):
-        asyncio.run(accounts.request_link(None, "a@b.co"))
-    with pytest.raises(ValueError):
-        asyncio.run(accounts.request_link(None, "not-an-email"))
+class DB:
+    """Rows that are due, as send_digests reads them."""
+
+    def __init__(self, *rows):
+        self.rows, self.gone = list(rows), []
+
+    async def execute(self, *_):
+        return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: self.rows))
+
+    async def commit(self):
+        pass
+
+    async def delete(self, row):
+        self.gone.append(row.clerk_id)
 
 
-def test_sign_in_stores_only_token_hash_and_emails_link(monkeypatch):
-    sent, added = [], []
+async def test_digests_go_to_the_address_clerk_gives_at_that_moment(monkeypatch):
+    sent = []
 
-    class Res:
-        def scalar_one_or_none(self):
-            return None
+    async def send(to, subject, body):
+        sent.append(to)
 
-    class DB:
-        async def execute(self, *_):
-            return Res()
+    async def news(*_, **__):
+        return {"releases": [{"name": "Ollama", "tag": "v1", "url": "https://x/r", "resource": "ollama"}]}
 
-        def add(self, row):
-            added.append(row)
-
-        async def commit(self):
-            pass
-
-    async def fake_send(to, subject, body):
-        sent.append((to, body))
+    async def email_of(user):
+        if user == "user_gone":
+            raise clerk.Gone(user)
+        if user == "user_later":
+            raise clerk.Unavailable
+        return {"user_ada": "ada@example.org"}.get(user)
 
     monkeypatch.setattr(accounts, "email_configured", lambda: True)
-    monkeypatch.setattr(accounts, "send_email", fake_send)
-    asyncio.run(accounts.request_link(DB(), " A@B.co ", {"resource": ["ollama"]}, "daily"))
-    row = added[0]
-    assert row.email == "a@b.co" and row.frequency == "daily" and row.follows == {"resource": ["ollama"]}
-    token = sent[0][1].split("#token=")[1].split()[0]
-    assert row.token_hash == accounts.hash_token(token) and token not in row.token_hash
+    monkeypatch.setattr(accounts, "send_email", send)
+    monkeypatch.setattr(accounts, "digest", news)
+    monkeypatch.setattr(clerk, "email_of", email_of)
+    rows = [Subscriber(clerk_id=f"user_{n}", follows={"resource": ["ollama"]}, frequency="daily") for n in ("ada", "gone", "later", "nomail")]
+    db = DB(*rows)
+    done = await accounts.send_digests(db)
+    assert sent == ["ada@example.org"] and db.gone == ["user_gone"] and done["accounts_gone"] == 1
+    assert rows[0].last_sent_at and rows[2].last_sent_at is None  # tried again next time
+
+
+def test_nothing_about_signing_in_has_a_place_in_the_database():
+    for table in (Subscriber.__table__, Profile.__table__, SecurityAlert.__table__):
+        assert not {"email", "password", "token_hash", "key_hash", "code_hash"} & {c.name for c in table.columns}, table.name
 
 
 def test_notify_categories_and_new_sections():

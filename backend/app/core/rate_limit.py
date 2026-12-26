@@ -28,11 +28,10 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/catalogue/events": (120, 60),  # 120/min per IP: anonymous click events
     "/v1/catalogue/live": (60, 60),  # 60/min per IP: each uncached call reads up to three outside sources
     "/v1/catalogue": (240, 60),  # 240/min per IP: public catalogue search and pages
-    "/v1/intel/submit/account-link": (5, 3600),  # 5/hour per IP: each one sends an email
     "/v1/intel/submit/prompt-edits": (20, 3600),  # 20/hour: author revisions
     "/v1/intel/submit/prompt-votes": (60, 3600),  # 60/hour: one click each
     "/v1/intel/submit": (10, 3600),  # 10/hour: prompts, events and reports wait for moderation
-    "/v1/intel/account": (60, 60),  # 60/min per IP: token guesses are pointless (256-bit) but cheap to cap
+    "/v1/intel/account": (60, 60),  # 60/min per IP: what somebody follows
     "/v1/intel/news/live": (60, 60),
     "/v1/intel/papers/live": (20, 60),  # arXiv takes one request every three seconds
     "/v1/intel": (240, 60),  # 240/min per IP: papers, feeds, trends, prompts, events
@@ -125,9 +124,7 @@ class SecurityHeadersMiddleware:
                 extra = [h for h in self.HEADERS if h[0] not in present]
                 if scope["path"] not in ("/docs", "/redoc"):
                     extra.append((b"content-security-policy", self.POLICY))
-                if (b"authorization" in dict(scope["headers"]) or b"x-account-token" in dict(scope["headers"])
-                        or b"x-profile-key" in dict(scope["headers"])) \
-                        and b"cache-control" not in present:
+                if {b"authorization", b"x-clerk-token"} & dict(scope["headers"]).keys() and b"cache-control" not in present:
                     extra.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": headers + extra}
             await send(message)

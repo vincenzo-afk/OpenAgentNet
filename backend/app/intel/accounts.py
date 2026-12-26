@@ -1,18 +1,13 @@
-"""Email-only accounts: follows kept on the server and digest emails.
+"""What people follow, kept on the server for those who sign in, and the emails about it.
 
-There are no passwords. Signing up (or signing in again) emails a link that
-carries a random token; only its SHA-256 is stored, and each new link replaces
-the old token. The answer to a sign-up never says whether the address already
-had an account. Without SMTP settings, sign-up is refused rather than pretending
-an email was sent.
+Signing in is Clerk's (core/clerk.py). This server keeps the follows and the choices under Clerk's id of the person and
+nothing else: the email address is asked from Clerk at the moment a mail goes out.
 """
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import re
-import secrets
+import logging
 import smtplib
 import ssl
 from datetime import UTC, datetime, timedelta
@@ -20,8 +15,10 @@ from email.message import EmailMessage
 from typing import Any
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import clerk
 from app.core.config import get_settings
 from app.models.catalogue import CatalogueResource as R
 from app.models.intel import Hackathon, ResearchPaper, ResourceRelease, Subscriber
@@ -42,7 +39,7 @@ NOTIFY = {
 }
 DEFAULT_NOTIFY = ["releases", "new_resources", "papers", "hackathons", "deadlines", "activity", "announcements"]
 MAX_PER_KIND = 200
-EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
+log = logging.getLogger(__name__)
 PERIOD = {"daily": timedelta(days=1), "weekly": timedelta(days=7)}
 
 
@@ -52,10 +49,6 @@ class EmailUnavailable(RuntimeError):
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def clean_follows(raw: Any) -> dict[str, list[str]]:
@@ -98,44 +91,17 @@ async def send_email(to: str, subject: str, body: str) -> None:
     await asyncio.to_thread(_send_sync, to, subject, body)
 
 
-def account_link(token: str) -> str:
-    return f"{get_settings().site_url.rstrip('/')}/account#token={token}"
+async def find(db: AsyncSession, clerk_id: str) -> Subscriber:
+    """What this person chose, or the defaults. Those are only kept once something is changed."""
+    row = (await db.execute(select(Subscriber).where(Subscriber.clerk_id == clerk_id))).scalar_one_or_none()
+    return row or Subscriber(clerk_id=clerk_id, follows={}, frequency="weekly")
 
 
-async def request_link(db: AsyncSession, email: str, follows: Any = None, frequency: str | None = None) -> None:
-    """Create the account if needed and email a fresh sign-in link."""
-    email = email.strip().lower()
-    if not EMAIL_RE.match(email):
-        raise ValueError("enter a valid email address")
-    if not email_configured():
-        raise EmailUnavailable("email is not configured on this server")
-    token = secrets.token_urlsafe(32)
-    row = (await db.execute(select(Subscriber).where(Subscriber.email == email))).scalar_one_or_none()
-    if row is None:
-        row = Subscriber(email=email, token_hash=hash_token(token), follows=clean_follows(follows),
-                         frequency=frequency if frequency in ("daily", "weekly", "off") else "weekly")
-        db.add(row)
-    else:
-        row.token_hash = hash_token(token)  # follows of an existing account are only changed once signed in
-    await db.commit()
-    await send_link(email, token)
-
-
-async def send_link(email: str, token: str) -> None:
-    await send_email(email, "Your OpenAgentNet sign-in link", (
-        "Open this link to confirm your email and manage what you follow:\n\n"
-        f"{account_link(token)}\n\n"
-        "The link keeps working until you ask for a new one. If you did not ask for it, ignore this email;\n"
-        "no digest is sent to an address that has not opened its link.\n"))
-
-
-async def by_token(db: AsyncSession, token: str) -> Subscriber | None:
-    if not token or len(token) > 200:
-        return None
-    row = (await db.execute(select(Subscriber).where(Subscriber.token_hash == hash_token(token)))).scalar_one_or_none()
-    if row is not None and row.confirmed_at is None:
-        row.confirmed_at = _now()
-        await db.commit()
+async def keep(db: AsyncSession, row: Subscriber) -> Subscriber:
+    """Make sure it is stored, also when two requests of a new person arrive together."""
+    if row.id is None:
+        await db.execute(insert(Subscriber).values(clerk_id=row.clerk_id, follows={}, frequency="weekly").on_conflict_do_nothing())
+        row = (await db.execute(select(Subscriber).where(Subscriber.clerk_id == row.clerk_id))).scalar_one()
     return row
 
 
@@ -146,9 +112,8 @@ def clean_notify(raw: Any) -> list[str]:
 
 
 def view(row: Subscriber) -> dict[str, Any]:
-    return {"email": row.email, "follows": clean_follows(row.follows), "frequency": row.frequency,
+    return {"follows": clean_follows(row.follows), "frequency": row.frequency,
             "notify": clean_notify(row.notify), "notify_options": NOTIFY,
-            "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None,
             "last_sent_at": row.last_sent_at.isoformat() if row.last_sent_at else None,
             "email_enabled": email_configured(), "push_key": _push_key()}
 
@@ -161,6 +126,7 @@ def _push_key() -> str | None:
 
 async def update(db: AsyncSession, row: Subscriber, *, follows: Any = None, frequency: str | None = None,
                  notify: Any = None) -> dict:
+    row = await keep(db, row)
     if notify is not None:
         row.notify = clean_notify(notify)
     if follows is not None:
@@ -294,7 +260,7 @@ def render(d: dict[str, list], account_url: str) -> str | None:
     if not lines:
         return None
     return "\n".join(["What changed in what you follow:", "", *lines,
-                      f"Change what you follow or stop these emails (sign in by email): {account_url}"])
+                      f"Change what you follow or stop these emails: {account_url}"])
 
 
 async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
@@ -306,8 +272,8 @@ async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
     now = _now()
     pushed = 0
     rows = (await db.execute(select(Subscriber).where(
-        Subscriber.confirmed_at.is_not(None), Subscriber.frequency != "off").limit(limit))).scalars().all()
-    sent = empty = skipped = 0
+        Subscriber.frequency != "off").limit(limit))).scalars().all()
+    sent = empty = skipped = left = 0
     for row in rows:
         period = PERIOD[row.frequency]
         if row.last_sent_at and now - row.last_sent_at < period - timedelta(hours=1):
@@ -322,8 +288,18 @@ async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
             row.last_sent_at = now
             empty += 1
             continue
-        if email_configured():
-            await send_email(row.email, "OpenAgentNet: what changed", body)
+        try:
+            to = await clerk.email_of(row.clerk_id) if email_configured() else None
+        except clerk.Gone:  # they deleted their account at Clerk
+            await db.delete(row)
+            left += 1
+            continue
+        except clerk.Unavailable:  # the next round tries again
+            log.warning("A digest waits: Clerk did not answer")
+            skipped += 1
+            continue
+        if to:
+            await send_email(to, "OpenAgentNet: what changed", body)
         n = sum(1 for ln in body.splitlines() if ln.startswith("- "))
         pushed += (await push.notify(db, row, "OpenAgentNet", f"{n} update{'s' if n != 1 else ''} in what you follow",
                                      f"{site}/account"))["sent"]
@@ -331,4 +307,4 @@ async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
         sent += 1
         await db.commit()
     await db.commit()
-    return {"sent": sent, "nothing_new": empty, "not_due": skipped, "browser_notifications": pushed}
+    return {"sent": sent, "nothing_new": empty, "not_due": skipped, "accounts_gone": left, "browser_notifications": pushed}

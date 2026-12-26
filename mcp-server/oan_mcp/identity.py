@@ -164,28 +164,6 @@ def _write_private(path: Path, data: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-class ProfileStore:
-    """The profile this computer publishes on, one per network, in ``~/.openagentnet/profiles``."""
-
-    def __init__(self, root: Path | None = None):
-        self.root = (root or oan_home()) / "profiles"
-
-    def _path(self, base_url: str) -> Path:
-        return self.root / f"{slugify(base_url.split('://', 1)[-1])}.json"
-
-    def save(self, base_url: str, handle: str, key: str) -> Path:
-        path = self._path(base_url)
-        _write_private(path, {"handle": handle, "key": key, "base_url": base_url})
-        return path
-
-    def get(self, base_url: str) -> dict[str, str] | None:
-        try:
-            data = json.loads(self._path(base_url).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        return data if data.get("key") and data.get("base_url") == base_url else None
-
-
 class KeyStore:
     def __init__(self, root: Path | None = None):
         self.root = (root or oan_home()) / "agents"

@@ -8,13 +8,11 @@ from __future__ import annotations
 import csv
 import io
 import json
-import smtplib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -574,13 +572,8 @@ def _incident(i: Incident) -> dict[str, Any]:
 
 
 class Alerts(Body):
-    email: str = Field(max_length=254)
     approvals: bool = True
     incidents: bool = True
-
-
-class Code(Body):
-    code: str = Field(min_length=1, max_length=40)
 
 
 @router.get("/alerts")
@@ -590,28 +583,15 @@ async def alert_choice(me: Me, db: Db) -> dict[str, Any]:
 
 @router.put("/alerts")
 async def choose_alerts(body: Alerts, me: Me, db: Db) -> dict[str, Any]:
-    """An email when something waits for an answer or went wrong. A new address must be confirmed with a code first."""
+    """An email, to the address confirmed at Clerk, when something waits for an answer or went wrong."""
     try:
-        return alerts.view(await alerts.choose(db, me["handle"], body.email, body.approvals, body.incidents))
-    except alerts.TooSoon as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
-    except (EmailUnavailable, OSError, smtplib.SMTPException):
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server cannot send email right now") from None
-
-
-@router.post("/alerts/confirm")
-async def confirm_alerts(body: Code, me: Me, db: Db) -> Any:
-    if not await alerts.confirm(db, me["handle"], body.code):
-        # Answered and not raised: an error would undo the count of wrong tries.
-        return JSONResponse({"detail": "That code is wrong or too old"}, status.HTTP_422_UNPROCESSABLE_ENTITY)
-    return alerts.view(await db.get(SecurityAlert, me["handle"]))
+        return alerts.view(await alerts.choose(db, me["handle"], body.approvals, body.incidents))
+    except EmailUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
 
 
 @router.delete("/alerts", status_code=status.HTTP_204_NO_CONTENT)
 async def no_alerts(me: Me, db: Db) -> None:
-    """The address is erased."""
     if row := await db.get(SecurityAlert, me["handle"]):
         await db.delete(row)
 

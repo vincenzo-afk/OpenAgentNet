@@ -209,13 +209,11 @@ class Hackathon(Base):
 
 
 class Subscriber(Base):
-    """An email-only account: no password. The secret is a token sent by email (stored hashed)."""
+    """What somebody follows and how they want to hear of it. Their address and sign-in are with Clerk, not here."""
 
     __tablename__ = "intel_subscribers"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    email: Mapped[str] = mapped_column(Text, nullable=False, unique=True)  # lower-cased
-    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    clerk_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     follows: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)  # kind -> [values]
     frequency: Mapped[str] = mapped_column(Text, nullable=False, default="weekly")  # daily | weekly | off
     notify: Mapped[list | None] = mapped_column(JSONB)  # digest sections; None means the defaults
@@ -254,7 +252,7 @@ class Announcement(Base):
 
 
 class PushSubscription(Base):
-    """A browser's Web Push endpoint, tied to an email account."""
+    """A browser's Web Push endpoint, tied to what somebody follows."""
 
     __tablename__ = "push_subscriptions"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

@@ -14,7 +14,7 @@ const NEXT = [
   ["/free-apis", "Free", "Services with a free plan, and what the limits are."],
   ["/collections", "Collections", "Good sets for common jobs, chosen by people."],
   ["/news", "News", "Headlines from AI makers and the press."],
-  ["/share", "Publish", "Show what you made: get your own page and let people follow you."],
+  ["/share", "Publish", "Add links to what you made on a page of your own, and let people follow you."],
 ];
 
 export default function StartPage() {

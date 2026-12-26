@@ -89,6 +89,7 @@ jobs:
           curl -s http://localhost:8000/v1/ready | tee /dev/stderr | grep -q '"nats":"ok"'
           cd .. && python3 e2e_test.py
         env:
+          OPEN_REGISTRATION: "true" # no Clerk here; how sign-ins are checked has tests of its own
           DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
           REDIS_URL: redis://localhost:6379/0
 

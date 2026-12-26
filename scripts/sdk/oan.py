@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import datetime as _dt
 import json
+import os
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -126,6 +127,8 @@ class Agent:
         resp = requests.post(
             f"{self.base_url}/agents/register",
             json={"identity": manifest, "proof": proof},
+            # Your API key from the website's Account page. A network of your own may do without (OPEN_REGISTRATION).
+            headers={"Authorization": f"Bearer {key}"} if (key := os.environ.get("OAN_API_KEY")) else {},
             timeout=30,
         )
         resp.raise_for_status()

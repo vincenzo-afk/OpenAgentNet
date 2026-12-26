@@ -58,6 +58,7 @@ class OpenAgentNetClient:
         return response.json()
 
     def register(self, identity: Mapping[str, Any], proof: Mapping[str, str]) -> dict[str, Any]:
+        """Connect an agent. ``token`` of this client must be your API key from the website's Account page."""
         return self._request("POST", "/agents/register", json={"identity": identity, "proof": proof})
 
     def get_agent(self, agent_id: str) -> dict[str, Any]:

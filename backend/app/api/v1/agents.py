@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import clerk
+from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, is_admin, require_scope, require_self
 from app.schemas.agent import (
     AgentListResponse,
@@ -16,7 +18,9 @@ from app.schemas.agent import (
 )
 from app.core.identifiers import parse_agent_id
 from app.core.security import void_agent_tokens
-from app.security import engine, events, response
+from app.profiles.stores import Refused, SqlStore
+from app.security import engine, events, response, workspaces
+from app.security.rules import NotAllowed
 from app.schemas.versioning import AgentVersionDiffResponse, AgentVersionListResponse
 
 from app.services.messaging import MessagingService
@@ -27,6 +31,13 @@ registry_service = RegistryService()
 messaging_service = MessagingService()
 
 
+async def owner_of_new(request: Request) -> clerk.Caller | None:
+    """Agents join on behalf of a person: somebody signed in, or an AI agent with that person's Clerk API key."""
+    if get_settings().open_registration and clerk.HEADER not in request.headers and "Authorization" not in request.headers:
+        return None
+    return await clerk.signed_in(request)
+
+
 @router.post(
     "/agents/register",
     response_model=RegistrationResponse,
@@ -35,14 +46,25 @@ messaging_service = MessagingService()
 async def register_agent(
     body: RegistrationRequest,
     db: Annotated[AsyncSession, Depends(get_db_session, scope="function")],
+    owner: Annotated[clerk.Caller | None, Depends(owner_of_new)],
 ):
+    """Connect an agent for teamwork. It keeps running where it runs; this keeps its description and public key."""
+    store = SqlStore(db)
+    me: dict[str, Any] | None = await store.by_clerk(owner.id) if owner else None
+    if me and (me["suspended"] or me["hidden"]):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This profile is suspended or hidden, so it cannot connect agents")
     try:
         result = await registry_service.register(
             db,
             manifest=body.identity,
             proof=body.proof.model_dump(),
         )
+        if me and (agent_id := parse_agent_id(result["agent_id"])):
+            await store.link_agent(me["handle"], agent_id)
+            await workspaces.claim(db, me["handle"], agent_id)
         return RegistrationResponse(**result)
+    except (Refused, NotAllowed) as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     except ValueError as e:
         detail = str(e)
         if "already registered" in detail:

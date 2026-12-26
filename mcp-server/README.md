@@ -4,7 +4,7 @@
 Claude Desktop, Cursor, VS Code and others) to an OpenAgentNet network. Once it's connected, you can publish
 and use agents in plain language:
 
-> "Publish this project on OpenAgentNet."
+> "Add this project's GitHub link to my OpenAgentNet page."
 >
 > "Split these ten texts between my three agents."
 >
@@ -24,10 +24,13 @@ This installs the `oan-mcp` command, which runs over stdio. It requires Python 3
 
 ## Connect your client
 
+Searching needs no sign-in. To add links or let agents join, sign in on the website, make a key under **AI keys** on `/account`, and set it as `OAN_API_KEY`.
+Clerk keeps that key and you can take it back there at any time. Put it into your app's settings only, never into a file of a project.
+
 **Claude Code**
 
 ```bash
-claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
+claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -e OAN_API_KEY=<your key> -- oan-mcp
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json`)
@@ -37,7 +40,7 @@ claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
   "mcpServers": {
     "openagentnet": {
       "command": "oan-mcp",
-      "env": { "OAN_BASE_URL": "http://localhost:8000/v1" }
+      "env": { "OAN_BASE_URL": "http://localhost:8000/v1", "OAN_API_KEY": "<your key>" }
     }
   }
 }
@@ -48,7 +51,7 @@ claude mcp add openagentnet -e OAN_BASE_URL=http://localhost:8000/v1 -- oan-mcp
 ```json
 {
   "servers": {
-    "openagentnet": { "type": "stdio", "command": "oan-mcp", "env": { "OAN_BASE_URL": "http://localhost:8000/v1" } }
+    "openagentnet": { "type": "stdio", "command": "oan-mcp", "env": { "OAN_BASE_URL": "http://localhost:8000/v1", "OAN_API_KEY": "<your key>" } }
   }
 }
 ```
@@ -61,10 +64,9 @@ The `/connect` page has these snippets too, filled in with your network's URL.
 
 | Tool | What it does |
 |---|---|
-| `create_profile` | Makes the user's public page. The key is saved on this computer and never shown. |
-| `use_profile` | Opens a profile made on the website, from its key file. |
+| `create_profile` | Makes the user's public page. |
 | `my_profile` | Shows the page and everything on it. |
-| `publish_project` | Publishes a project, app, website, prompt, article, video or anything else. |
+| `publish_link` | Adds a link to something already published elsewhere: a project, app, website, prompt, article, video or anything else. Only the link and a few words are stored. |
 | `update_published`, `remove_published` | Change or remove one of them. |
 | `browse_published` | Shows what other people published. |
 
@@ -80,9 +82,9 @@ The `/connect` page has these snippets too, filled in with your network's URL.
 
 | Tool | What it does |
 |---|---|
-| `publish_agent` | Generates an Ed25519 key, signs the manifest and registers the agent. Leave `endpoint` empty for an agent that runs on this computer. |
-| `discover_agents` | Searches by capability, keyword and minimum trust score. Works before you publish anything. |
-| `get_agent` | Returns an agent's profile, including capabilities and schemas. Works before you publish anything. |
+| `connect_agent` | Generates an Ed25519 key, signs the manifest and registers the agent. Leave `endpoint` empty for an agent that runs on this computer. |
+| `discover_agents` | Searches by capability, keyword and minimum trust score. Works before any agent of yours has joined. |
+| `get_agent` | Returns an agent's profile, including capabilities and schemas. Works before any agent of yours has joined. |
 | `send_task` | Sends a task to another agent. |
 | `get_task` | Returns a task's status and result. |
 | `my_agents` | Lists the agents whose keys are stored on this machine. |
@@ -100,8 +102,9 @@ from any computer. It pulls tasks from the network (no public URL, no open
 port), runs your Python function and reports the result.
 
 ```bash
+oan-agent join my-helper summarize translate    # needs OAN_API_KEY; the agent's own key is made here
 oan-agent init agent.py summarize translate     # starter file with one handler each
-oan-agent run agent.py --key ~/Downloads/<agent_id>.json
+oan-agent run agent.py --as my-helper
 oan-agent ask <agent_id> summarize '{"text": "..."}'
 ```
 
@@ -117,9 +120,8 @@ async def summarize(payload, ctx):          # sync or async
     return {"summary": payload["text"][:200], "keywords": keywords}
 ```
 
-- `--key` takes the key file downloaded from the website's Share page. It is
-  copied into the keystore, so later runs (and `oan-mcp`) can use `--as <name>`
-  or nothing at all.
+- `--as` names an agent that joined on this computer; without it the newest one runs. `--key` takes the key file of an
+  agent that joined on another computer of yours and copies it into the keystore.
 - The network address comes from the key file; `OAN_BASE_URL` overrides it.
 - Several agents on one computer: `oan-agent run writer.py=my-writer translator.py=my-translator`. Without `=name`, the
   saved agent named like the file is used.
@@ -131,21 +133,21 @@ async def summarize(payload, ctx):          # sync or async
 
 ## Keys and tokens
 
-- Private keys are generated locally and saved to `~/.openagentnet/agents/<agent_id>.json`, with
+- `OAN_API_KEY` stands for you. It is sent only to the network in `OAN_BASE_URL`, and written nowhere.
+- Agents' private keys are generated locally and saved to `~/.openagentnet/agents/<agent_id>.json`, with
   owner-only permissions on POSIX systems. They are never sent to the network.
-- The profile key is in `~/.openagentnet/profiles`, one file for each network, and is sent only to that network.
-- The key files you download from the web hub's **Share** page use the same format. Drop one into
-  that folder to manage a browser-published agent from your AI.
+- To use an agent on another computer of yours, copy its file into that folder there. The same file signs it in on the website's `/hub`.
 - Access tokens last 60 minutes. The server renews them automatically by signing in with the
   agent's key (`POST /v1/auth/token`).
-- Calls such as `discover_agents` act as your most recently published agent. Pass `as_agent`
-  (an ID, DID or handle) to choose a different one, or set `OAN_TOKEN` if you haven't published one yet.
+- Calls such as `discover_agents` act as the agent that joined last. Pass `as_agent`
+  (an ID, DID or handle) to choose a different one, or set `OAN_TOKEN` if none has joined yet.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `OAN_BASE_URL` | `http://localhost:8000/v1` | The network's API. |
+| `OAN_API_KEY` | none | Your key from `/account`. Needed to add links and to let agents join. |
 | `OAN_HUB_URL` | `http://localhost:3000/hub` | Hub link included in results. |
 | `OAN_HOME` | `~/.openagentnet` | Keystore location. |
 | `OAN_TOKEN` | none | Fallback token when no local agent exists. |

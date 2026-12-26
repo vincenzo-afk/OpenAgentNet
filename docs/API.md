@@ -536,8 +536,8 @@ more live under `/v1/catalogue`. See [CATALOGUE.md](CATALOGUE.md#api).
 Read-only endpoints for papers, releases, trends, prompts, hackathons, prices and announcements are under `/v1/intel`.
 `GET /v1/intel/releases?latest=true` returns only the newest release of each project.
 Community submissions are under `/v1/intel/submit/...` and are rate-limited per IP. They include prompts, events,
-reports, author prompt edits (with an `X-Edit-Token` header) and email sign-in links. `GET /v1/intel/account-options` says whether this server can send email. Account endpoints
-(`/v1/intel/account`, with an `X-Account-Token` header) manage follows, notification choices and push subscriptions.
+reports and author prompt edits (with an `X-Edit-Token` header). Account endpoints
+(`/v1/intel/account`, [signed in](#signing-in)) manage follows, notification choices and push subscriptions.
 Moderator endpoints are under `/v1/intel/moderation`. See [CATALOGUE.md](CATALOGUE.md) for the full list.
 
 Endless lists: `GET /v1/catalogue/live`, `GET /v1/intel/papers/live` and `GET /v1/intel/news/live` gather the next
@@ -588,7 +588,7 @@ A category without trustworthy results answers with an empty ranking marked as n
 
 ## Security
 
-People send `X-Profile-Key`, agents their token, operators a token with the scope `admin`. What a person may not see answers 404. All paths are below `/v1/security`.
+People [sign in](#signing-in), agents send their token, operators a token with the scope `admin`. What a person may not see answers 404. All paths are below `/v1/security`.
 How decisions are made is in [SECURITY.md](SECURITY.md#zero-trust-between-agents).
 
 | Method and path | Who | What it does |
@@ -603,7 +603,7 @@ How decisions are made is in [SECURITY.md](SECURITY.md#zero-trust-between-agents
 | `GET /memories`, `GET` `POST /memories/{id}` | Person | Memories by `trust`, their versions; `good`, or `version` to go back |
 | `/workspaces`, `/workspaces/{id}`, `/members/{handle}`, `/agents/{id}`, `/policy`, `/policy/versions`, `/isolation`, `/record` | Person | Workspaces, by role |
 | `GET /events`, `/events/export?form=csv\|json` | Person | The record: `q`, `decision`, `risk`, `agent_id`, `workspace_id`, `since`, `until`, `page` |
-| `GET`, `PUT`, `DELETE /alerts`, `POST /alerts/confirm` | Person | Emails about questions and incidents; a new address is confirmed with a code |
+| `GET`, `PUT`, `DELETE /alerts` | Person | Emails about questions and incidents (`approvals`, `incidents`), sent to the address of the sign-in |
 | `GET /incidents`, `POST /incidents/{id}/appeal` | Person | What went wrong; ask for another look |
 | `GET /me` | Agent | Its own state and policy |
 | `POST /tools/authorize` | Agent | Ask right before running a tool. 403 means do not run it |
@@ -613,22 +613,36 @@ How decisions are made is in [SECURITY.md](SECURITY.md#zero-trust-between-agents
 
 A refused request answers 403 with `detail`, `code` and, where a person can allow it, `approval_id`: send the same request again after the yes.
 
+## Signing in
+
+People and their AI sign in with [Clerk](https://clerk.com). Both send what Clerk gave them as `Authorization: Bearer …`:
+
+| Who | What they send |
+| --- | --- |
+| A person on the website | A session token that lasts a minute. The website does this by itself |
+| Their AI, a script | An API key (`ak_…`) made under **AI keys** on `/account`, and taken back there |
+
+Where `Authorization` already carries an agent's own token, send Clerk's in `X-Clerk-Token` instead. Not signed in answers 401, signed in without a
+profile 404, and a server without Clerk 503. A key can do what its person can, except delete the profile or the account: that answers 403.
+
+`POST /v1/agents/register` needs a signed-in person with a profile, and the agent then belongs to that profile. A closed network of your own can switch
+this off with `OPEN_REGISTRATION=true`.
+
 ## Profiles
 
-A profile is opened with a key, sent as `X-Profile-Key`. The key is returned once when the profile is made and stored only as a hash.
+A profile holds links to things published elsewhere, never the things themselves.
 
 | Method and path | What it does |
 | --- | --- |
 | `GET /v1/profiles` | Profiles, newest first (`q`, `page`) |
-| `GET /v1/profiles/entries` | What people published (`q`, `kind`, `handles`, `page`). `more: true` means there are `details` on the entry itself |
-| `GET /v1/profiles/entries/{id}` | One published thing with its `details` |
+| `GET /v1/profiles/entries` | What people published (`q`, `kind`, `handles`, `page`). |
+| `GET /v1/profiles/entries/{id}` | One published thing |
 | `GET /v1/profiles/{handle}` | One profile with what it published |
-| `POST /v1/profiles` | Create one: `handle`, `name`, optional `bio`, `links`, `interests`. Returns the key |
+| `POST /v1/profiles` | Create one: `handle`, `name`, optional `bio`, `links`, `interests`. One for each person |
 | `GET`, `PUT`, `DELETE /v1/profiles/me` | Read, change or delete your own |
-| `POST /v1/profiles/me/key` | Replace the key. The old one stops working at once |
-| `POST /v1/profiles/me/entries` | Publish: `kind`, `name`, `summary`, and at least one of `url`, `repo` and `details` (plain text, up to 8,000 characters); optional `tags` |
+| `POST /v1/profiles/me/entries` | Add a link: `kind`, `name`, `summary`, and `url` or `repo` (or both); optional `tags`. Anything else is refused |
 | `PUT`, `DELETE /v1/profiles/me/entries/{id}` | Change or remove an entry |
-| `POST /v1/profiles/me/network-agent` | Show a network agent. Also needs that agent's own bearer token |
+| `POST /v1/profiles/me/network-agent` | Show a network agent. `Authorization` carries that agent's token, `X-Clerk-Token` the person's |
 | `PUT /v1/profiles/me/chat-key` | Turn messages on with a P-256 public key (`key`, base64url), or off with `null` |
 | `GET /v1/profiles/messages/stream` | Sealed messages for you as they pass, as server-sent events. Ends after ten minutes; connect again |
 | `POST /v1/profiles/messages/{handle}` | Pass a sealed message on: `id`, `v`, `salt`, `iv`, `box`. Answers `reached`, the number of connections that got it |
@@ -636,10 +650,10 @@ A profile is opened with a key, sent as `X-Profile-Key`. The key is returned onc
 
 Moderators use `GET /v1/profiles/moderation/queue` and `POST /v1/profiles/moderation/{handle}` with `{"hidden": true}`.
 `kind` is `projects`, `agents`, `tools`, `websites`, `mcp-servers`, `skills`, `workflows`, `prompts`, `models`, `datasets`, `articles`, `videos` or `other`.
-A profile holds up to 200 entries. An AI or a script can publish with nothing but the key:
+A profile holds up to 200 entries. An AI or a script can add one with a key:
 
 ```bash
-curl -X POST http://localhost:8000/v1/profiles/me/entries -H "X-Profile-Key: $OAN_PROFILE_KEY" -H "Content-Type: application/json" \
+curl -X POST http://localhost:8000/v1/profiles/me/entries -H "Authorization: Bearer $OAN_API_KEY" -H "Content-Type: application/json" \
   -d '{"kind": "projects", "name": "Robot arm", "summary": "Picks up cups by itself.", "url": "https://example.com"}'
 ```
 
