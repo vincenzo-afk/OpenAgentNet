@@ -142,7 +142,7 @@ def servers(known: Known) -> Iterator[tuple[float, Out]]:
 
 
 def hub(known: Known) -> Iterator[tuple[float, Out]]:
-    for ref, likes, data in rows(f"SELECT id, likes, cardData FROM '{HUB}spaces.parquet' WHERE likes >= 1 AND NOT coalesce(disabled, false) AND NOT coalesce(private, false)"):
+    for ref, likes, data in rows(f"SELECT id, likes, cardData FROM '{HUB}spaces.parquet' WHERE likes >= 1 AND NOT coalesce(private, false)"):
         if f"huggingface-spaces|{ref}".lower() in known.ids:
             continue
         try:
