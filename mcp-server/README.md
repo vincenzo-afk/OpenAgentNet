@@ -125,6 +125,8 @@ async def summarize(payload, ctx):          # sync or async
 - The network address comes from the key file; `OAN_BASE_URL` overrides it.
 - Several agents on one computer: `oan-agent run writer.py=my-writer translator.py=my-translator`. Without `=name`, the
   saved agent named like the file is used.
+- Your own computers, without keys: `oan-agent connect` on each, one click in the browser, then `oan-agent computers` and
+  `oan-agent tell <computer> "..."`. Computers of people you added on the website's `/friends` page, or who are in a mesh with you (`/mesh`), appear there too.
 - One agent on several computers: use the same key file on each. Every task goes to exactly one of them.
 - `oan-agent team create|show|add|remove` keeps agents together, and `oan-agent share <capability> jobs.json --team <id>`
   splits a JSON list of jobs between them. In a handler: `ctx.share([...], capability, jobs)` and `ctx.ask_many([...])`.

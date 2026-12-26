@@ -2,7 +2,8 @@ name: Fresh
 
 # Every half hour: read the sources for what is new and publish it in one small file. Running sites fetch that file by
 # themselves (keep_fresh in backend/app/catalogue/archive.py), so nothing has to be deployed. GitHub starts scheduled runs
-# when it has room, which can be some minutes late.
+# when it has room, which can be some minutes late or not at all. So each run also starts the one after it, as long as the
+# timer stays silent. To stop all of it, switch this workflow off under Actions.
 on:
   schedule:
     - cron: '11,41 * * * *'
@@ -11,10 +12,9 @@ on:
 permissions:
   contents: write
 
-concurrency: fresh
-
 jobs:
   gather:
+    concurrency: fresh
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -36,3 +36,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: gh release upload fresh state/fresh.db.gz state/fresh.jsonl.gz state/places.json --clobber
+
+  next:
+    needs: gather
+    if: always() && !cancelled() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the next run half an hour after this one, unless the timer does
+        run: |
+          begun=$(date -d "$(gh run view ${{ github.run_id }} --json startedAt -q .startedAt)" +%s)
+          left=$(( begun + 1800 - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then sleep "$left"; fi
+          newer=$(gh run list --workflow fresh.yml -L 20 --json databaseId -q '[.[] | select(.databaseId > ${{ github.run_id }})] | length')
+          if [ "$newer" -gt 0 ]; then echo "The timer has started one"; else gh workflow run fresh.yml --ref main; fi

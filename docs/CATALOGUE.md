@@ -149,6 +149,13 @@ topics and the orders "updated" and "name" use only the database, because the ar
 | [Reference Source](https://huggingface.co/datasets/referencesource/mcp-server-registry-health) | CC0 | Servers of the official MCP Registry that answered when it last called, with the number of their tools |
 | [Present of AI](https://huggingface.co/datasets/presentofai/ai-companies) | CC BY 4.0 | AI products and the companies behind them, sorted by what the text says |
 | [United Compute](https://huggingface.co/datasets/united-compute/gpu-prices) | CC BY 4.0 | One entry for each GPU at each cloud, without prices because they change within the hour |
+| [Awesome AI Agent Stack](https://github.com/tayyabimam1/awesome-ai-agent-stack), tayyabimam1 | CC BY 4.0 | Repositories sorted by hand; its category counts before a guessed one |
+| More curated lists | CC0 | [awesome-deepseek-harness](https://github.com/0xsline/awesome-deepseek-harness), [awesome-ai-harness](https://github.com/weiwei966/awesome-ai-harness), [awesome-agent-infrastructure](https://github.com/backblaze-labs/awesome-agent-infrastructure), [awesome-ai-coding-sandboxes](https://github.com/fhiltscher/awesome-ai-coding-sandboxes), [awesome-voice-agents](https://github.com/whobot-ai/awesome-voice-agents), [awesome-ai-testing](https://github.com/tugkanboz/awesome-ai-testing), [awesome-LangGraph](https://github.com/vonzosten/awesome-LangGraph), [awesome-ChatGPT-repositories](https://github.com/taishi-i/awesome-ChatGPT-repositories), [awesome-japanese-nlp-resources](https://github.com/taishi-i/awesome-japanese-nlp-resources), [awesome-ai-for-economists](https://github.com/hanlulong/awesome-ai-for-economists) |
+| More curated lists | CC BY 4.0 | [awesome-hermes-agent](https://github.com/0xNyk/awesome-hermes-agent) by 0xNyk, [awesome-generative-ui](https://github.com/narrowin/awesome-generative-ui) by narrowin, [awesome-ai-companion](https://github.com/DasterProkio/awesome-ai-companion) by DasterProkio |
+| More curated lists | MIT | [awesome-agent-runtime](https://github.com/sandbaseai/awesome-agent-runtime), [awesome-voice-ai](https://github.com/ALLBOTSIO/awesome-voice-ai), [awesome-llm-observability](https://github.com/Awesome-llms-labs/awesome-llm-observability), [Orchestration Atlas](https://github.com/erson/orchestration-atlas) |
+| [Pi packages](https://huggingface.co/datasets/kth8/pi-dev-plugins), kth8 | Apache-2.0 | Extensions, skills and themes for the Pi coding agent, listed as plugins |
+| [AIToolBuzz](https://huggingface.co/datasets/aitoolbuzz/ai-tools-database-25k-aitoolbuzz) | CC BY-SA 4.0 | AI products whose site worked and that no other directory here has. Its lines are shortened |
+| [OSSInsight](https://huggingface.co/datasets/ossinsight/github-repos) | ODC-BY | Repositories with 3 stars that are newer than the GitHub metadata, sorted the same way. Adverts for one shop are left out |
 | `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
 
 An entry is left out when we list it already, when the same skill was copied into another repository, when it has
@@ -273,6 +280,7 @@ Looked at in December 2026 and left out:
   lablab.ai, Taikai, ETHGlobal, AIcrowd and DrivenData have no public API that answers.
 - **No licence, second look:** the lists of ecosystem-graphs, haystack-integrations, spaCy models and Umbrel, and awesome-computer-vision,
   -deep-learning, -rl, -llm-security and awesome-claude-skills.
+- **Collected in a way we do not want:** Open PyPI (its card says it came from PyPI's JSON API, which robots.txt excludes).
 - **Copies or a handful of entries, second look:** awesome-openclaw-skills (ClawHub), Qualcomm AI Hub (Hugging Face), ioBroker, YunoHost, Hackage
   and DUB. MacPorts and the AI-on-Demand platform did not answer. AI Horde's model list is AGPL and partly adult.
 - **Third look:** VaneTools (MIT, 38,000 entries) gives names and links only, so nothing can be said about an entry. MeshKore has no

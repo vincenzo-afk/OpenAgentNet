@@ -24,6 +24,11 @@ Read here, each named with its listings and in docs/CATALOGUE.md:
   Reference Source (CC0)           which servers of the official MCP Registry answer
   Present of AI (CC BY 4.0)        AI products and the companies behind them
   United Compute (CC BY 4.0)       which cloud rents out which GPU
+  Awesome AI Agent Stack (CC BY)   repositories sorted by hand, above all for the smaller categories
+  LISTS (CC0, CC BY 4.0, MIT)      seventeen more lists people keep, about harnesses, voice, sandboxes, testing and more
+  Pi packages (Apache-2.0)         extensions, skills and themes for the Pi coding agent, by kth8
+  AIToolBuzz (CC BY-SA 4.0)        AI products
+  OSSInsight (ODC-BY)              repositories that are newer than the GitHub metadata
 """
 
 from __future__ import annotations
@@ -69,7 +74,27 @@ INDEX = "https://aipluginindex.com/data/listings.json"
 ANSWERS = "https://huggingface.co/datasets/referencesource/mcp-server-registry-health/resolve/main/data/endpoints.jsonl"
 COMPANIES = "hf://datasets/presentofai/ai-companies/data/ai-companies.csv"
 OFFERS = "hf://datasets/united-compute/gpu-prices/data/offers.parquet"
+RAW = "https://raw.githubusercontent.com/"
+STACK = RAW + "tayyabimam1/awesome-ai-agent-stack/HEAD/categories/{}.md"
+SHELVES = {"agent-frameworks-orchestration": "frameworks", "assistants-copilots-personal-agents": "agents", "chat-uis-application-layer": "ui", "coding-agents-harnesses": "coding-agents",
+           "computer-use-gui-agents": "browsers", "data-datasets-synthetic-data": "", "deployment-serving-mlops": "", "developer-tools-utilities": "", "document-processing-data-ingestion": "",
+           "domain-agents-finance-healthcare-research-more": "agents", "evaluation-observability-code-review": "", "image-video-creative-generation": "", "interpretability-alignment-research": "",
+           "local-models-inference-hardware": "local-inference", "mcp-servers-tool-integration": "mcp-servers", "memory-persistent-context": "memory", "model-gateways-routing": "providers",
+           "production-architectures-reference-systems": "", "rag-retrieval": "rag", "sandboxes-browsers-computer-use": "", "skills-plugins-context-engineering": "",
+           "structured-output-guardrails-safety": "security", "ui-application-layer": "ui", "vision-multimodal": "", "voice-speech-audio": "voice", "workflow-automation": "workflows"}
+# A list -> the category of what it holds, or none when it holds all sorts. Each says its licence in its LICENSE file.
+LISTS = {"0xsline/awesome-deepseek-harness": "", "weiwei966/awesome-ai-harness": "harness", "backblaze-labs/awesome-agent-infrastructure": "", "fhiltscher/awesome-ai-coding-sandboxes": "",
+         "whobot-ai/awesome-voice-agents": "voice", "tugkanboz/awesome-ai-testing": "evaluation", "vonzosten/awesome-LangGraph": "", "taishi-i/awesome-ChatGPT-repositories": "",
+         "taishi-i/awesome-japanese-nlp-resources": "", "hanlulong/awesome-ai-for-economists": "",  # CC0
+         "0xNyk/awesome-hermes-agent": "", "narrowin/awesome-generative-ui": "ui", "DasterProkio/awesome-ai-companion": "",  # CC BY 4.0
+         "sandbaseai/awesome-agent-runtime": "", "ALLBOTSIO/awesome-voice-ai": "voice", "Awesome-llms-labs/awesome-llm-observability": "observability"}  # MIT
+ATLAS = RAW + "erson/orchestration-atlas/HEAD/data/projects.csv"  # MIT
+PI = "https://huggingface.co/datasets/kth8/pi-dev-plugins/resolve/main/dataset.jsonl"
+BUZZ = "https://huggingface.co/datasets/aitoolbuzz/ai-tools-database-25k-aitoolbuzz/resolve/main/ai_tools_database_25k_aitoolbuzz.csv"
+NEWER = "hf://datasets/ossinsight/github-repos/github_repos/github_repos-{}.parquet"  # the last of 29 hold what was made after the GitHub metadata
 ABOUT_AI = r"(^| )(cs\.(AI|CL|CV|LG|MA|NE|RO)|stat\.ML)( |$)"
+PRODUCTS = {"agents", "browsers", "coding-agents", "compute", "evaluation", "low-code", "memory", "observability", "orchestration", "providers", "rag", "security",
+            "tooling", "ui", "vector-databases", "voice", "workflows"}
 PER_REPOSITORY = 60  # a repository with thousands of entries is a copy machine or a flood
 Out = tuple[str, str, int, str, str, str | None, str, tuple[str | None, ...]]
 
@@ -377,15 +402,13 @@ def answering(known: Known) -> Iterator[tuple[float, Out]]:
 
 def companies(known: Known) -> Iterator[tuple[float, Out]]:
     """AI products by the companies that make them. What the text says decides about the category, else it is a tool."""
-    products = {"agents", "browsers", "coding-agents", "compute", "evaluation", "low-code", "memory", "observability", "orchestration", "providers", "rag", "security",
-                "tooling", "ui", "vector-databases", "voice", "workflows"}
     for ref, name, site, text, listed in rows(f"SELECT presentofai_url, name, website, one_liner, listing_type FROM read_csv('{COMPANIES}', header=true, all_varchar=true)"):
         host, text = host_of(site), tidy(text).lstrip(",. ")
         if not str(site).startswith("https://") or len(text) < 25 or host in known.sites:
             continue
         known.sites.add(host)
         kind = shelving.shelf(name, text, [])
-        yield 10 * (listed == "spotlight"), (kind if kind in products else "tools", "presentofai", 0, tidy(name, 90), ref.removeprefix("https://presentofai.com/"), host, text, (site, None, None, None))
+        yield 10 * (listed == "spotlight"), (kind if kind in PRODUCTS else "tools", "presentofai", 0, tidy(name, 90), ref.removeprefix("https://presentofai.com/"), host, text, (site, None, None, None))
 
 
 def offers(known: Known) -> Iterator[tuple[float, Out]]:
@@ -456,6 +479,89 @@ def github(known: Known) -> Iterator[tuple[float, Out]]:
         kind = shelving.shelf(name, about, topics)
         if kind and not ecosystem.generated(owner, stars or 0) and not copied(about) and known.mark(kind, "github-index", full, name, f"https://github.com/{full}"):
             yield stars or 0, (kind, "github-index", stars or 0, name, full, owner, tidy(about), (None, f"https://github.com/{full}", tidy(licence, 40) or None, None))
+
+
+ENTRY = re.compile(r"^\s*(?:[-*+]|\|)[^\[]*\[([^\]]+)\]\((https://github\.com/[\w.-]+/[\w.-]+)/?\)(.*)$", re.M)
+
+
+def entries(page: str) -> Iterator[tuple[str, str]]:
+    """Repository and the line about it, from a list in Markdown: points or table rows."""
+    for _, url, rest in ENTRY.findall(page):
+        rest = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>|\bby \[[^\]]+\]\([^)]*\)", " ", rest)  # badges and makers
+        rest = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", rest)
+        said = max(rest.split("|"), key=len) if "|" in rest else rest  # the longest cell says what it is
+        yield repository(url), tidy(re.sub(r"[*`]", "", said).strip(" -–—:|.·"))
+
+
+def _page(url: str) -> str:
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=60) as answer:  # noqa: S310 - fixed https addresses
+        return answer.read().decode("utf-8", "replace")
+
+
+def lists(known: Known) -> Iterator[tuple[float, Out]]:
+    """What people sorted by hand. It comes before the large indexes, because a person's category beats a guessed one."""
+    import csv
+
+    found: dict[str, tuple[str, str, str, str]] = {}
+
+    def keep(source: str, kind: str, repo: str, text: str, topics: list[str]) -> None:
+        guess = shelving.shelf(repo.partition("/")[2], text, topics)
+        if len(text) > 19 and repo.count("/") == 1 and (kind or guess) and not re.search(r"(?i)awesome|course|tutorial", repo):
+            found.setdefault(repo.lower(), (source, kind or guess or "", repo, text))
+
+    for name, kind in SHELVES.items():
+        for repo, text in entries(_page(STACK.format(name))):
+            keep("agentstack", kind, repo, text, [])
+    for name, kind in LISTS.items():
+        for repo, text in entries(_page(f"{RAW}{name}/HEAD/README.md")):
+            keep("curated", kind, repo, text, [])
+    for r in csv.DictReader(_page(ATLAS).splitlines()):
+        if r["status"] not in ("Unavailable", "Archived"):
+            keep("curated", "orchestration" if r["category"] in ("swarms", "tasks") else "", r["repo"], tidy(r["description"]), r["topics"].split(";"))
+    db.execute("CREATE OR REPLACE TEMP TABLE wanted (name TEXT)")
+    db.executemany("INSERT INTO wanted VALUES (?)", [(n,) for n in found])
+    stars = {n: s or 0 for n, s in db.execute(f"SELECT lower(full_name), max(stars) FROM '{GITHUB}' WHERE lower(full_name) IN (SELECT name FROM wanted) GROUP BY 1").fetchall()}
+    for low, (source, kind, repo, text) in found.items():
+        owner, _, name = repo.partition("/")
+        if known.mark(kind, source, repo, name, f"https://github.com/{repo}"):
+            n = stars.get(low, 0)
+            yield max(n, 20), (kind, source, n, name, repo, owner, text, (None, f"https://github.com/{repo}", None, None))
+
+
+def pi(known: Known) -> Iterator[tuple[float, Out]]:
+    for r in _lines(PI):
+        name, text, repo = str(r["name"]), tidy(r.get("description")), repository(r.get("repo_url"))
+        low = (repo.split("/")[0].lower(), name.lower())
+        if len(text) < 20 or low in known.plugins:
+            continue
+        known.plugins.add(low)
+        site = f"https://github.com/{repo}" if repo else None
+        yield (r.get("downloads_monthly") or 0) / 100, ("plugins", "pi-plugins", r.get("downloads_monthly") or 0, tidy(name, 90), name, tidy(r.get("author"), 60), text, (r.get("npm_url"), site, None, "free"))
+
+
+def buzz(known: Known) -> Iterator[tuple[float, Out]]:
+    """Products no other directory has. The text decides about the category, else it is a tool."""
+    file = whole(BUZZ)
+    for name, page, site, text in rows(f"SELECT Name, Link, Website, \"Short Description\" FROM read_csv('{file}', header=true, all_varchar=true, ignore_errors=true) WHERE Status = 'OK'"):
+        host, text = host_of(site), tidy(text)
+        if not str(site).startswith("https://") or len(text) < 40 or "." not in host or host in known.sites or shelving._ADULT.search(f"{name} {text}") or not str(page).startswith("https://aitoolbuzz.com/"):
+            continue
+        known.sites.add(host)
+        kind = shelving.shelf(name, f"AI. {text}", [])
+        yield 0, (kind if kind in PRODUCTS else "tools", "aitoolbuzz", 0, tidy(name, 90), page.removeprefix("https://aitoolbuzz.com/"), host, text, (site, None, None, None))
+
+
+def newer(known: Known) -> Iterator[tuple[float, Out]]:
+    """Repositories with 3 stars made since the GitHub metadata was collected."""
+    copied, files = Copies(), [NEWER.format(n) for n in (26, 27, 28)]
+    for full, about, stars, licence in rows(f"SELECT repo_name, left(description, 600), stars, license FROM read_parquet({files}) WHERE stars >= 3 AND length(description) >= 20 "
+                                            "AND NOT coalesce(is_fork, false) AND NOT coalesce(is_archived, false) AND NOT coalesce(is_deleted, false) ORDER BY stars DESC"):
+        owner, _, name = str(full).partition("/")
+        kind = None if "apimart" in f"{full} {about}".lower() else shelving.shelf(name, about, [])  # hundreds of adverts for one shop
+        if kind and not ecosystem.generated(owner, stars) and not copied(about) and known.mark(kind, "ossinsight", full, name, f"https://github.com/{full}"):
+            yield stars, (kind, "ossinsight", stars, name, full, owner, tidy(about), (None, f"https://github.com/{full}", tidy(licence, 40) or None, None))
 
 
 def _ask(url: str) -> dict:
@@ -578,11 +684,11 @@ def main(export: Path, target: Path) -> None:
         if row[1] != archive.OWN:
             found[row[0]].append((rank, row))
     log("found lately", len(late), folded)
-    for part in (hosted, plugin_index, servers, answering, hub, plugins, projects, github, directories, companies, offers, papers, skills):
+    for part in (hosted, plugin_index, servers, answering, hub, plugins, lists, projects, github, newer, pi, directories, companies, buzz, offers, papers, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))
-            if part not in (projects, github, answering):
+            if part not in (lists, projects, github, newer, answering):
                 remember(known, row)
             n += 1
         log(part.__name__, n)

@@ -645,6 +645,14 @@ A profile holds links to things published elsewhere, never the things themselves
 | `POST /v1/profiles/me/network-agent` | Show a network agent. `Authorization` carries that agent's token, `X-Clerk-Token` the person's |
 | `PUT /v1/profiles/me/chat-key` | Turn messages on with a P-256 public key (`key`, base64url), or off with `null` |
 | `GET /v1/profiles/messages/stream` | Sealed messages for you as they pass, as server-sent events. Ends after ten minutes; connect again |
+| `POST /v1/computers/pass` | In person: say yes to one computer by its public key. The answer is a pass for five minutes |
+| `GET /v1/computers` | As a connected computer: the owner's computers, those of friends, and which are online |
+| `GET /v1/friends` | Your friends and their computers, who asks you and whom you asked |
+| `POST /v1/friends/{handle}`, `DELETE /v1/friends/{handle}` | In person: ask or accept; decline, take back or end |
+| `GET /v1/meshes`, `POST /v1/meshes` | In person: every computer you can reach and the meshes you are in; make one |
+| `POST /v1/meshes/look`, `POST /v1/meshes/join` | In person, with the `code` of an invite link: see who is in; join |
+| `POST /v1/meshes/{id}/code`, `DELETE /v1/meshes/{id}/members/{handle}` | In person: a new link; leave, or remove somebody from your own mesh |
+| `GET /v1/computers/jobs`, `POST /v1/computers/{id}/jobs` | In person: the last jobs and their answers; give a computer that is online a job |
 | `POST /v1/profiles/messages/{handle}` | Pass a sealed message on: `id`, `v`, `salt`, `iv`, `box`. Answers `reached`, the number of connections that got it |
 | `POST /v1/profiles/{handle}/report` | Tell the moderators, with a `reason` |
 

@@ -5885,3 +5885,6 @@ ul.s-tags { list-style: none; padding: 0; }
 .s-mesh-new label {
   flex: 1 1 14rem;
 }
+.s-empty + .s-res-section {
+  margin-top: 2.5rem;
+}

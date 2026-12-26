@@ -107,6 +107,7 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
         ("mcp-servers", "mcp-health", 0, "polls", "ac.x/polls", "ac.x", "MCP server at x.ac. It answers with 3 tools.", ()),
         ("research", "arxiv", 7, "A paper", "2411.10010", "Ann B and others", "We show things.", (None, "https://github.com/a/b", "CC BY 4.0", "free")),
         ("research", "paperswithcode", 0, "Another", "another", "Ann B", "We show more.", ("https://aclanthology.org/x", None, None, "free")),
+        ("plugins", "pi-plugins", 900, "pi-notes", "@ann/pi-notes", "ann", "Keeps notes in the terminal.", ("https://www.npmjs.com/package/@ann/pi-notes", "https://github.com/ann/pi", None, "free")),
         ("tools", "presentofai", 0, "Palisade", "spotlight/palisade.run", "palisade.run", "Sells things.", ("https://palisade.run", None, None, None)),
     ]
     file = tmp_path / "archive.db"
@@ -120,5 +121,7 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
     assert archive.page("mcp-servers", "", 0, 1)[1][0]["website_url"] == "https://registry.modelcontextprotocol.io/?q=ac.x/polls"
     assert archive.page("compute", "", 0, 1)[1][0]["pricing"] == "usage-based"
     assert archive.page("tools", "", 0, 1)[1][0]["source_url"] == "https://presentofai.com/spotlight/palisade.run"
+    pi = archive.page("plugins", "", 0, 1)[1][0]
+    assert pi["source_url"] == "https://pi.dev/packages/@ann/pi-notes" and pi["attributes"] == {}  # downloads are no stars
     assert len(list(archive.entries(archive.page("research", "", 0, 5)[1]))) == 2
     archive.reset()
