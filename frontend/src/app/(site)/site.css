@@ -5554,3 +5554,27 @@ ul.s-tags { list-style: none; padding: 0; }
     animation: none;
   }
 }
+
+.s-kinds .s-updated { margin: -0.75rem 0 1.5rem; }
+
+/* When the sources were last read */
+.s-updated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5ch;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+.s-updated i {
+  width: 7px;
+  height: 7px;
+  margin-right: 0.5ch;
+  border-radius: 50%;
+  background: currentColor;
+  animation: s-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-updated i { animation: none; }
+}

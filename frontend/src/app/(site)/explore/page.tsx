@@ -10,6 +10,7 @@ import { PublishedMatches } from "@/components/profiles/PublishedMatches";
 import { Endless } from "@/components/site/Endless";
 import { FilterBones, ListBones } from "@/components/site/Loader";
 import { SearchBox } from "@/components/catalogue/SearchBox";
+import { Updated } from "@/components/catalogue/Updated";
 import { endlessPaths, getCategories, getCategory, searchQuery, searchResources, type CategorySummary, type Facet, type Params } from "@/lib/catalogue";
 import { Sorry } from "@/components/catalogue/Unavailable";
 import { TOPICS, topicName } from "@/lib/plain";
@@ -124,6 +125,7 @@ async function Kinds() {
     <>
       <section className="s-kinds" aria-labelledby="kinds">
         <h2 id="kinds">Browse by kind</h2>
+        <Updated news={cats.news} />
         <div className="s-cat-grid">{shown.filter((c) => !TOPICS[c.slug]?.builders).map(kind)}</div>
       </section>
       <details className="s-under">

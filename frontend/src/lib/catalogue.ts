@@ -130,8 +130,11 @@ async function get<T>(path: string, revalidate = 300): Promise<T | null | undefi
   }
 }
 
+/** When the sources were last read, and how much was new within a day. */
+export type News = { updated_at: string | null; today: number };
+
 export const getCategories = () =>
-  get<{ categories: CategorySummary[]; total_resources: number }>("/catalogue/categories");
+  get<{ categories: CategorySummary[]; total_resources: number; news?: News | null }>("/catalogue/categories");
 export const getCategory = (slug: string) => get<CategoryDetail>(`/catalogue/categories/${encodeURIComponent(slug)}`);
 export const getResource = (slug: string) => get<ResourceDetail>(`/catalogue/resources/${encodeURIComponent(slug)}`);
 export const getSitemap = () =>

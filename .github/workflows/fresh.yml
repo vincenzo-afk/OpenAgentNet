@@ -1,0 +1,38 @@
+name: Fresh
+
+# Every half hour: read the sources for what is new and publish it in one small file. Running sites fetch that file by
+# themselves (keep_fresh in backend/app/catalogue/archive.py), so nothing has to be deployed. GitHub starts scheduled runs
+# when it has room, which can be some minutes late.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: fresh
+
+jobs:
+  gather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -q -r backend/requirements.txt
+      - run: |
+          mkdir state
+          gh release download archive --pattern known.bin.gz --pattern built.json --dir state
+          gh release download fresh --pattern fresh.jsonl.gz --pattern places.json --dir state || test "$(gh release view fresh --json assets -q '.assets|length')" = 0
+      - run: python scripts/gather_fresh.py ../state --minutes 12
+        working-directory: backend
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: gh release upload fresh state/fresh.db.gz state/fresh.jsonl.gz state/places.json --clobber

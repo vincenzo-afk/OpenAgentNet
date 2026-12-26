@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '0 3 * * 0'
   workflow_dispatch:
+    inputs:
+      reuse:
+        description: Use the projects of the last build instead of reading them again
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [backend/scripts/build_archive.py, .github/workflows/archive.yml]
@@ -18,7 +23,7 @@ concurrency: archive
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -28,6 +33,10 @@ jobs:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt duckdb
       - run: gh release download archive --pattern own.jsonl.gz --dir backend
+      # What the half-hourly runs found, and the projects read lately (left out when they are asked for anew).
+      - run: gh release download fresh --pattern fresh.jsonl.gz --dir backend || true
+      - if: inputs.reuse || github.event_name == 'push'
+        run: gh release download archive --pattern projects.jsonl.gz --dir backend || true
       - run: python scripts/build_archive.py own.jsonl.gz archive.db
         working-directory: backend
       - run: python -m pytest tests/unit/test_archive.py -q
@@ -36,4 +45,4 @@ jobs:
           OAN_BUILT_ARCHIVE: ${{ github.workspace }}/backend/archive.db
       - run: gzip -9 -k archive.db && ls -l archive.db archive.db.gz
         working-directory: backend
-      - run: gh release upload archive backend/archive.db.gz --clobber
+      - run: gh release upload archive backend/archive.db.gz backend/known.bin.gz backend/built.json backend/projects.jsonl.gz --clobber

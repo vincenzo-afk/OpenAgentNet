@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/catalogue/SearchBox";
+import { Updated } from "@/components/catalogue/Updated";
 import { ResourceGrid } from "@/components/catalogue/ResourceCard";
 import { LiveNow } from "@/components/intel/LiveNow";
 import { PublishedLately } from "@/components/profiles/PublishedMatches";
@@ -101,6 +102,7 @@ export default async function Landing() {
             Free to use, and you do not need an account.
             {cats && <> {cats.total_resources.toLocaleString("en-GB")} things to choose from.</>}
           </p>
+          <Updated news={cats?.news} />
         </div>
       </section>
 

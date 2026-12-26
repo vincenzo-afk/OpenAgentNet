@@ -20,13 +20,9 @@ def small(tmp_path, monkeypatch):
     file = tmp_path / "archive.db"
     assert archive.write(file, rows + rows[:1], {"built": "today"}) == {"agents": 1, "mcp-servers": 2, "skills": 40, "tools": 1}
     monkeypatch.setenv("OAN_ARCHIVE", str(file))
-    for f in (archive.spans, archive.counts, archive._all_spans, archive._found):
-        f.cache_clear()
+    archive.reset()
     yield file
-    archive._without_own = False
-    archive._local.__dict__.clear()
-    for f in (archive.spans, archive.counts, archive._all_spans, archive._found):
-        f.cache_clear()
+    archive.reset()
 
 
 def test_pages_go_on_after_the_database(small):
@@ -65,9 +61,7 @@ def test_plugins_link_to_their_own_repository_or_their_marketplace(tmp_path, mon
     archive.write(tmp_path / "p.db", [("plugins", "plugins-atlas", 5, "lint", "o/market#lint", "Ann", "Checks your code.", ("ann/lint",)),
                                       ("plugins", "plugins-atlas", 0, "tidy", "o/market#tidy", "o", "Tidies your code.", ("",))], {})
     monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "p.db"))
-    for f in (archive.spans, archive.counts, archive._all_spans):
-        f.cache_clear()
-    archive._local.__dict__.clear()
+    archive.reset()
     lint, tidy = archive.page("plugins", "", 0, 5)[1]
     assert lint["website_url"] == "https://github.com/ann/lint" and lint["source_url"] == "https://github.com/o/market"
     assert tidy["repo_url"] == "https://github.com/o/market" and "#" not in tidy["website_url"]
@@ -80,18 +74,14 @@ def test_the_local_api_leaves_out_what_it_holds(small):
 
 def test_without_the_file_nothing_changes(tmp_path, monkeypatch):
     monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "none.db"))
-    for f in (archive.spans, archive.counts):
-        f.cache_clear()
-    archive._local.__dict__.clear()
+    archive.reset()
     assert archive.counts() == {} and archive.page("skills", "", 0, 5) == (0, []) and archive.get("a--000000000000") is None
 
 
 @pytest.mark.skipif("OAN_BUILT_ARCHIVE" not in os.environ, reason="only where the archive is built")
 def test_the_built_archive_is_whole(monkeypatch):
     monkeypatch.setenv("OAN_ARCHIVE", os.environ["OAN_BUILT_ARCHIVE"])
-    for f in (archive.spans, archive.counts, archive._all_spans):
-        f.cache_clear()
-    archive._local.__dict__.clear()
+    archive.reset()
     n = archive.counts()
     assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 50_000 and n["datasets"] > 30_000 and n["plugins"] > 30_000
     assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 900_000_000

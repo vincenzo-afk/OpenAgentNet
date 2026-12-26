@@ -10,6 +10,7 @@ const SOURCES: Record<string, string> = {
   gitskills: "GitSkills",
   "skills-2m": "Skills-2M",
   mcptoplist: "MCP Toplist",
+  ecosystems: "ecosyste.ms",
   "plugins-atlas": "Plugins Atlas",
   github: "GitHub",
   "github-new": "GitHub",

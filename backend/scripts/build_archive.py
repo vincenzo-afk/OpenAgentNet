@@ -3,11 +3,15 @@
     pip install duckdb
     python scripts/build_archive.py own.jsonl.gz archive.db        # runs in .github/workflows/archive.yml
 
+fresh.jsonl.gz beside own.jsonl.gz, what the half-hourly runs found, is taken over too. Beside the archive it leaves known.bin.gz
+(what is listed) and built.json (up to when), from which those runs go on.
+
 Read here, each named with its listings and in docs/CATALOGUE.md:
   GitSkills (CC BY 4.0)            distinct SKILL.md files of public repositories, with name and description
   Skills-2M (CC BY 4.0, its index) skills GitSkills does not have: name, description and address
   MCP Toplist (CC BY 4.0)          MCP servers of five registries, merged by the people who publish it
   Plugins Atlas (MIT)              plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub
+  ecosyste.ms (CC BY-SA 4.0)       repositories and packages for the smaller categories, by topic and keyword
   Hub Stats (Apache-2.0)           apps, models and datasets on Hugging Face
 """
 
@@ -18,6 +22,7 @@ import json
 import re
 import sys
 import time
+from array import array
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -27,7 +32,9 @@ from pathlib import Path
 import duckdb
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.catalogue import archive  # noqa: E402
+from app.catalogue import archive, ecosystem  # noqa: E402
+from app.catalogue.archive import tidy  # noqa: E402
+from app.catalogue.live_registries import image_belongs  # noqa: E402
 
 HUB = "hf://datasets/cfahlgren1/hub-stats/"
 SKILLS = "hf://datasets/mvaccargiu/gitskills/data/"
@@ -45,11 +52,6 @@ db.sql("INSTALL httpfs; LOAD httpfs; SET http_retries=8; SET http_timeout=120000
 
 def log(*what: object) -> None:
     print(time.strftime("%H:%M:%S"), *what, flush=True)
-
-
-def tidy(text: object, most: int = 160) -> str:
-    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", str(text or ""))).strip(" |>-\"'")
-    return line if len(line) <= most else line[:most].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
 def rows(query: str) -> Iterator[tuple]:
@@ -71,6 +73,25 @@ class Known:
         self.repos: defaultdict[str, set[str]] = defaultdict(set)
         self.skills: set[tuple[str, str]] = set()
         self.plugins: set[tuple[str, str]] = set()  # maker's account and name
+        self.marks: set[int] = set()
+
+    def mark(self, kind: str, source: str, ref: str, name: str, repo: str | None) -> bool:
+        """Remember an entry. False when we had it, seen from what the half-hourly runs compare too."""
+        codes = {archive.key_of("mark", m) for m in ecosystem.marks({"kind": kind, "source": source, "id": ref, "name": name, "repo": repo})}
+        new = not codes & self.marks
+        self.marks |= codes
+        return new
+
+    def add(self, r: dict) -> bool:
+        """Remember one of ours for every part of the build. False when we had it."""
+        repo = repository(r["repo"]) or repository(r["site"])
+        self.ids.add(f"{r['source']}|{r['id']}".lower())
+        if repo:
+            self.repos[r["kind"]].add(repo.lower())
+            self.skills.add((repo.lower(), r["name"].lower()))
+        if r["kind"] == "plugins":
+            self.plugins.add(((r["id"].strip("@") if r["source"] == "claude-plugins" else repo).split("/")[0].lower(), r["name"].lower()))
+        return self.mark(r["kind"], r["source"], r["id"], r["name"], r["repo"] or (f"https://github.com/{repo}" if repo else None))
 
 
 def own(file: Path, known: Known) -> list[Out]:
@@ -78,13 +99,9 @@ def own(file: Path, known: Known) -> list[Out]:
     with gzip.open(file, "rt", encoding="utf-8") as lines:
         for line in lines:
             r = json.loads(line)
-            repo = repository(r["repo"]) or repository(r["site"])
-            known.ids.add(f"{r['source']}|{r['id']}".lower())
-            if repo:
-                known.repos[r["kind"]].add(repo.lower())
-                known.skills.add((repo.lower(), r["name"].lower()))
-            if r["kind"] == "plugins":
-                known.plugins.add(((r["id"].strip("@") if r["source"] == "claude-plugins" else repo).split("/")[0].lower(), r["name"].lower()))
+            known.add(r)
+            if r["source"] == "docker-hub" and not image_belongs(r["name"], r["summary"] or ""):
+                continue
             if not r.get("online"):
                 out.append((r["kind"], archive.OWN, r["count"], r["name"], f"{r['source']}|{r['id']}", r["publisher"], tidy(r["summary"], 220),
                             (r["site"], r["repo"], r["source"], r["id"], r["license"], r["pricing"])))
@@ -206,15 +223,115 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         yield downloads or 0, ("datasets", "huggingface-datasets", downloads or 0, short, ref, org, text if len(text) > 25 else f"Dataset published by {org} on Hugging Face.", (tidy(marks.get("license"), 40),))
 
 
+def _ask(url: str) -> dict:
+    """One answer of ecosyste.ms. It allows 5,000 questions an hour and says how many are left."""
+    import urllib.error
+    import urllib.request
+
+    for turn in range(6):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue"}), timeout=60) as answer:  # noqa: S310 - fixed https addresses
+                left, reset = int(answer.headers.get("x-ratelimit-remaining") or 999), int(answer.headers.get("x-ratelimit-reset") or 0)
+                data = json.load(answer)
+            if left < 20:
+                time.sleep(min(3700, max(0, reset - time.time()) + 5))
+            return data
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return {}
+            time.sleep(min(3700, max(60, int(exc.headers.get("x-ratelimit-reset") or 0) - time.time() + 5)) if exc.code == 429 else 5 * (turn + 1))
+        except (OSError, ValueError):
+            time.sleep(5 * (turn + 1))
+    return {}
+
+
+def _projects(read: set[str]) -> Iterator[dict]:
+    """The repositories, the best first, and packages of every word not read yet: 6,000 of each at most, by four at a time.
+
+    A line {"word": …} follows the entries of each."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def word_(job: tuple[str, str, str]) -> list[dict]:
+        kind, category, word = job
+        out: list[dict] = []
+        for page in range(1, 61):
+            rows, n = ecosystem.read(kind, category, _ask(ecosystem.address(kind, word, page)))
+            out += rows
+            if n < ecosystem.PER_PAGE:
+                break
+        return [*out, {"word": f"{kind}:{word}"}]
+
+    with ThreadPoolExecutor(4) as four:
+        jobs = [(kind, category, w) for kind in ecosystem.MAKERS for category, w in ecosystem.places() if f"{kind}:{w}" not in read]
+        for i, some in enumerate(four.map(word_, jobs)):  # in this order, so that the narrowest category gets an entry
+            if i % 40 == 0:
+                log("words", i, "of", len(jobs))
+            yield from some
+
+
+def projects(known: Known) -> Iterator[tuple[float, Out]]:
+    kept, every = Path("projects.jsonl.gz"), []
+    if kept.exists():  # read a few days ago: there is no need to ask for all of it again
+        with gzip.open(kept, "rt", encoding="utf-8") as lines:
+            every = [json.loads(line) for line in lines]
+    read = {r["word"] for r in every if "word" in r}
+    if every and not read:  # the first build did not say which words it had read
+        more = {w for some in ecosystem.MORE.values() for w in some.split()}
+        read = {f"{kind}:{w}" for kind in ecosystem.MAKERS for _, w in ecosystem.places() if w not in more}
+        every += [{"word": w} for w in sorted(read)]
+    every += _projects(read)
+    with gzip.open(kept, "wt", encoding="utf-8") as out:
+        out.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in every)
+    log("projects read", len(every))
+    for r in every:
+        if "word" in r:
+            continue
+        if known.mark(r["kind"], r["source"], r["id"], r["name"], r["repo"]):
+            yield max(r["count"], r.get("rank", 0)), row_of(r)
+
+
+def row_of(r: dict) -> Out:
+    return r["kind"], ecosystem.SOURCE, r["count"], r["name"], r["id"], r["publisher"] or "", tidy(r["summary"]), (r["site"], r["repo"], r["license"])
+
+
+def lately(file: Path, known: Known) -> tuple[list[tuple[float, Out]], str]:
+    """What the half-hourly runs found, and when the last of it was found."""
+    out, last = [], ""
+    if file.exists():
+        with gzip.open(file, "rt", encoding="utf-8") as lines:
+            for r in map(json.loads, lines):
+                last = max(last, r["at"])
+                if known.add(r):
+                    out.append((r["count"], row_of(r) if r["source"] == ecosystem.SOURCE else (
+                        r["kind"], archive.OWN, r["count"], r["name"], f"{r['source']}|{r['id']}", r["publisher"], r["summary"],
+                        (r["site"], r["repo"], r["source"], r["id"], r["license"], r["pricing"]))))
+    return out, last
+
+
+def remember(known: Known, row: Out) -> None:
+    kind, source, _, name, ref, _, _, more = row
+    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else ""
+    known.mark(kind, "mcp-registry" if source == "mcptoplist" else source, ref, name, f"https://github.com/{repo}" if repo else None)
+
+
 def main(export: Path, target: Path) -> None:
     known = Known()
     mine = own(export, known)
     log("own", len(mine))
+    begun = datetime.now(UTC).isoformat(timespec="seconds")
     found: defaultdict[str, list[tuple[float, Out]]] = defaultdict(list)
-    for part in (servers, hub, plugins, skills):
+    late, folded = lately(export.with_name("fresh.jsonl.gz"), known)
+    mine += [row for _, row in late if row[1] == archive.OWN]
+    for rank, row in late:
+        if row[1] != archive.OWN:
+            found[row[0]].append((rank, row))
+    log("found lately", len(late), folded)
+    for part in (servers, hub, plugins, projects, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))
+            if part is not projects:
+                remember(known, row)
             n += 1
         log(part.__name__, n)
     ours: defaultdict[str, list[Out]] = defaultdict(list)
@@ -227,7 +344,10 @@ def main(export: Path, target: Path) -> None:
             found[kind].sort(key=lambda x: -x[0])
             yield from (row for _, row in found.pop(kind, []))
 
-    print(json.dumps(archive.write(target, ordered(), {"built": datetime.now(UTC).isoformat(timespec="seconds")}), indent=1), target.stat().st_size // 10**6, "MB")
+    said = {"built": begun, "folded": folded}
+    print(json.dumps(archive.write(target, ordered(), said), indent=1), target.stat().st_size // 10**6, "MB")
+    target.with_name("known.bin.gz").write_bytes(gzip.compress(array("Q", sorted(known.marks)).tobytes(), 1))
+    target.with_name("built.json").write_text(json.dumps(said), "utf-8")
 
 
 if __name__ == "__main__":

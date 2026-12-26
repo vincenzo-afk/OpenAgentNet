@@ -126,8 +126,8 @@ filter add up, different filters narrow. `min.` and `max.` are for numbers. `f.s
 
 A free database holds half a gigabyte, about 70,000 listings with everything we know about them. The rest is in the
 archive: one read-only SQLite file with a search index and short entries (name, maker, one line, popularity, link).
-Lists show the database first, go on with the archive, and then read the sources live. Filters, topics and the orders
-"newest", "updated" and "name" use only the database, because the archive does not know those facts;
+Lists show the database first, go on with what was found lately and the archive, and then read the sources live. Filters,
+topics and the orders "updated" and "name" use only the database, because the archive does not know those facts;
 `with_filters` in an answer says how many listings they work on.
 
 | Collection | Licence | What is taken |
@@ -137,6 +137,7 @@ Lists show the database first, go on with the archive, and then read the sources
 | [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
 | [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
 | [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 500 downloads or 3 likes |
+| [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. Entries that do not say they are about AI, copies, archived projects and homework are left out |
 | `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
 
 An entry is left out when we list it already, when the same skill was copied into another repository, when it has
@@ -149,6 +150,26 @@ does this while building, so the site online gets a new archive with its next de
 
 **First build, 26 December 2026**, archive only: 2,204,899 skills, 216,457 MCP servers, 181,365 models, 109,549 tools,
 93,682 datasets, 59,354 agents, 57,673 plugins, 16,285 workflows, 12,481 integrations; 2,953,278 in all.
+
+### Every half hour
+
+`.github/workflows/fresh.yml` runs `backend/scripts/gather_fresh.py` at 7 and 37 minutes past the hour. For twelve minutes it
+asks ecosyste.ms for the newest repositories of every topic, and lets every category read on in its live sources where the last
+run stopped, the smaller categories three pages at a time. What is not listed anywhere yet goes into `fresh.db.gz` in the
+release `fresh`, with the time it was found.
+
+| File in the release | What it is for |
+|---|---|
+| `fresh.db.gz` | What the sites read. A running server looks for a newer one every ten minutes while people use it (`keep_fresh` in `app/catalogue/archive.py`), so nothing is deployed |
+| `fresh.jsonl.gz`, `places.json` | Where the next run goes on |
+| `known.bin.gz`, `built.json` (release `archive`) | What the weekly build holds, so that nothing is listed twice |
+
+New entries come first in the archive's part of a list and take up to half of every page in the order "newest". `news` in
+`GET /v1/catalogue/categories` says when the sources were last read and how much was new within a day; the pages show it.
+The weekly build takes the new entries over; a site with the older archive keeps showing them from the small file.
+
+GitHub starts scheduled runs when it has room, so one can be late or left out, and it switches schedules off after 60 days
+without a change in the repository. The files of both releases hold data of ecosyste.ms and are under CC BY-SA 4.0 in those parts.
 
 ### Endless lists
 
