@@ -31,6 +31,8 @@ HUB = "hf://datasets/cfahlgren1/hub-stats/"
 SKILLS = "hf://datasets/mvaccargiu/gitskills/data/"
 SERVERS = "hf://datasets/BIFF-AI/mcptoplist/servers.parquet"
 SKILLS_2M = "https://huggingface.co/datasets/zhangdw/skills-2m/resolve/main/skills.db"
+ATLAS = """SELECT owner_slug, repo_slug, github_url, name, substr(json_extract(metadata_json, '$.description'), 1, 400),
+                  CAST(json_extract(metadata_json, '$.stars') AS INTEGER) FROM skills WHERE json_valid(metadata_json)"""
 PER_REPOSITORY = 60  # a repository with thousands of entries is a copy machine or a flood
 Out = tuple[str, str, int, str, str, str | None, str, tuple[str | None, ...]]
 
@@ -111,7 +113,7 @@ def skills(known: Known) -> Iterator[tuple[float, Out]]:
     import sqlite3
 
     texts: set[int] = set()
-    for owner, repo, url, name, about, n in sqlite3.connect(copy).execute("SELECT owner_slug, repo_slug, github_url, name, substr(description, 1, 400), stars FROM skills"):
+    for owner, repo, url, name, about, n in sqlite3.connect(copy).execute(ATLAS):
         where = f"{owner}/{repo}"
         text = hash((str(name).lower(), str(about)))
         if text in texts:  # the same skill copied into another repository

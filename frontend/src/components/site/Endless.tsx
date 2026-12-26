@@ -32,6 +32,26 @@ function twin(kind: Kind, x: unknown): string | null {
 type Batch = { items: unknown[]; pages?: number; total?: number; per_page?: number; cursor?: string | null; sources?: string[]; retry_after?: number };
 type Phase = "ready" | "loading" | "waiting" | "failed" | "paused" | "done";
 
+/** The batches of an answer: one, or for a streamed one each line as soon as it is here. */
+async function* batches(resp: Response): AsyncGenerator<Batch> {
+  if (!resp.body || !resp.headers.get("content-type")?.includes("ndjson")) {
+    yield (await resp.json()) as Batch;
+    return;
+  }
+  const reader = resp.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  let last: Batch | undefined;
+  for (;;) {
+    const { value, done } = await reader.read();
+    const lines = (rest + (value ?? "")).split("\n");
+    rest = done ? "" : lines.pop()!;
+    for (const line of lines) if (line.trim()) yield (last = JSON.parse(line) as Batch);
+    if (done) break;
+  }
+  // The last line says where to go on; without it the answer was cut off.
+  if (last?.cursor === undefined) throw new Error("cut off");
+}
+
 const EMPTY_ROUNDS = 6; // stop asking by itself after this many batches with nothing new
 
 /**
@@ -86,7 +106,7 @@ export function Endless({
         if (startLiveAt === "last-date" && last?.published_at) s.cursor = last.published_at;
       }
       const resp = await fetch(
-        saved ? join(more, `page=${s.page + 1}`) : join(live!, `cursor=${encodeURIComponent(s.cursor || "")}`),
+        saved ? join(more, `page=${s.page + 1}`) : join(live!, `${kind === "cards" ? "stream=true&" : ""}cursor=${encodeURIComponent(s.cursor || "")}`),
       );
       if (saved && resp.status === 422) {
         s.pages = s.page; // the saved list does not page any deeper: go on with the sources
@@ -99,27 +119,33 @@ export function Endless({
         return;
       }
       if (!resp.ok) throw new Error(String(resp.status));
-      const data = (await resp.json()) as Batch;
-      const fresh = data.items.filter((x) => {
-        const keys = [id(x), twin(kind, x) ?? id(x)];
-        if (keys.some((k) => seen.current.has(k))) return false;
-        keys.forEach((k) => seen.current.add(k));
-        return true;
-      });
+      let found = 0;
+      let pause = 0;
+      for await (const data of batches(resp)) {
+        const fresh = data.items.filter((x) => {
+          const keys = [id(x), twin(kind, x) ?? id(x)];
+          if (keys.some((k) => seen.current.has(k))) return false;
+          keys.forEach((k) => seen.current.add(k));
+          return true;
+        });
+        if (!saved) {
+          if (data.cursor !== undefined) s.cursor = data.cursor;
+          const shown = list.current.length;
+          setLiveFrom((n) => n ?? shown);
+          if (data.sources?.length) setSources((old) => Array.from(new Set([...old, ...data.sources!])));
+        }
+        if (fresh.length) {
+          list.current = [...list.current, ...fresh];
+          setItems(list.current);
+        }
+        found += fresh.length;
+        pause = data.retry_after || 0;
+      }
       if (saved) s.page += 1;
-      else {
-        s.cursor = data.cursor ?? null;
-        setLiveFrom((n) => n ?? list.current.length);
-        if (data.sources?.length) setSources((old) => Array.from(new Set([...old, ...data.sources!])));
-      }
-      if (fresh.length) {
-        list.current = [...list.current, ...fresh];
-        setItems(list.current);
-      }
-      s.empty = fresh.length ? 0 : s.empty + 1;
+      s.empty = found ? 0 : s.empty + 1;
       if (s.page >= s.pages && (!live || (s.begun && s.cursor === null))) setPhase("done");
-      else if (!fresh.length && data.retry_after) {
-        setWait(Math.min(120, data.retry_after));
+      else if (!found && pause) {
+        setWait(Math.min(120, pause));
         setPhase("waiting");
       } else setPhase(s.empty >= EMPTY_ROUNDS ? "paused" : "ready");
     } catch {

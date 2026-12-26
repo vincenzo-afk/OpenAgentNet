@@ -104,6 +104,8 @@ export interface SearchResult {
   relaxed: boolean;
   exact_total?: number;
   total: number;
+  /** How many of them filters can be used on, when that is not all. */
+  with_filters?: number;
   page: number;
   per_page: number;
   pages: number;

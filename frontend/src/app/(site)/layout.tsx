@@ -11,5 +11,13 @@ export const metadata = {
 };
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
-  return <SiteChrome>{children}</SiteChrome>;
+  return (
+    <>
+      {/* Parts that arrive later are put in place by a script; without scripts they simply show below. */}
+      <noscript>
+        <style>{'div[hidden][id^="S:"]{display:block!important}.s-bones,.s-filter-bones{display:none!important}'}</style>
+      </noscript>
+      <SiteChrome>{children}</SiteChrome>
+    </>
+  );
 }
