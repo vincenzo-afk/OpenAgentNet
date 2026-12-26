@@ -31,6 +31,37 @@ BROAD = {"agent-skills", "claude-skills", "claude-code", "sandbox", "vector", "c
          "llm", "openai", "chatgpt", "machine-learning", "chatbot", "streamlit", "gemini", "codex", "playwright", "llama", "anthropic", "ai-agent",
          "ai-agents", "transformers", "mcp"}
 _MODELS = {"huggingface", "docker"}  # models and images, which have places of their own
+# Topics that only this source is asked for.
+MORE = {
+    "low-code": "no-code-ai ai-workflow ai-automation visual-programming llm-app app-builder agent-builder text-to-sql comfyui",
+    "sdks": "openai-sdk anthropic-sdk mistral-api chatgpt-api claude-api llm-sdk ollama-api huggingface-api openai-compatible function-calling "
+        "tool-calling structured-output replicate-api mistralai cohere",
+    "browsers": "ai-scraper browser-mcp chrome-devtools-mcp ai-web-scraper browser-agents web-agents computer-use-agent browserbase firecrawl "
+        "crawl4ai desktop-automation",
+    "harness": "agent-infrastructure ralph-loop claude-code-hooks claude-hooks microvm firecracker e2b agentic-coding agent-tools subagents",
+    "orchestration": "agent-coordination agent-collaboration agent-workflow agent-protocol multiagent multi-agent-system crewai autogen swarm- "
+        "intelligence llm-agents",
+    "ui": "ai-ui chat-application llm-chat ai-chatbot chat-widget",
+    "skill-packaging": "cursorrules",
+    "memory": "ai-agent-memory context-management context-window agent-context knowledge-graphs temporal-knowledge-graph",
+    "observability": "llm-ops token-tracking claude-usage prompt-engineering-tool ai-cost",
+    "security": "llm-jailbreak ai-red-team red-teaming adversarial-machine-learning model-security agent-guardrails deepfake-detection ai-detection "
+        "privacy-preserving-machine-learning",
+    "evaluation": "llm-benchmarking agent-benchmark llm-as-a-judge llm-judge humaneval ai-testing",
+    "compute": "gpu-cloud cluster-management slurm nvidia-docker tensorrt gpu-acceleration",
+    "research": "paper-list emnlp acl2024 iclr2025 neurips-2024 icml-2024 aaai literature-search systematic-review",
+    "providers": "free-llm free-llm-api bedrock vertex-ai amazon-bedrock groq-api together-ai litellm-proxy",
+    "vector-databases": "ann-search vector-index vectordb opensearch vespa sqlite-vec",
+    "frameworks": "agent-sdk openai-agents langchain4j spring-ai langchain-python langchain-js agno google-adk",
+    "voice": "tts-engine asr-model voicebot voice-chat voice-recognition kokoro piper-tts vosk coqui-tts livekit audio-generation speaker- "
+        "recognition speaker-verification voice-activity-detection",
+    "local-inference": "llm-local local-llms offline-ai private-ai localai ollama-python llm-server openvino tflite webllm inference-engine",
+    "rag": "rag-pipeline rag-system knowledge-base question-answering document-ai information-retrieval pdf-chat",
+    "tooling": "finetuning-llms fine-tuning-llm model-compression knowledge-distillation automl hyperparameter-optimization experiment-tracking "
+        "feature-store data-annotation dvc model-registry unsloth",
+    "coding-agents": "ai-code-assistant code-generation ai-code-generation ai-developer-tools claude-code-cli ai-programming code-assistant copilot-chat "
+        "ai-ide",
+}
 # Homework and copies: thousands of them, and nobody looks for one.
 _EMPTY = re.compile(r"^(my |a |the )?(first|test|testing|demo|hello world|homework|assignment|practice|untitled|todo|tbd|coming soon|fork of|mirror of|"
                     r"created with|this is my|repository for my)\b", re.I)
@@ -44,7 +75,7 @@ def words(category: str) -> list[str]:
             for word in table.get(category, {}).get(key, []):
                 if re.fullmatch(r"[a-z0-9][a-z0-9.-]{2,40}", word) and word not in BROAD:
                     out[word] = None
-    return list(out)
+    return list(dict.fromkeys([*out, *MORE.get(category, "").split()]))
 
 
 def places() -> Iterator[tuple[str, str]]:

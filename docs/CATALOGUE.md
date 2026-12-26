@@ -137,7 +137,7 @@ topics and the orders "updated" and "name" use only the database, because the ar
 | [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
 | [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
 | [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 500 downloads or 3 likes |
-| [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by about 315 topics and keywords. Entries that do not say they are about AI, copies, archived projects and homework are left out |
+| [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. Entries that do not say they are about AI, copies, archived projects and homework are left out |
 | `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
 
 An entry is left out when we list it already, when the same skill was copied into another repository, when it has

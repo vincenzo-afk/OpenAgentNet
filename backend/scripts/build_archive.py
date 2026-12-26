@@ -245,11 +245,13 @@ def _ask(url: str) -> dict:
     return {}
 
 
-def _projects() -> Iterator[dict]:
-    """Every word's repositories, the best first, and packages: 6,000 of each at most, read by four at a time."""
+def _projects(read: set[str]) -> Iterator[dict]:
+    """The repositories, the best first, and packages of every word not read yet: 6,000 of each at most, by four at a time.
+
+    A line {"word": …} follows the entries of each."""
     from concurrent.futures import ThreadPoolExecutor
 
-    def word(job: tuple[str, str, str]) -> list[dict]:
+    def word_(job: tuple[str, str, str]) -> list[dict]:
         kind, category, word = job
         out: list[dict] = []
         for page in range(1, 61):
@@ -257,27 +259,33 @@ def _projects() -> Iterator[dict]:
             out += rows
             if n < ecosystem.PER_PAGE:
                 break
-        return out
+        return [*out, {"word": f"{kind}:{word}"}]
 
     with ThreadPoolExecutor(4) as four:
-        jobs = [(kind, category, w) for kind in ecosystem.MAKERS for category, w in ecosystem.places()]
-        for i, some in enumerate(four.map(word, jobs)):  # in this order, so that the narrowest category gets an entry
+        jobs = [(kind, category, w) for kind in ecosystem.MAKERS for category, w in ecosystem.places() if f"{kind}:{w}" not in read]
+        for i, some in enumerate(four.map(word_, jobs)):  # in this order, so that the narrowest category gets an entry
             if i % 40 == 0:
                 log("words", i, "of", len(jobs))
             yield from some
 
 
 def projects(known: Known) -> Iterator[tuple[float, Out]]:
-    kept = Path("projects.jsonl.gz")
+    kept, every = Path("projects.jsonl.gz"), []
     if kept.exists():  # read a few days ago: there is no need to ask for all of it again
         with gzip.open(kept, "rt", encoding="utf-8") as lines:
             every = [json.loads(line) for line in lines]
-    else:
-        every = list(_projects())
-        with gzip.open(kept, "wt", encoding="utf-8") as out:
-            out.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in every)
+    read = {r["word"] for r in every if "word" in r}
+    if every and not read:  # the first build did not say which words it had read
+        more = {w for some in ecosystem.MORE.values() for w in some.split()}
+        read = {f"{kind}:{w}" for kind in ecosystem.MAKERS for _, w in ecosystem.places() if w not in more}
+        every += [{"word": w} for w in sorted(read)]
+    every += _projects(read)
+    with gzip.open(kept, "wt", encoding="utf-8") as out:
+        out.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in every)
     log("projects read", len(every))
     for r in every:
+        if "word" in r:
+            continue
         if known.mark(r["kind"], r["source"], r["id"], r["name"], r["repo"]):
             yield max(r["count"], r.get("rank", 0)), row_of(r)
 
