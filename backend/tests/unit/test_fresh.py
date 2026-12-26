@@ -110,6 +110,8 @@ def test_projects_become_entries():
     (pack,), _ = ecosystem.read("packages", "rag", {"packages": [PACK, {**PACK, "ecosystem": "huggingface"}]})
     assert (pack["id"], pack["count"]) == ("pypi/pocket-rag", 0) and ecosystem.marks(repo) & ecosystem.marks(pack)  # the same project
     assert not ecosystem.read("repositories", "tooling", {"repositories": [{**REPO, "description": "Sort photographs of wild birds by colour.", "topics": ["birds"]}]})[0]
+    copy = {**REPO, "full_name": "onthescene-proboscidian983/pocket-rag", "stargazers_count": 2}
+    assert not ecosystem.read("repositories", "rag", {"repositories": [copy]})[0]
     assert ecosystem.read("repositories", "rag", {"error_msg": "no"}) == ([], 0)
 
 
@@ -145,3 +147,25 @@ def test_images_that_only_share_a_word_stay_out():
     assert live_registries.map_image("jellyfin/jellyfin", "The Free Software Media Browser", image, "browsers") is None
     for name, about in (("n8nio/n8n", "Free and source-available workflow automation tool"), ("x/browser", "Remote browser for AI agents and scraping"), ("mcp/time", "Time and zones")):
         assert live_registries.map_image(name, about, image, "browsers")
+
+
+def test_a_late_index_does_not_hide_new_projects():
+    """They list a project hours after it was made; asking only for what is newer than the last run would miss it."""
+    import asyncio
+
+    import httpx
+
+    made = (datetime.now(UTC) - timedelta(hours=20)).isoformat()[:19]
+    found: list = []
+
+    def answer(request):
+        mine = request.url.path.endswith("/rag")
+        return httpx.Response(200, json={"repositories": [{**REPO, "created_at": made}] if mine else []})
+
+    async def run(places):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await gather_fresh.newest_projects(client, places, lambda rows: found.extend(rows) or len(rows), gather_fresh.time.monotonic() + 60, datetime.now(UTC).isoformat()[:19])
+
+    places: dict = {}
+    assert asyncio.run(run(places)) == 1 and found[0]["made"] == made
+    assert json.loads(places["new:repositories:rag"])[1] < made

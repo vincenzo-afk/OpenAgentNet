@@ -41,7 +41,11 @@ HUGGING_FACE = "https://huggingface.co/"
 # How an entry of each collection is linked. OWN rows carry their addresses themselves.
 OWN = "own"
 TREE = "https://github.com/{0}/{1}/tree/HEAD/{2}"
-SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas", "ecosystems")
+SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas", "ecosystems",
+           "github-index", "hostedmcp", "allagents", "tooldirectory")
+# Collections with a page for every entry; the entry carries its site, repository, licence and price.
+PAGES = {"github-index": "https://github.com/{}", "hostedmcp": "https://hostedmcp.org/{}", "allagents": "https://allagents.app/agent/{}",
+         "tooldirectory": "https://tooldirectory.ai/tools/{}"}
 KINDS = tuple(sorted(BY_SLUG))
 SEP = "\x1f"
 # Shared beginnings and endings: short texts hardly shrink without a common vocabulary.
@@ -311,6 +315,11 @@ def _record(row: tuple[int, int, int, int, bytes], kind: str) -> dict[str, Any]:
         site, repo, licence = (x or None for x in (*more, "", "", "")[:3])
         rec |= {"website_url": site, "repo_url": repo, "license": licence, "pricing": "free" if licence else "unknown",
                 "source_url": site or repo, "attributes": {"github_stars": count} if count and ref.startswith("github/") else {}}
+        return rec
+    elif source in PAGES:
+        site, repo, licence, price = (x or None for x in (*more, *[""] * 4)[:4])
+        rec |= {"website_url": site or repo or PAGES[source].format(ref), "repo_url": repo, "license": licence, "source_url": PAGES[source].format(ref),
+                "pricing": price or ("free" if licence else "unknown"), "attributes": {"github_stars": count} if count and repo else {}}
         return rec
     elif source == "plugins-atlas":  # "owner/marketplace#plugin", and the plugin's own repository when it is another one
         shelf = f"https://github.com/{ref.partition('#')[0]}"
