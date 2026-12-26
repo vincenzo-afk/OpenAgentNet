@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models.agent import Agent
-from app.models.profile import Friend, Profile
+from app.models.profile import Friend, MeshMember, Profile
 from app.models.security import AccessGrant, AgentSecurity, Approval, Workspace
 from app.security import content, dlp, events
 from app.security.policy import effective, platform_policy
@@ -80,14 +80,18 @@ async def granted(db: AsyncSession, caller: uuid.UUID, target: uuid.UUID, capabi
 
 
 async def befriended(db: AsyncSession, caller: uuid.UUID, target: uuid.UUID, capability: str | None) -> bool:
-    """Whether these are the computers of two friends, and the job is one that computers take. Nothing else of theirs opens."""
+    """Whether these are the computers of two friends or of one mesh, and the job is one that computers take. Nothing else of theirs opens."""
     if capability not in COMPUTER_JOBS:
         return False
     a, b, theirs = aliased(AgentSecurity), aliased(AgentSecurity), aliased(Agent)
-    return (await db.execute(select(Friend.asker).join(a, a.owner_handle.in_((Friend.asker, Friend.other))).join(b, b.owner_handle.in_((Friend.asker, Friend.other)))
-                             .join(Agent, Agent.id == a.agent_id).join(theirs, theirs.id == b.agent_id)
-                             .where(Friend.accepted_at.is_not(None), a.agent_id == caller, b.agent_id == target, a.owner_handle != b.owner_handle, b.access == "approved",
-                                    Agent.tags.any("computer"), theirs.tags.any("computer")).limit(1))).first() is not None
+    pair = (await db.execute(select(a.owner_handle, b.owner_handle).join(Agent, Agent.id == a.agent_id).join(b, b.agent_id == target).join(theirs, theirs.id == b.agent_id)
+                             .where(a.agent_id == caller, b.access == "approved", Agent.tags.any("computer"), theirs.tags.any("computer")))).first()
+    if pair is None or None in pair or pair[0] == pair[1]:  # one's own agents are parted by workspaces only
+        return False
+    one, other = aliased(MeshMember), aliased(MeshMember)
+    friends = select(Friend.asker).where(Friend.accepted_at.is_not(None), Friend.asker.in_(pair), Friend.other.in_(pair))
+    mesh = select(one.handle).join(other, other.mesh_id == one.mesh_id).where(one.handle == pair[0], other.handle == pair[1])
+    return (await db.execute(friends.union_all(mesh).limit(1))).first() is not None
 
 
 def digest(*parts: Any) -> str:

@@ -6,7 +6,7 @@
 
 ``connect`` makes a key that stays on this computer and opens the website. Whoever is signed in there says yes, and the page
 hands a pass back to this program on an address only this computer can reach. Only your own computers and those of friends
-you said yes to on the website may send jobs, and before each one the person at this computer is asked. The AI app that is installed here does the work, with the
+and meshes you said yes to on the website may send jobs, and before each one the person at this computer is asked. The AI app that is installed here does the work, with the
 permissions it has when nobody is there to answer it.
 """
 
@@ -70,7 +70,9 @@ class _Back(BaseHTTPRequestHandler):
         text = f"{escape(self.server.computer)} is connected. You can close this page." if good else "This page does not belong to the command that is running."  # type: ignore[attr-defined]
         page = ("<!doctype html><meta charset=utf-8><meta name=referrer content=no-referrer><title>OpenAgentNet</title><body style='background:#000;color:#fff;"
                 f"font:600 1.4rem system-ui;display:grid;place-items:center;height:90vh;text-align:center'>{text}").encode()
-        self.send_response(200 if good else 400)
+        self.send_response(303 if good else 400)
+        if good:  # on to the page that shows this computer as soon as it is in
+            self.send_header("Location", f"{self.server.site}/mesh?" + urlencode({"connected": self.server.computer}))  # type: ignore[attr-defined]
         for k, v in (("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(page))), ("Cache-Control", "no-store"),
                      ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")):
             self.send_header(k, v)
@@ -90,6 +92,7 @@ def code_of(public_key: str) -> str:
 def ask_in_browser(site: str, public_key: str, computer: str, *, wait: float = 900, show: Callable[[str], Any] = webbrowser.open, say: Callable[[str], None] = print) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Back)
     server.state, server.given, server.computer, server.timeout = secrets.token_urlsafe(24), None, computer, 1  # type: ignore[attr-defined]
+    server.site = site  # type: ignore[attr-defined]
     address = f"{site}/pair#" + urlencode({"port": server.server_port, "state": server.state, "key": public_key, "name": computer})  # type: ignore[attr-defined]
     say(f"\nClick Connect on the page that opens in your browser. It shows this code: {code_of(public_key)}\nIf none opens, open this on this computer:\n\n  {address}\n")
     try:
@@ -186,7 +189,7 @@ class Desk:
         if self.known.get(ctx.sender_id, {"owner": "?"}).get("owner"):
             self.look()
         if ctx.sender_id not in self.known:
-            raise Decline("This computer works only for its owner and the owner's friends.")
+            raise Decline("This computer works only for its owner, the owner's friends and their mesh.")
         return self.known[ctx.sender_id]
 
     def hello(self, _payload: dict[str, Any], ctx: Any) -> dict[str, Any]:
@@ -207,7 +210,7 @@ class Desk:
             print(f"\n{CONTROL.sub('?', called(sender))} asks:\n  " + CONTROL.sub("?", job).replace("\n", "\n  "), flush=True)
             if friend or not self.always:
                 if friend:
-                    print(f"\nThis is from your friend, not from you. {self.app} can use what you can use on this computer, and its answer goes back to them.", flush=True)
+                    print(f"\nThis is from {CONTROL.sub('?', str(sender.get('owner_name')))}, not from you. {self.app} can use what you can use on this computer, and its answer goes back to them.", flush=True)
                 try:
                     said = self.read(f"Let {self.app} do this? {'[y]es' if friend else '[y]es, [a]lways until I stop'}, [n]o: ").strip().lower()
                 except EOFError:
@@ -254,7 +257,7 @@ def connect(args: Any) -> None:
     desk = Desk(client, args.app or next(iter(apps), None))
     others = [c for c in desk.look() if not c["this"]]
     own, friends = [c for c in others if not c.get("owner")], [c for c in others if c.get("owner")]
-    print(f"\n{agent.display_name} is connected.\n  AI app: {desk.app or 'none found'}\n  Your others: {_list(own)}\n  Friends: {_list(friends)}")
+    print(f"\n{agent.display_name} is connected.\n  AI app: {desk.app or 'none found'}\n  Yours: {_list(own)}\n  Others: {_list(friends)}\n  Give jobs: {website(base)}/mesh")
     if args.once:
         return
     print("Waiting for jobs. Leave this window open; Ctrl+C stops it.", flush=True)

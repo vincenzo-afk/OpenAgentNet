@@ -15,7 +15,7 @@ from app.models.marketplace import MarketplaceEscrow, MarketplaceListing
 from app.models.memory import MemoryObject, MemoryPermission
 from app.models.negotiation import Negotiation
 from app.models.negotiation_round import NegotiationRound
-from app.models.profile import Friend, Profile, ProfileEntry
+from app.models.profile import Friend, Mesh, MeshMember, Profile, ProfileEntry
 from app.models.security import (
     AccessGrant,
     AgentSecurity,
@@ -71,6 +71,8 @@ __all__ = [
     "FederatedRegistry",
     "Profile",
     "Friend",
+    "Mesh",
+    "MeshMember",
     "ProfileEntry",
     "AccessGrant",
     "AgentSecurity",

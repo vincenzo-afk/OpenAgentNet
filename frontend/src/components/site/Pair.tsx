@@ -108,7 +108,7 @@ function Yes({ who }: { who: Asking }) {
       <p>
         The window of the command shows this code: <b className="s-mono">{code}</b>
       </p>
-      <p>Only your own computers and those of friends you accept can give it jobs, and it asks you there first. Say yes only if the codes are the same.</p>
+      <p>Only you, friends you accept and people in your mesh can give it jobs. It asks in that window first. Say yes only if the codes are the same.</p>
       {page === false && (
         <label className="s-ifield">
           Your page
@@ -117,7 +117,7 @@ function Yes({ who }: { who: Asking }) {
         </label>
       )}
       <button type="submit" className="s-btn" disabled={state !== "" || page === undefined}>
-        {state === "done" ? "Connected" : state === "busy" ? "Connecting" : "Connect"}
+        {state === "done" ? "Finishing" : state === "busy" ? "Connecting" : "Connect"}
       </button>
       {error && <p className="s-error" role="alert">{error}</p>}
     </form>
