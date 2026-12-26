@@ -99,3 +99,26 @@ def test_the_built_archive_is_whole(monkeypatch):
     assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 300_000 and n["datasets"] > 150_000 and n["research"] > 10_000 and n["plugins"] > 30_000
     assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 1_500_000_000
     assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24
+
+
+def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
+    rows = [
+        ("compute", "united-compute", 0, "H100 at Lium", "lium/h100", "Lium", "Rent the NVIDIA H100 at Lium.", ("https://lium.io", None, None, "usage-based")),
+        ("mcp-servers", "mcp-health", 0, "polls", "ac.x/polls", "ac.x", "MCP server at x.ac. It answers with 3 tools.", ()),
+        ("research", "arxiv", 7, "A paper", "2411.10010", "Ann B and others", "We show things.", (None, "https://github.com/a/b", "CC BY 4.0", "free")),
+        ("research", "paperswithcode", 0, "Another", "another", "Ann B", "We show more.", ("https://aclanthology.org/x", None, None, "free")),
+        ("tools", "presentofai", 0, "Palisade", "spotlight/palisade.run", "palisade.run", "Sells things.", ("https://palisade.run", None, None, None)),
+    ]
+    file = tmp_path / "archive.db"
+    archive.write(file, rows, {"built": "today"})
+    monkeypatch.setenv("OAN_ARCHIVE", str(file))
+    archive.reset()
+    paper, other = archive.page("research", "", 0, 5)[1]
+    assert (paper["website_url"], paper["repo_url"], paper["popularity"]) == ("https://arxiv.org/abs/2411.10010", "https://github.com/a/b", 7)
+    assert "github_stars" not in paper["attributes"]  # likes are not stars
+    assert other["website_url"] == "https://aclanthology.org/x" and other["source_url"].startswith("https://huggingface.co/datasets/pwc-archive")
+    assert archive.page("mcp-servers", "", 0, 1)[1][0]["website_url"] == "https://registry.modelcontextprotocol.io/?q=ac.x/polls"
+    assert archive.page("compute", "", 0, 1)[1][0]["pricing"] == "usage-based"
+    assert archive.page("tools", "", 0, 1)[1][0]["source_url"] == "https://presentofai.com/spotlight/palisade.run"
+    assert len(list(archive.entries(archive.page("research", "", 0, 5)[1]))) == 2
+    archive.reset()

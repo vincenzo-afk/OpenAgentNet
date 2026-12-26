@@ -38,6 +38,7 @@ export function popularityText(r: Card): string | null {
     "huggingface-datasets": "downloads",
     npm: "downloads a month",
     "huggingface-spaces": "likes",
+    arxiv: "likes on Hugging Face",
     gitlab: "GitLab stars",
     crates: "downloads in 90 days",
     "open-vsx": "downloads",

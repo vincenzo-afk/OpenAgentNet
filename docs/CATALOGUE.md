@@ -136,12 +136,19 @@ topics and the orders "updated" and "name" use only the database, because the ar
 | [Skills-2M](https://huggingface.co/datasets/zhangdw/skills-2m), Dawei Zhang | CC BY 4.0 for the index; the texts belong to their authors | Skills GitSkills does not have: name, a shortened line and the link |
 | [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
 | [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
-| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models with 20 and datasets with 50 downloads a month, or a like |
+| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models with 10 and datasets with 50 downloads a month (20 when they are described), or a like |
 | [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. For all categories also the newest repositories and the packages of some 200 broad words (`llm`, `mcp`, `machine-learning`), each sorted by itself like the GitHub index. Game cheats and numbered throwaway copies are left out. Entries that do not say they are about AI, copies, archived projects and homework are left out |
 | [GitHub repositories metadata](https://huggingface.co/datasets/Mieaz/github-repos-metadata-ge3), Mieaz | CC BY 4.0 | All 5.3 million public repositories with 3 stars or more are looked through; those about AI are sorted into every category by topic and description (`shelving.py`) |
 | [HostedMCP](https://huggingface.co/datasets/hostedmcp/mcp-servers-dataset) | MIT | MCP servers, skills and plugins the others do not have, with a line about each |
 | [ALLAGENTS](https://allagents.app) | CC BY 4.0 | Agents that speak A2A or sell by x402 |
 | [ToolDirectory.AI](https://tooldirectory.ai) | CC BY 4.0 | AI products with their price model |
+| [arXiv](https://huggingface.co/datasets/labofsahil/arXiv-metadata-Dataset), its metadata | CC0 | Every paper filed under AI, language, vision, machine learning, multi-agent systems, neural computing or robotics: title, authors, the first lines of the abstract and the paper's licence |
+| [Papers with Code](https://huggingface.co/pwc-archive), its archive | CC BY-SA 4.0 | The code that belongs to a paper, and papers with a task that are not on arXiv |
+| [Daily Papers](https://huggingface.co/datasets/hysts-bot-data/daily-papers) | CC0 | How many people on Hugging Face liked a paper, and its code |
+| [AI Plugin Index](https://aipluginindex.com/data) | CC BY 4.0 | MCP servers, skills and plugins the others do not have, with a line about each |
+| [Reference Source](https://huggingface.co/datasets/referencesource/mcp-server-registry-health) | CC0 | Servers of the official MCP Registry that answered when it last called, with the number of their tools |
+| [Present of AI](https://huggingface.co/datasets/presentofai/ai-companies) | CC BY 4.0 | AI products and the companies behind them, sorted by what the text says |
+| [United Compute](https://huggingface.co/datasets/united-compute/gpu-prices) | CC BY 4.0 | One entry for each GPU at each cloud, without prices because they change within the hour |
 | `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
 
 An entry is left out when we list it already, when the same skill was copied into another repository, when it has
@@ -157,7 +164,7 @@ does this while building, so the site online gets a new archive with its next de
 
 ### Every half hour
 
-`.github/workflows/fresh.yml` runs `backend/scripts/gather_fresh.py` at 7 and 37 minutes past the hour. For twelve minutes it
+`.github/workflows/fresh.yml` runs `backend/scripts/gather_fresh.py` at 11 and 41 minutes past the hour. For twelve minutes it
 asks ecosyste.ms for the newest repositories of every topic, and lets every category read on in its live sources where the last
 run stopped, the smaller categories three pages at a time. What is not listed anywhere yet goes into `fresh.db.gz` in the
 release `fresh`, with the time it was found.
@@ -268,6 +275,9 @@ Looked at in December 2026 and left out:
   -deep-learning, -rl, -llm-security and awesome-claude-skills.
 - **Copies or a handful of entries, second look:** awesome-openclaw-skills (ClawHub), Qualcomm AI Hub (Hugging Face), ioBroker, YunoHost, Hackage
   and DUB. MacPorts and the AI-on-Demand platform did not answer. AI Horde's model list is AGPL and partly adult.
+- **Third look:** VaneTools (MIT, 38,000 entries) gives names and links only, so nothing can be said about an entry. MeshKore has no
+  descriptions either. Incantory's prompts are mostly samples of Stable Diffusion prompts. The collections of App Store and VS Code
+  Marketplace entries come from stores that do not allow automated copying. PaperVault is under the GPL, and Open-Agent-DB is a 16 GB file.
 - **Adverts:** ai-collection links through its own redirects. The LangChain Hub prompts tagged `apify` (about 250), most of them from
   one account that promotes scrapers, are skipped, and so are copies of other prompts and the 600 copies of one course exercise.
 

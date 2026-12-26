@@ -5,7 +5,7 @@ name: Fresh
 # when it has room, which can be some minutes late.
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '11,41 * * * *'
   workflow_dispatch:
 
 permissions:
