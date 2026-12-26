@@ -8,19 +8,23 @@ shareable URLs::
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
-from app.catalogue import extras, service
+from app.catalogue import archive, extras, service
 from app.catalogue.identity import VERIFICATION_CHECKS, normalize_url
 from app.catalogue.query import parse_query, typed_words
 from app.catalogue.taxonomy import BY_SLUG, CATEGORIES, AttributeError_, Facet
+from app.core.database import get_session_factory
 from app.core.dependencies import get_db_session, require_scope
 from app.intel import free
 from app.models.catalogue import CatalogueResource, CatalogueSubmission
@@ -72,12 +76,21 @@ def parse_facet_params(
     return filters, {k: (v[0], v[1]) for k, v in ranges.items()}
 
 
-@router.get("/categories")
+async def _shared(response: Response) -> None:
+    """The same for everyone: caches near the visitors may keep it for a few minutes, and show it while they fetch the next."""
+    response.headers["Cache-Control"] = "public, max-age=0, s-maxage=300, stale-while-revalidate=86400"
+    response.headers["Vary"] = "Origin"
+
+
+SHARED = [Depends(_shared)]
+
+
+@router.get("/categories", dependencies=SHARED)
 async def list_categories(db: DB) -> dict[str, Any]:
-    counts = await service.category_overview(db)
+    counts, more = await service.category_overview(db), archive.counts()
     return {
-        "categories": [{**c.to_dict(), "count": counts.get(c.slug, 0)} for c in CATEGORIES],
-        "total_resources": await _total(db),
+        "categories": [{**c.to_dict(), "count": counts.get(c.slug, 0) + more.get(c.slug, 0)} for c in CATEGORIES],
+        "total_resources": await _total(db) + sum(more.values()),
     }
 
 
@@ -89,18 +102,19 @@ async def _total(db: AsyncSession) -> int:
     ).scalar() or 0
 
 
-@router.get("/categories/{slug}")
+@router.get("/categories/{slug}", dependencies=SHARED)
 async def get_category(slug: str, db: DB) -> dict[str, Any]:
     cat = BY_SLUG.get(slug)
     if cat is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Category not found")
     counts = await service.category_overview(db)
-    return {**cat.to_dict(detail=True), "count": counts.get(slug, 0)}
+    return {**cat.to_dict(detail=True), "count": counts.get(slug, 0) + archive.counts().get(slug, 0)}
 
 
 @router.get("/resources")
 async def search_resources(
     request: Request,
+    response: Response,
     db: DB,
     q: Annotated[str, Query(max_length=200)] = "",
     category: str | None = None,
@@ -127,7 +141,10 @@ async def search_resources(
         understand=understand,
         with_facets=facets,
     )
-    if q.strip() and page == 1:
+    result = await run_in_threadpool(archive.go_on, result, subcategory, sort)
+    if not q.strip():
+        await _shared(response)
+    elif page == 1:
         from app.catalogue import insights
 
         await insights.log_search(db, q.strip(), category, result["total"])
@@ -142,28 +159,45 @@ async def live_batch(
     category: str | None = None,
     subcategory: str | None = None,
     cursor: Annotated[str, Query(max_length=6000)] = "",
-) -> dict[str, Any]:
-    """The next batch read from public sources now. New listings are saved; ``cursor`` continues the scroll."""
+    stream: bool = False,
+) -> Any:
+    """The next batch read from public sources now. New listings are saved; ``cursor`` continues the scroll.
+    With ``stream`` the answer comes in lines of JSON, a few listings each, as the sources answer."""
     from app.catalogue import live
 
     if category and category not in BY_SLUG:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown category '{category}'")
     filters, ranges = parse_facet_params(list(request.query_params.multi_items()), category)
+
+    async def save(records: list[dict[str, Any]], session: AsyncSession) -> list[dict[str, Any]]:
+        items: dict[str, dict[str, Any]] = {}
+        for record in records:
+            try:
+                async with session.begin_nested():
+                    r, _ = await service.upsert(session, record)
+            except (ValueError, TypeError, IntegrityError):  # a bad record, or another visitor saved it first
+                continue
+            if not r.hidden and live.fits(r, subcategory, filters, ranges):
+                items[r.slug] = service.card(r)
+        await session.commit()
+        return list(items.values())
+
     try:
+        if stream:
+            if cursor:
+                live.decode(cursor, live.feeds(category))  # a broken one is refused before the answer begins
+
+            async def answer() -> AsyncIterator[str]:
+                async with get_session_factory()() as own:  # the request's own session ends before a stream does
+                    async for line in live.lines(category, typed_words(q), cursor, lambda records: save(records, own)):
+                        yield line
+
+            return StreamingResponse(answer(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
         batch = await live.gather(category, typed_words(q), cursor)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    items: dict[str, dict[str, Any]] = {}
-    for record in batch.pop("records"):
-        try:
-            async with db.begin_nested():
-                r, _ = await service.upsert(db, record)
-        except (ValueError, TypeError, IntegrityError):  # a bad record, or another visitor saved it first
-            continue
-        if not r.hidden and live.fits(r, subcategory, filters, ranges):
-            items[r.slug] = service.card(r)
-    await db.commit()
-    return {**batch, "items": list(items.values())}
+    records = batch.pop("records")
+    return {**batch, "items": await save(records, db)}
 
 
 @router.get("/interpret")
@@ -230,7 +264,7 @@ async def changes(
 
 @router.get("/resources/{slug}")
 async def get_resource(slug: str, db: DB) -> dict[str, Any]:
-    data = await service.get_resource(db, slug)
+    data = await service.get_resource(db, slug) or await run_in_threadpool(archive.detail, slug)
     if data is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
     r = (await db.execute(select(CatalogueResource).where(CatalogueResource.slug == slug))).scalar_one()
