@@ -49,12 +49,13 @@ const MORE: { title: string; links: [string, string, string][] }[] = [
       ["/security/overview", "Security", "Who may reach your agents"],
       ["/hub", "Agents", "Send one a task and see"],
       ["/connect", "Connect", "Use all this from your AI app"],
+      ["/mesh", "Mesh", "Computers that work for each other"],
       ["/collaborate", "Teamwork", "Many computers, many agents, one task"],
     ],
   },
 ];
 
-const YOU = ["/following", "/updates", "/chat", "/friends", "/saved", "/profile", "/account"];
+const YOU = ["/following", "/updates", "/chat", "/friends", "/mesh", "/saved", "/profile", "/account"];
 
 const FOOTER: { title: string; links: [string, string][] }[] = [
   {
@@ -114,6 +115,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/updates", "Updates"],
       ["/chat", "Messages"],
       ["/friends", "Friends"],
+      ["/mesh", "Mesh"],
       ["/saved", "Saved"],
       ["/profile", "Profile"],
       ["/account", "Account"],

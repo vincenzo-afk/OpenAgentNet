@@ -101,6 +101,45 @@ async def test_friends_with_different_accounts(db, monkeypatch):  # noqa: F811
             assert (await site.delete(f"/friends/{ann}", headers=as_person(bob))).status_code == 204  # either ends it
             assert not await reach(ann, bob) and await seen(ann) == {} and (await site.get("/computers")).json()["friends"] == []
 
+            # a mesh: one link, everybody reaches everybody
+            made = (await site.post("/meshes", json={"name": "Team"}, headers=as_person(ann))).json()
+            link = {"code": made["code"]}
+            assert (await site.post("/meshes/join", json=link, headers=as_their_ai(bob))).status_code == 403
+            looked = (await site.post("/meshes/look", json=link, headers=as_person(bob))).json()
+            assert (looked["name"], looked["in"], [m["handle"] for m in looked["members"]]) == ("Team", False, [ann])
+            assert not await reach(bob, ann)  # looking is not joining
+            for who in (bob, eve, eve):
+                assert (await site.post("/meshes/join", json=link, headers=as_person(who))).status_code == 200
+            for x, y in ((ann, bob), (bob, eve), (eve, ann), (eve, bob)):
+                assert await reach(x, y) and not await reach(x, y, "other")
+            all_ = (await site.get("/meshes", headers=as_person(eve))).json()
+            assert [c["owner"] for c in all_["computers"]] == [eve, ann, bob] and all_["meshes"][0]["code"] is None and len(all_["meshes"][0]["members"]) == 3
+            assert {c["owner"] for c in (await site.get("/computers")).json()["friends"]} == {bob, eve}
+
+            sent: list = []
+
+            async def send(_self, _db, envelope, sender):
+                sent.append((sender, envelope["to"], envelope["task"]["payload"]["task"]))
+
+            monkeypatch.setattr("app.api.v1.computers.MessagingService.send_message", send)
+            assert (await site.post(f"/computers/{theirs[bob]}/jobs", json={"task": "hi"}, headers=as_person(ann))).status_code == 409  # away
+            app.dependency_overrides[get_current_subject] = lambda: {"agent_id": str(theirs[bob])}
+            await site.get("/computers")
+            assert (await site.post(f"/computers/{theirs[bob]}/jobs", json={"task": " hi "}, headers=as_person(ann))).status_code == 202
+            assert (await site.post(f"/computers/{theirs[bob]}/jobs", json={"task": "me"}, headers=as_person(bob))).status_code == 202
+            assert sent == [(str(theirs[ann]), str(theirs[bob]), "hi"), (str(theirs[bob]), str(theirs[bob]), "me")]
+            assert (await site.post(f"/computers/{theirs[bob]}/jobs", json={"task": "x"}, headers=as_their_ai(ann))).status_code == 403
+            assert (await site.get("/computers/jobs", headers=as_person(ann))).json() == {"items": []}
+
+            assert (await site.delete(f"/meshes/{made['id']}/members/{eve}", headers=as_person(bob))).status_code == 404  # only its maker takes people out
+            assert (await site.delete(f"/meshes/{made['id']}/members/{eve}", headers=as_person(ann))).status_code == 204
+            assert not await reach(eve, bob) and await reach(ann, bob)
+            assert (await site.post("/meshes/join", json=link, headers=as_person(eve))).status_code == 404  # the old link is dead
+            assert (await site.post(f"/computers/{theirs[bob]}/jobs", json={"task": "x"}, headers=as_person(eve))).status_code == 404
+            assert (await site.delete(f"/meshes/{made['id']}/members/{ann}", headers=as_person(ann))).status_code == 204  # its maker leaves: over
+            assert not await reach(ann, bob) and (await site.get("/meshes", headers=as_person(bob))).json()["meshes"] == []
+            app.dependency_overrides[get_current_subject] = lambda: {"agent_id": str(theirs[ann])}
+
             for typed in ("anni", "ANNIK", "anika", f"nika-{end}"):  # some letters, or a slip
                 assert ann in [p["handle"] for p in (await site.get("/profiles", params={"q": typed})).json()["items"]], typed
             assert bob not in [p["handle"] for p in (await site.get("/profiles", params={"q": "anni"})).json()["items"]]

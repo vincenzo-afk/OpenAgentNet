@@ -26,7 +26,8 @@ def _browser(change=None, seen=None):
             here = f"http://127.0.0.1:{said['port']}/"
             assert httpx.get(here, params={"state": "wrong", "pass": "stolen"}).status_code == 400
             assert httpx.get(here + "favicon.ico").status_code == 400
-            httpx.get(here, params={"state": said["state"], "pass": "good"})
+            done = httpx.get(here, params={"state": said["state"], "pass": "good"})
+            assert done.status_code == 303 and done.headers["location"].startswith("https://oan.test/mesh?connected=My+%3CMac")
 
         threading.Thread(target=click, daemon=True).start()
 
@@ -121,7 +122,7 @@ def test_a_friend_is_asked_about_every_time(monkeypatch, tmp_path, capsys):
     desk.do_task({"task": "mine"}, _from(MAC))
     assert len(asked) == 4 and "always" not in asked[1] and "Mac of Ann (@ann) asks" in capsys.readouterr().out
     desk.client.friends = False  # no longer friends: at once, without waiting for the next look
-    with pytest.raises(Decline, match="only for its owner and"):
+    with pytest.raises(Decline, match="only for its owner"):
         desk.do_task({"task": "x"}, _from(ANN))
     everyone = computers.everyone(WithFriend())
     assert computers.pick(everyone, "ann")["agent_id"] == ANN and computers.pick(everyone, "@ann")["agent_id"] == ANN
@@ -157,7 +158,7 @@ def test_a_job_is_done_only_after_a_yes(monkeypatch, tmp_path, capsys):
 def test_strangers_and_empty_jobs_are_declined(tmp_path):
     desk, asked = _desk(tmp_path, [])
     for run in (desk.do_task, desk.hello):
-        with pytest.raises(Decline, match="only for its owner and"):
+        with pytest.raises(Decline, match="only for its owner"):
             run({"task": "x"}, _from("stranger"))
     with pytest.raises(Decline, match="Write the job"):
         desk.do_task({}, _from(MAC))

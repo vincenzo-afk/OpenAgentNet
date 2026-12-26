@@ -61,3 +61,23 @@ class Friend(Base):
 Friend.__table__.append_constraint(CheckConstraint("asker <> other", name="check_friends_two"))
 Index("ix_friends_other", Friend.other)
 Index("uq_friends_pair", func.least(Friend.asker, Friend.other), func.greatest(Friend.asker, Friend.other), unique=True)
+
+
+class Mesh(Base):
+    """A group whose computers may all ask each other. Its code is the link by which people join."""
+
+    __tablename__ = "meshes"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    owner: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), nullable=False)
+    code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    __table_args__ = (Index("ix_meshes_owner", "owner"),)
+
+
+class MeshMember(Base):
+    __tablename__ = "mesh_members"
+    mesh_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("meshes.id", ondelete="CASCADE"), primary_key=True)
+    handle: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    __table_args__ = (Index("ix_mesh_members_handle", "handle"),)

@@ -246,9 +246,9 @@ def my_agents() -> dict[str, Any]:
 
 @mcp.tool(title="My computers")
 async def my_computers(as_agent: str | None = None) -> dict[str, Any]:
-    """The user's own computers that joined with `oan-agent connect`, those of the user's friends, and which are online. Send one a job with send_task, capability "do-task"
+    """The user's own computers that joined with `oan-agent connect`, those of the user's friends and meshes, and which are online. Send one a job with send_task, capability "do-task"
     and payload {"task": "..."}; the person there is asked first. To add a computer, run the command on the website's /connect page there;
-    to add a friend, both say yes on its /friends page. Never send a friend's computer anything private without asking the user."""
+    to add a friend, both say yes on its /friends page; a group joins by one link from its /mesh page. Never send a friend's computer anything private without asking the user."""
     said = await _api("GET", "/computers", token=await _acting_token(as_agent))
     return {"computers": said["items"], "friends": said.get("friends", [])}
 
