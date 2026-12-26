@@ -148,7 +148,7 @@ release `archive`. `python -m app.catalogue.archive` fetches it into `backend/.l
 does this while building, so the site online gets a new archive with its next deployment. Without the file everything works as before.
 
 **First build, 26 December 2026**, archive only: 2,204,899 skills, 216,457 MCP servers, 181,365 models, 109,549 tools,
-93,682 datasets, 59,354 agents, 21,057 plugins, 16,285 workflows, 12,481 integrations; 2,916,662 in all.
+93,682 datasets, 59,354 agents, 57,673 plugins, 16,285 workflows, 12,481 integrations; 2,953,278 in all.
 
 ### Endless lists
 
