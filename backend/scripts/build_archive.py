@@ -25,10 +25,14 @@ Read here, each named with its listings and in docs/CATALOGUE.md:
   Present of AI (CC BY 4.0)        AI products and the companies behind them
   United Compute (CC BY 4.0)       which cloud rents out which GPU
   Awesome AI Agent Stack (CC BY)   repositories sorted by hand, above all for the smaller categories
-  LISTS (CC0, CC BY 4.0, MIT)      seventeen more lists people keep, about harnesses, voice, sandboxes, testing and more
+  LISTS (CC0, CC BY, MIT, Apache)  some sixty more lists people keep, about harnesses, voice, gateways, memory, testing and more
   Pi packages (Apache-2.0)         extensions, skills and themes for the Pi coding agent, by kth8
   AIToolBuzz (CC BY-SA 4.0)        AI products
   OSSInsight (ODC-BY)              repositories that are newer than the GitHub metadata
+  OpenAlex (CC0), by Lassko        articles about AI in journals and at conferences, which arXiv does not have
+  ACL Anthology (CC BY 4.0)        papers about language, by KRLabsOrg
+  Intelloro (CC BY 4.0)            AI products and agents
+  FastGPU (CC BY 4.0)              which cloud rents out which GPU
 """
 
 from __future__ import annotations
@@ -87,11 +91,31 @@ LISTS = {"0xsline/awesome-deepseek-harness": "", "weiwei966/awesome-ai-harness":
          "whobot-ai/awesome-voice-agents": "voice", "tugkanboz/awesome-ai-testing": "evaluation", "vonzosten/awesome-LangGraph": "", "taishi-i/awesome-ChatGPT-repositories": "",
          "taishi-i/awesome-japanese-nlp-resources": "", "hanlulong/awesome-ai-for-economists": "",  # CC0
          "0xNyk/awesome-hermes-agent": "", "narrowin/awesome-generative-ui": "ui", "DasterProkio/awesome-ai-companion": "",  # CC BY 4.0
-         "sandbaseai/awesome-agent-runtime": "", "ALLBOTSIO/awesome-voice-ai": "voice", "Awesome-llms-labs/awesome-llm-observability": "observability"}  # MIT
+         "sandbaseai/awesome-agent-runtime": "", "ALLBOTSIO/awesome-voice-ai": "voice", "Awesome-llms-labs/awesome-llm-observability": "observability",  # MIT
+         "steven2358/awesome-generative-ai": "", "georgezouq/awesome-ai-in-finance": "", "tensorchord/Awesome-LLMOps": "", "Danielskry/Awesome-RAG": "rag",
+         "LLMQuant/awesome-trading-agents": "", "Sagargupta16/awesome-mcp-servers": "mcp-servers", "Puliczek/awesome-mcp-security": "security",
+         "JackyST0/awesome-agent-skills": "", "jqueryscript/awesome-claude-code": "", "dangkhoasdc/awesome-vector-database": "vector-databases",
+         "glincker/awesome-selfhosted-ai": "", "xpaysh/awesome-x402": "", "Yigtwxx/awesome-rag-production": "", "0xNyk/awesome-agent-cortex": "",
+         "yzfly/awesome-context-engineering": "", "zackchewa/awesome-china-mcp": "mcp-servers", "Agenta-AI/awesome-ai-agent-platforms": "",
+         "cuihuan/awesome-ai-gateway": "providers", "AmanPriyanshu/Awesome-AI-For-Security": "security", "Vvkmnn/awesome-ai-eval": "evaluation",
+         "Sami-Uysal/awesome-open-ai-developer-tools": "", "mnemoverse/awesome-agent-memory": "memory", "anhermon/awesome-agent-observability": "observability",
+         "yenanjing/awesome-model-routing": "providers", "ai-gateways/awesome-ai-gateways": "providers", "cckuailong/awesome-gpt-security": "security",
+         "lobehub/awesome-rsi": "",  # CC0
+         "punkpeye/awesome-mcp-servers": "mcp-servers", "wong2/awesome-mcp-servers": "mcp-servers", "soxoj/awesome-osint-mcp-servers": "mcp-servers",
+         "punkpeye/awesome-mcp-devtools": "", "rafska/awesome-local-llm": "", "ottosulin/awesome-ai-security": "security", "TalEliyahu/Awesome-AI-Security": "security",
+         "RiccardoBiosas/awesome-MLSecOps": "security", "ZeroPointRepo/awesome-hermes-skills": "", "sihyeong/Awesome-LLM-Inference-Engine": "local-inference",
+         "NeuraLiying/Awesome-Agent-Harnesses": "harness",  # MIT
+         "hashgraph-online/awesome-ai-plugins": "", "rohitg00/awesome-claude-code-toolkit": "", "ccplugins/awesome-claude-code-plugins": "",
+         "InftyAI/Awesome-LLMOps": "", "Sri-Krishna-V/awesome-adk-agents": "", "spring-ai-community/awesome-spring-ai": ""}  # Apache-2.0
 ATLAS = RAW + "erson/orchestration-atlas/HEAD/data/projects.csv"  # MIT
 PI = "https://huggingface.co/datasets/kth8/pi-dev-plugins/resolve/main/dataset.jsonl"
 BUZZ = "https://huggingface.co/datasets/aitoolbuzz/ai-tools-database-25k-aitoolbuzz/resolve/main/ai_tools_database_25k_aitoolbuzz.csv"
 NEWER = "hf://datasets/ossinsight/github-repos/github_repos/github_repos-{}.parquet"  # the last of 29 hold what was made after the GitHub metadata
+ARTICLES = "hf://datasets/Lassko/openalex-ai-articles/data/works/*.parquet"
+OTHER_FIELDS = "(?i)quantum|solar|photovolt|cryptograph|wireless|chaos"  # OpenAlex files these under AI
+ACL = "hf://datasets/KRLabsOrg/acl-anthology-md/metadata/*.parquet"
+INTELLORO = "https://huggingface.co/datasets/sultan57/ai-tools-and-agents/resolve/main/intelloro-data.jsonl"
+FASTGPU = "hf://datasets/fastgpu/cloud-gpu-prices/gpu-prices-current.csv"
 ABOUT_AI = r"(^| )(cs\.(AI|CL|CV|LG|MA|NE|RO)|stat\.ML)( |$)"
 PRODUCTS = {"agents", "browsers", "coding-agents", "compute", "evaluation", "low-code", "memory", "observability", "orchestration", "providers", "rag", "security",
             "tooling", "ui", "vector-databases", "voice", "workflows"}
@@ -141,6 +165,8 @@ class Known:
         self.skills: set[tuple[str, str]] = set()
         self.plugins: set[tuple[str, str]] = set()  # maker's account and name
         self.marks: set[int] = set()
+        self.titles: set[int] = set()  # of papers
+        self.clouds: set[str] = set()  # "gpu at cloud"
         self.sites: set[str] = set()  # pages of products, without what follows the host
 
     def mark(self, kind: str, source: str, ref: str, name: str, repo: str | None) -> bool:
@@ -418,7 +444,54 @@ def offers(known: Known) -> Iterator[tuple[float, Out]]:
             f"FROM '{OFFERS}' WHERE fresh GROUP BY gpu_name, gpu_id, provider_name, provider_id ORDER BY ALL"):
         if str(site).startswith("https://"):
             text = f"Rent the {vendor} {gpu} {f'with {float(memory):g} GB ' if memory else ''}at {cloud}, {f'up to {most} in one machine' if most > 1 else 'one in a machine'}{', also as cheaper spot machines' if spot else ''}."
+            known.clouds.add(_same(f"{gpu} at {cloud}"))
             yield int(here), ("compute", "united-compute", 0, f"{gpu} at {cloud}", f"{cloud_id}/{ref}", cloud, text, (site, None, None, "usage-based"))
+
+
+def _same(text: str) -> str:
+    return re.sub(r"(?i)nvidia|amd|geforce|[^a-z0-9]+", "", text.lower())
+
+
+def more_offers(known: Known) -> Iterator[tuple[float, Out]]:
+    for gpu, ref, memory, cloud, cloud_id, site, here in rows(
+            f"SELECT any_value(gpu_model), gpu_slug, max(TRY_CAST(vram_gb AS DOUBLE)), any_value(provider_label), provider, min(source_url), sum(TRY_CAST(available_count AS INTEGER)) "
+            f"FROM read_csv('{FASTGPU}', header=true, all_varchar=true) WHERE source_url LIKE 'https://%' GROUP BY gpu_slug, provider ORDER BY ALL"):
+        if gpu and cloud and _same(f"{gpu} at {cloud}") not in known.clouds:
+            text = f"Rent the {gpu} {f'with {memory:g} GB ' if memory and 'GB' not in gpu else ''}at {cloud}."
+            yield int(bool(here)), ("compute", "fastgpu", 0, tidy(f"{gpu} at {cloud}", 90), f"{cloud_id}/{ref}", cloud, text, (site, None, None, "usage-based"))
+
+
+def intelloro(known: Known) -> Iterator[tuple[float, Out]]:
+    price = {"FREE": "free", "FREEMIUM": "freemium", "PAID": "paid", "USAGE_BASED": "usage-based"}
+    for r in _lines(INTELLORO):
+        site, text, page = str(r.get("website_url") or ""), tidy(r.get("tagline")), str(r.get("url") or "")
+        host = host_of(site)
+        if not site.startswith("https://") or len(text) < 20 or host in known.sites or not page.startswith("https://intelloro.com/"):
+            continue
+        known.sites.add(host)
+        kind = shelving.shelf(r["name"], f"AI. {text}", [])
+        yield 1, ("agents" if r.get("type") == "agent" else kind if kind in PRODUCTS else "tools", "intelloro", 0, tidy(r["name"], 90), page.removeprefix("https://intelloro.com/"),
+                  tidy(r.get("companyName"), 60) or host, text, (site, None, None, price.get(str(r.get("pricing_type")))))
+
+
+def _title(text: str) -> int:
+    return hash(re.sub(r"\W+", "", text.lower()))
+
+
+def articles(known: Known) -> Iterator[tuple[float, Out]]:
+    """Papers that are not on arXiv: at the conferences about language, then in journals. The more a paper is cited, the further up."""
+    for ref, name, about, authors, venue, year in rows(f"SELECT anthology_id, title, left(abstract_raw, 500), author_string, venue, TRY_CAST(year AS INTEGER) FROM '{ACL}' WHERE bibtype IN ('article', 'inproceedings') AND anthology_id NOT LIKE '%.pdf'"):
+        name, text = tidy(_plain(name), 200), tidy(_plain(about), 200)
+        if len(name) > 12 and year and _title(name) not in known.titles:
+            known.titles.add(_title(name))
+            venue = ", ".join(venue) if isinstance(venue, list) else venue
+            yield (year - 2000) * 12, ("research", "aclanthology", 0, name, ref, tidy(authors, 60) or None, text if len(text) > 40 else f"Paper of {year}{f' at {venue.upper()}' if venue else ''}.", (None, None, None, "free"))
+    for doi, name, about, cited, year, open_ in rows(f"SELECT doi, title, left(abstract, 500), cited_by_count, publication_year, is_oa FROM '{ARTICLES}' WHERE doi LIKE 'https://doi.org/%' "
+                                                     f"AND NOT regexp_matches(coalesce(topic_name, ''), '{OTHER_FIELDS}') AND length(abstract) > 80"):
+        name = tidy(_plain(name), 200)
+        if len(name) > 12 and "arxiv" not in doi.lower() and _title(name) not in known.titles:
+            known.titles.add(_title(name))
+            yield (year - 2000) * 12 + min(cited or 0, 600) / 4, ("research", "openalex", 0, name, doi.removeprefix("https://doi.org/"), None, tidy(_plain(about), 200), (None, None, None, "free" if open_ else None))
 
 
 def _plain(text: object) -> str:
@@ -455,6 +528,7 @@ def papers(known: Known) -> Iterator[tuple[float, Out]]:
         if ref in seen or not tidy(title):
             continue
         seen.add(ref)
+        known.titles.add(_title(tidy(_plain(title), 200)))
         month = int(ref[:2]) * 12 + int(ref[2:4]) if re.match(r"\d{4}\.", ref) else 0
         repo, copies = code.get(ref, ("", 0))
         cc = re.match(r"https?://creativecommons\.org/(?:licenses|publicdomain)/([a-z-]+)/([\d.]+)", licence or "")
@@ -469,6 +543,7 @@ def papers(known: Known) -> Iterator[tuple[float, Out]]:
         name, text = tidy(_plain(title), 200), tidy(_plain(about), 200)
         if len(name) > 8 and len(text) > 40 and str(site).startswith("https://") and name.lower() not in titles:
             titles.add(name.lower())
+            known.titles.add(_title(name))
             yield 0, ("research", "paperswithcode", 0, name, ref.rpartition("/")[2], _maker(", ".join(authors or [])), text, (site, None, None, "free"))
 
 
@@ -489,8 +564,9 @@ def entries(page: str) -> Iterator[tuple[str, str]]:
     for _, url, rest in ENTRY.findall(page):
         rest = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>|\bby \[[^\]]+\]\([^)]*\)", " ", rest)  # badges and makers
         rest = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", rest)
-        said = max(rest.split("|"), key=len) if "|" in rest else rest  # the longest cell says what it is
-        yield repository(url), tidy(re.sub(r"[*`]", "", said).strip(" -–—:|.·"))
+        said = max((c for c in rest.split("|") if not c.strip().startswith("`")), key=len, default="") if "|" in rest else rest  # the longest cell says what it is
+        said = re.sub(r"\(?~?[\d.,]+k?\+? ?⭐\)?|⭐ ?~?[\d.,]*k?\+?", "", re.sub(r"[*`]", "", said))
+        yield repository(url), tidy(re.sub(r"^[^\w(\"']+", "", said).strip(" -–—:|.·"))
 
 
 def _page(url: str) -> str:
@@ -515,7 +591,12 @@ def lists(known: Known) -> Iterator[tuple[float, Out]]:
         for repo, text in entries(_page(STACK.format(name))):
             keep("agentstack", kind, repo, text, [])
     for name, kind in LISTS.items():
-        for repo, text in entries(_page(f"{RAW}{name}/HEAD/README.md")):
+        try:
+            page = _page(f"{RAW}{name}/HEAD/README.md")
+        except OSError as exc:  # taken down or renamed: the others go on
+            log("no list", name, exc)
+            continue
+        for repo, text in entries(page):
             keep("curated", kind, repo, text, [])
     for r in csv.DictReader(_page(ATLAS).splitlines()):
         if r["status"] not in ("Unavailable", "Archived"):
@@ -684,7 +765,7 @@ def main(export: Path, target: Path) -> None:
         if row[1] != archive.OWN:
             found[row[0]].append((rank, row))
     log("found lately", len(late), folded)
-    for part in (hosted, plugin_index, servers, answering, hub, plugins, lists, projects, github, newer, pi, directories, companies, buzz, offers, papers, skills):
+    for part in (hosted, plugin_index, servers, answering, hub, plugins, lists, projects, github, newer, pi, directories, companies, intelloro, buzz, offers, more_offers, papers, articles, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))

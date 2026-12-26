@@ -44,14 +44,15 @@ TREE = "https://github.com/{0}/{1}/tree/HEAD/{2}"
 SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas", "ecosystems",
            "github-index", "hostedmcp", "allagents", "tooldirectory",
            "arxiv", "paperswithcode", "pluginindex", "mcp-health", "presentofai", "united-compute", "agentstack", "curated",
-           "pi-plugins", "aitoolbuzz", "ossinsight")  # only add at the end: files hold the place in this list
+           "pi-plugins", "aitoolbuzz", "ossinsight", "openalex", "aclanthology", "intelloro", "fastgpu")  # only add at the end: files hold the place in this list
 # Collections with a page for every entry; the entry carries its site, repository, licence and price.
 PAGES = {"github-index": "https://github.com/{}", "hostedmcp": "https://hostedmcp.org/{}", "allagents": "https://allagents.app/agent/{}",
          "tooldirectory": "https://tooldirectory.ai/tools/{}", "arxiv": "https://arxiv.org/abs/{}", "pluginindex": "https://aipluginindex.com/{}",
          "paperswithcode": "https://huggingface.co/datasets/pwc-archive/papers-with-abstracts", "united-compute": "https://huggingface.co/datasets/united-compute/gpu-prices",
          "mcp-health": "https://registry.modelcontextprotocol.io/?q={}", "presentofai": "https://presentofai.com/{}",
          "agentstack": "https://github.com/{}", "curated": "https://github.com/{}", "ossinsight": "https://github.com/{}", "pi-plugins": "https://pi.dev/packages/{}",
-         "aitoolbuzz": "https://aitoolbuzz.com/{}"}
+         "aitoolbuzz": "https://aitoolbuzz.com/{}",
+         "openalex": "https://doi.org/{}", "aclanthology": "https://aclanthology.org/{}/", "intelloro": "https://intelloro.com/{}", "fastgpu": "https://fastgpu.co/dataset"}
 KINDS = tuple(sorted(BY_SLUG))
 SEP = "\x1f"
 # Shared beginnings and endings: short texts hardly shrink without a common vocabulary.
@@ -65,8 +66,12 @@ VOCABULARY = (
 ).encode()
 
 
+# People paste their keys into descriptions. They are not repeated here.
+_KEYS = re.compile(r"\b(AIza[\w-]{30,}|(sk|pk|rk)[-_](?=[\w-]*\d)[\w-]{24,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|hf_\w{30,}|AKIA[A-Z0-9]{16}|xox[abpr]-[\w-]{20,})")
+
+
 def tidy(text: object, most: int = 160) -> str:
-    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", str(text or ""))).strip(" |>-\"'")
+    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", _KEYS.sub("…", str(text or "")))).strip(" |>-\"'")
     return line if len(line) <= most else line[:most].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 

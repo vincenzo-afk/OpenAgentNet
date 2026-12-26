@@ -161,6 +161,13 @@ def test_packages_that_only_share_the_word_agent_are_not_agents():
     assert on("agent", "Something short", "github") == ["agents", "harness"]  # chosen by topic there
 
 
+def test_images_that_only_share_the_name_of_a_model_are_left_out():
+    from app.catalogue.live_registries import image_belongs
+
+    assert image_belongs("whisper", "OpenAI Whisper") and image_belongs("ollama", "Ollama for Jetson")
+    assert not image_belongs("whisper", "A Login and Consent provider implementation in Go") and not image_belongs("jenkins", "The leading open source automation server")
+
+
 def test_counts_of_different_sources_are_compared_fairly():
     assert facts.standing("github", 50_000) > facts.standing("docker-hub", 100_000_000)
     assert facts.standing("github", 50_000) > facts.standing("npm", 2_000_000)

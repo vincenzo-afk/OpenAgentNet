@@ -101,6 +101,12 @@ def test_the_built_archive_is_whole(monkeypatch):
     assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24
 
 
+def test_keys_in_descriptions_are_not_repeated():
+    key = "AIza" + "Sy4x" * 9
+    assert archive.tidy(f"My flow {key} works") == "My flow … works"
+    assert archive.tidy("the task-based sk-learn-compatible-transformers-package") == "the task-based sk-learn-compatible-transformers-package"
+
+
 def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
     rows = [
         ("compute", "united-compute", 0, "H100 at Lium", "lium/h100", "Lium", "Rent the NVIDIA H100 at Lium.", ("https://lium.io", None, None, "usage-based")),
@@ -108,6 +114,8 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
         ("research", "arxiv", 7, "A paper", "2411.10010", "Ann B and others", "We show things.", (None, "https://github.com/a/b", "CC BY 4.0", "free")),
         ("research", "paperswithcode", 0, "Another", "another", "Ann B", "We show more.", ("https://aclanthology.org/x", None, None, "free")),
         ("plugins", "pi-plugins", 900, "pi-notes", "@ann/pi-notes", "ann", "Keeps notes in the terminal.", ("https://www.npmjs.com/package/@ann/pi-notes", "https://github.com/ann/pi", None, "free")),
+        ("ui", "openalex", 0, "An article", "10.1145/3641289", None, "We review things.", (None, None, None, "free")),
+        ("rag", "aclanthology", 0, "A talk", "2023.acl-long.42", "Ann B", "We translate things.", (None, None, None, "free")),
         ("tools", "presentofai", 0, "Palisade", "spotlight/palisade.run", "palisade.run", "Sells things.", ("https://palisade.run", None, None, None)),
     ]
     file = tmp_path / "archive.db"
@@ -121,6 +129,8 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
     assert archive.page("mcp-servers", "", 0, 1)[1][0]["website_url"] == "https://registry.modelcontextprotocol.io/?q=ac.x/polls"
     assert archive.page("compute", "", 0, 1)[1][0]["pricing"] == "usage-based"
     assert archive.page("tools", "", 0, 1)[1][0]["source_url"] == "https://presentofai.com/spotlight/palisade.run"
+    assert archive.page("ui", "", 0, 1)[1][0]["website_url"] == "https://doi.org/10.1145/3641289"
+    assert archive.page("rag", "", 0, 1)[1][0]["website_url"] == "https://aclanthology.org/2023.acl-long.42/"
     pi = archive.page("plugins", "", 0, 1)[1][0]
     assert pi["source_url"] == "https://pi.dev/packages/@ann/pi-notes" and pi["attributes"] == {}  # downloads are no stars
     assert len(list(archive.entries(archive.page("research", "", 0, 5)[1]))) == 2
