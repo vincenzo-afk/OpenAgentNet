@@ -170,3 +170,11 @@ def build_search_text(record: dict[str, Any]) -> str:
         (record.get("description") or "")[:4000],
     ]
     return fold(" ".join(p for p in parts if p))
+
+
+# People paste their keys into descriptions. They are not repeated here.
+_KEYS = re.compile(r"\b(AIza[\w-]{30,}|(sk|pk|rk)[-_](?=[\w-]*\d)[\w-]{24,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|hf_\w{30,}|AKIA[A-Z0-9]{16}|xox[abpr]-[\w-]{20,})")
+
+
+def without_keys(text: str) -> str:
+    return _KEYS.sub("…", text)

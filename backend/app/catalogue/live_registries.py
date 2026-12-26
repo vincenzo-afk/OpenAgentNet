@@ -296,9 +296,15 @@ _AI_IMAGE = re.compile(r"\b(mlflow|n8n|comfyui|flowise|dify|langflow|langfuse|la
                        r"text[- ]to[- ]speech|speech[- ]to[- ]text|tts|vector (database|search|store))\b", re.I)
 
 
+# Other programs with the name of an AI model.
+_OTHER_IMAGE = re.compile(r"share secret|consent provider|event listener|media serving", re.I)
+
+
 def image_belongs(name: str, about: str) -> bool:
     from app.catalogue.live_more import about_ai  # it reads this module
 
+    if _OTHER_IMAGE.search(about):
+        return False
     return about_ai(name, about) or bool(_AI_IMAGE.search(re.sub(r"[_/]+", " ", f"{name} {about}")))
 
 

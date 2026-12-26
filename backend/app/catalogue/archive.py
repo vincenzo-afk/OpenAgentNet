@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from app.catalogue.identity import fold, slugify
+from app.catalogue.identity import fold, slugify, without_keys
 from app.catalogue.taxonomy import BY_SLUG
 
 log = logging.getLogger(__name__)
@@ -44,14 +44,15 @@ TREE = "https://github.com/{0}/{1}/tree/HEAD/{2}"
 SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas", "ecosystems",
            "github-index", "hostedmcp", "allagents", "tooldirectory",
            "arxiv", "paperswithcode", "pluginindex", "mcp-health", "presentofai", "united-compute", "agentstack", "curated",
-           "pi-plugins", "aitoolbuzz", "ossinsight")  # only add at the end: files hold the place in this list
+           "pi-plugins", "aitoolbuzz", "ossinsight", "openalex", "aclanthology", "intelloro", "fastgpu")  # only add at the end: files hold the place in this list
 # Collections with a page for every entry; the entry carries its site, repository, licence and price.
 PAGES = {"github-index": "https://github.com/{}", "hostedmcp": "https://hostedmcp.org/{}", "allagents": "https://allagents.app/agent/{}",
          "tooldirectory": "https://tooldirectory.ai/tools/{}", "arxiv": "https://arxiv.org/abs/{}", "pluginindex": "https://aipluginindex.com/{}",
          "paperswithcode": "https://huggingface.co/datasets/pwc-archive/papers-with-abstracts", "united-compute": "https://huggingface.co/datasets/united-compute/gpu-prices",
          "mcp-health": "https://registry.modelcontextprotocol.io/?q={}", "presentofai": "https://presentofai.com/{}",
          "agentstack": "https://github.com/{}", "curated": "https://github.com/{}", "ossinsight": "https://github.com/{}", "pi-plugins": "https://pi.dev/packages/{}",
-         "aitoolbuzz": "https://aitoolbuzz.com/{}"}
+         "aitoolbuzz": "https://aitoolbuzz.com/{}",
+         "openalex": "https://doi.org/{}", "aclanthology": "https://aclanthology.org/{}/", "intelloro": "https://intelloro.com/{}", "fastgpu": "https://fastgpu.co/dataset"}
 KINDS = tuple(sorted(BY_SLUG))
 SEP = "\x1f"
 # Shared beginnings and endings: short texts hardly shrink without a common vocabulary.
@@ -66,7 +67,7 @@ VOCABULARY = (
 
 
 def tidy(text: object, most: int = 160) -> str:
-    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", str(text or ""))).strip(" |>-\"'")
+    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", without_keys(str(text or "")))).strip(" |>-\"'")
     return line if len(line) <= most else line[:most].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
