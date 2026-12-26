@@ -33,7 +33,7 @@ def steps() -> list[Step]:
         intel("hackathons-hackerearth", 0, True), intel("hackathons-hackclub", 0, True),
         ("gather", True, lambda: run_gather(3)),
         src("huggingface", 2000), src("huggingface-datasets", 1000), src("mcp-registry", 3000), src("github", 2400),
-        src("github-new", 900), src("npm", 750), src("smithery", 600), src("n8n-templates", 800),
+        src("github-new", 900), src("npm", 750), src("smithery", 600),
         src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60),
         src("uci-datasets", 200), src("datagov-datasets", 90),
         intel("releases", 350, True), intel("changelogs", 100), intel("citations", 200), intel("scholar", 50),

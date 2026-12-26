@@ -4797,9 +4797,85 @@ body:has(.s-root) {
   .s-mark,
   .s-mark.is-busy .s-mark-node,
   .s-mark-glow,
-  .s-ghost {
+  .s-ghost,
+  .s-bones {
     animation: none;
   }
+}
+
+/* ---------- skeletons: the next entries, before they are here ---------- */
+.s-bones {
+  pointer-events: none;
+  content-visibility: visible;
+  animation: s-breathe 1.8s ease-in-out infinite;
+}
+.s-bones b {
+  display: block;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--g3);
+}
+.s-res.s-bones {
+  min-height: 15rem;
+}
+.s-res.s-bones > b:nth-of-type(3) { width: 65%; }
+.s-bones .s-res-title > div {
+  flex: 1;
+  display: grid;
+  gap: 0.6rem;
+}
+.s-bones .s-res-title b:first-child { width: 75%; }
+.s-bones .s-res-title b:last-child { width: 45%; height: 0.6rem; }
+.s-bones .s-res-foot b { width: 30%; height: 0.6rem; }
+.s-feed-item.s-bones {
+  display: grid;
+  align-content: center;
+  gap: 0.9rem;
+  min-height: 9.5rem;
+}
+.s-feed-item.s-bones b:nth-child(1) { width: 22%; height: 0.6rem; }
+.s-feed-item.s-bones b:nth-child(2) { width: 62%; height: 1rem; }
+.s-feed-item.s-bones b:nth-child(4) { width: 80%; }
+
+/* ---------- scrolling ----------
+   The header steps aside while reading on and returns on the way back. The line
+   under it shows how far down the page is, except where a list has no end. */
+.s-nav {
+  transition: padding 0.4s var(--ease), border-color 0.4s, translate 0.45s var(--ease);
+}
+.s-nav.is-away:not(:focus-within) {
+  translate: 0 -100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .s-root::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 51;
+      height: 2px;
+      background: var(--white);
+      transform-origin: 0 50%;
+      pointer-events: none;
+      animation: s-read linear both;
+      animation-timeline: scroll(root);
+    }
+    .s-root:has(.s-endless)::before {
+      display: none;
+    }
+    .s-hero-plain .s-hero-inner {
+      animation: s-sink linear both;
+      animation-timeline: scroll(root);
+      animation-range: 25svh 95svh;
+    }
+  }
+}
+@keyframes s-read {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes s-sink {
+  to { opacity: 0; transform: translateY(5rem) scale(0.97); }
 }
 
 /* ---------- updates and messages ---------- */

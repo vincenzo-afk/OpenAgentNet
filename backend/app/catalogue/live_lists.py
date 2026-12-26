@@ -459,7 +459,7 @@ def everything() -> dict[str, Feed]:
 
 # What the background sweep reads to the end: (category, feed key). "" lets a landscape place its own entries.
 WHOLE: tuple[tuple[str, str], ...] = (
-    ("mcp-servers", "mcp"), ("workflows", "n8n"), ("skills", "claw"), ("integrations", "pieces"), ("integrations", "nodes"),
+    ("mcp-servers", "mcp"), ("skills", "claw"), ("integrations", "pieces"), ("plugins", "clawplugins"),
     ("workflows", "comfy"), ("providers", "modelsdev"), ("mcp-servers", "cline"), ("integrations", "hacs"),
     ("plugins", "obsidian"), ("mcp-servers", "docker_ns"), ("agents", "apify"), ("mcp-servers", "apify"),
     *((category, key) for category, keys in LOOKUPS.items() for key in keys

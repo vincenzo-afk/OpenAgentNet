@@ -1,4 +1,4 @@
-"""Lessons, tests, voices, models for the browser, apps to host yourself and six more curated lists.
+"""Lessons, tests, voices, models for the browser, apps to host yourself and fourteen more curated lists.
 
 All of them are public files or documented APIs that answer without a key, under a licence or terms that allow reading. What was
 looked at and not used is named with its reason in docs/CATALOGUE.md.
@@ -194,6 +194,21 @@ GENERATIVE = {"vibe coding": "coding-agents", "ai-powered code generation": "cod
               "online tools and applications": "tools", "text-related generative tools": "tools", "ai tools for research": "research", "ai tools for searching": "tools",
               "image synthesis": "tools", "image upscaling": "tools", "image restoration": "tools", "video and animation": "tools", "audio and music": "voice", "speech": "voice",
               "text-to-speech and avatars": "voice", "text-to-speech": "voice", "speech-to-text": "voice", "speech-to-text and spoken content analysis": "voice", "podcast generators": "voice"}
+LLMOPS = {"inference engine": "local-inference", "agent framework": "frameworks", "application framework": "frameworks", "llm router": "providers", "ai gateway": "providers",
+          "observation": "observability", "chatbot": "ui", "inference platform": "compute", "finetune": "tooling", "framework": "tooling", "benchmark": "evaluation", "evaluation": "evaluation",
+          "rag": "rag", "sandbox": "harness", "workflow": "workflows", "ai terminal": "coding-agents", "code agent": "coding-agents", "database": "vector-databases", "ai agent": "agents",
+          "memory": "memory", "middleware": "local-inference", "guardrails": "security", "browser": "browsers", "tool": "tools", "data": "tooling", "alignment": "tooling"}
+HARNESS = {"coding-agent harnesses": "coding-agents", "runtime foundations & control layers": "harness", "sandboxes & execution infrastructure": "harness", "multi-agent orchestration": "orchestration",
+           "workflow, profiles & asset management": "skill-packaging", "browser, mcp & tool integration": "browsers", "memory & knowledge systems": "memory",
+           "telemetry, tracing & performance": "observability", "security, authorization & policy": "security", "verification & quality gates": "evaluation", "web, gui & computer use": "evaluation",
+           "tools, apis & mcp": "evaluation", "multi-agent, general & interactive": "evaluation", "coding & terminal agents": "evaluation"}
+PRODUCTION = {"llm application / rag": "rag", "llm serving / inference": "local-inference", "llm training / finetuning": "tooling", "llm data preprocessing": "tooling",
+              "llm evaluation framework": "evaluation", "llm testing / monitoring": "observability", "llm agent benchmarks": "evaluation", "llm guardrails / security": "security"}
+CODING = {"developer productivity tools": "coding-agents", "coding agents": "coding-agents", "cli tools": "coding-agents", "mcp servers and directories": "mcp-servers",
+          "code review and refactoring": "coding-agents", "app builders": "low-code", "testing and qa": "evaluation", "code editors and assistants": "coding-agents", "security": "security",
+          "ai frameworks and sdks": "frameworks", "devops and infrastructure": "tooling", "ui generators": "ui", "documentation": "tools", "code search and navigation": "coding-agents",
+          "local llm tools": "local-inference", "code completion": "coding-agents", "database and api tools": "integrations"}
+BUILDING = {"workflows": "workflows", "tools": "tools", "testing": "evaluation", "benchmarks": "evaluation", "security": "security", "frameworks": "frameworks", "datasets": "datasets"}
 _READING = re.compile(r"(^|\.)(arxiv\.org|medium\.com|towardsdatascience\.com|substack\.com|youtube\.com|youtu\.be|twitter\.com|x\.com|reddit\.com|docs\.google\.com|"
                       r"linkedin\.com|wikipedia\.org|discord\.(gg|com)|amazon\.com)$")
 _POST = re.compile(r"/(blog|posts?|articles?|news|papers?|abs|courses?|guides?|tutorials?)/|\.pdf$|/(collections|datasets)/", re.I)
@@ -212,7 +227,19 @@ LISTS: dict[str, tuple[str, str, Callable[[Row], str | None]]] = {  # repository
     "jtoy/awesome-tensorflow": ("master", "README.md", lambda e: "tooling" if e["top"] in ("libraries", "tools/utilities") else None),
     "punkpeye/awesome-mcp-devtools": ("main", "README.md", lambda e: DEVTOOLS.get(e["under"])),
 }
-LISTED = ["tools", "tooling", "voice", "coding-agents", "agents", "frameworks", "sdks", "local-inference", "rag", "vector-databases", "evaluation", "security", "research"]
+LISTS |= {
+    "ai-for-developers/awesome-ai-coding-tools": ("main", "README.md", lambda e: CODING.get(e["under"])),
+    "jim-schwoebel/awesome_ai_agents": ("main", "README.md", lambda e: "agents" if e["top"] == "learning" and e["under"] == "repositories" else BUILDING.get(e["under"]) if e["top"] == "building" else None),
+    "hashgraph-online/awesome-codex-plugins": ("main", "README.md", lambda e: "plugins" if e["top"] == "community plugins" else None),
+    "InftyAI/Awesome-LLMOps": ("main", "README.md", lambda e: LLMOPS.get(e["under"]) if e["top"] in ("inference", "orchestration", "runtime", "training") else None),
+    "walkinglabs/awesome-harness-engineering": ("main", "README.md", lambda e: HARNESS.get(e["under"])),
+    "jihoo-kim/awesome-production-llm": ("main", "README.md", lambda e: PRODUCTION.get(e["top"])),
+    "DavidZWZ/Awesome-Deep-Research": ("main", "README.md", lambda e: "research" if e["top"] == "open-source implementations" else None),
+    "dangkhoasdc/awesome-vector-database": ("main", "README.md", lambda e: "vector-databases" if e["top"].startswith("multidimensional") else None),
+    "awesome-mlops/awesome-ml-monitoring": ("main", "README.md", lambda e: "observability"),
+}
+LISTED = ["tools", "tooling", "voice", "coding-agents", "agents", "frameworks", "sdks", "local-inference", "rag", "vector-databases", "evaluation", "security", "research", "plugins", "providers", "observability", "ui", "compute", "harness",
+          "workflows", "memory", "browsers", "orchestration", "skill-packaging", "low-code", "mcp-servers", "integrations", "datasets"]
 
 
 def _lists(words: list[str], category: str) -> Feed:

@@ -508,7 +508,7 @@ class Store:
             [("releases", FAST, lambda: self.fetch_releases(200))],
             [("papers", FAST, lambda: self.fetch_papers(1000)), ("papers-back", SLOW, lambda: self.fetch_papers(9500))],
             [("hackathons", FAST, self.fetch_events)],
-            [src("smithery", 600)], [src("n8n-templates", 800)], [src("npm", 750)],
+            [src("smithery", 600)], [src("npm", 750)],
             [src("flowise-templates", 60), src("langflow-templates", 60), src("dify-templates", 60)],
             [("gather", FAST, self.gather)], [("sweep", timedelta(minutes=15) if unread else FAST, self.sweep)],
             [src("free-hub", 2000, FAST)], [src("uci-datasets", 80)], [src("datagov-datasets", 90)],

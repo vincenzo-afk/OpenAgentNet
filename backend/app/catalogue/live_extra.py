@@ -423,7 +423,8 @@ MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
     "yunohost": _published("YunoHost", "https://apps.yunohost.org/default/v3/apps.json", slim_yunohost, map_yunohost),
     "platformio": _platformio, "clojars": _clojars,
     "morelinks": _curated("Curated lists", LISTS, shelf, map_curated),
-    "skilllinks": _curated("Awesome Agent Skills", {"VoltAgent/awesome-agent-skills": "HEAD"}, lambda e: "skills" if e["under"].endswith("skills")
+    "skilllinks": _curated("Awesome Agent Skills", {"VoltAgent/awesome-agent-skills": "HEAD", "heilcheng/awesome-agent-skills": "HEAD"},
+                           lambda e: "skills" if e["under"].endswith("skills") or e["top"] == "official skill directories"
                            or e["under"].startswith("official skills") else None, map_skill_link),
 }
 LOOKUPS: dict[str, dict[str, list[str]]] = {

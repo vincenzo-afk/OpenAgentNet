@@ -210,18 +210,13 @@ async def test_packages_check_integrity_and_osv():
 
 
 def test_new_connectors_map_records():
-    from app.catalogue.connectors import N8nTemplates, Smithery
+    from app.catalogue.connectors import Smithery
     from app.catalogue.service import prepare
 
     s = Smithery.map({"qualifiedName": "@acme/search", "displayName": "Acme", "description": "d", "remote": True,
                       "homepage": "https://github.com/acme/search", "useCount": 5})
     assert prepare(s)["repo_url"] == "https://github.com/acme/search" and s["slug"] == "smithery-acme-search"
     assert Smithery.map({"qualifiedName": "x", "unlisted": True}) is None
-    n = N8nTemplates.map({"id": 7, "name": "Chat with docs", "description": "Quick overview\nAnswers.\nMore",
-                          "nodes": [{"displayName": "Webhook"}, {"displayName": "Webhook"}], "price": 0})
-    p = prepare(n)
-    assert p["summary"] == "Answers." and p["attributes"]["nodes"] == 1 and p["attributes"]["trigger"] == ["webhook"]
-    assert N8nTemplates.map({"id": 8, "name": "Paid", "price": 20}) is None
 
 
 # ------------------------------------------------------------ publisher claims
