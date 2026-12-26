@@ -42,6 +42,7 @@ from typing import Any, Callable
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from .computers import add_commands
 from .files import Folder
 from .identity import SLUG, KeyStore, StoredAgent, build_manifest, login_proof, private_key_pem, registration_proof, slugify
 
@@ -651,6 +652,7 @@ def _cmd_search(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="oan-agent", description="Run and talk to OpenAgentNet agents.")
     sub = parser.add_subparsers(dest="command", required=True)
+    add_commands(sub)
 
     p = sub.add_parser("init", help="write a starter agent file")
     p.add_argument("file", nargs="?", default="agent.py")
