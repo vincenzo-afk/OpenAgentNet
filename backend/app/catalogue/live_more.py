@@ -573,7 +573,7 @@ def _csv(source: str, url: str, slim: Callable[[str], list[Row]], mapper: Callab
 # ----------------------------------------------------------------- datasets --
 # Repositories where researchers deposit data. Zenodo is read directly and Harvard Dataverse is left alone.
 _SUBJECTS = '("machine learning" OR "deep learning" OR "computer vision" OR "natural language processing")'
-DATACITE = ("client.id:(bl.mendeley OR ieee.dataport OR cnic.sciencedb OR dryad.dryad OR figshare.ars OR delft.data4tu) AND "
+DATACITE = ("client.id:(cern.zenodo OR bl.mendeley OR ieee.dataport OR cnic.sciencedb OR dryad.dryad OR figshare.ars OR delft.data4tu) AND "
             "titles.title:(dataset OR corpus OR benchmark) AND (titles.title:(\"machine learning\" OR \"deep learning\" OR \"computer vision\" OR "
             "\"natural language processing\" OR \"object detection\" OR \"language model\" OR \"image classification\" OR \"speech recognition\") "
             f"OR subjects.subject:{_SUBJECTS})")

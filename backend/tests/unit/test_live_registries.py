@@ -8,13 +8,12 @@ from app.catalogue import live_registries as reg
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel.hackathons import HackClubHackathons
 
+CLAW = reg.slim_claw({"entries": [{"id": "@o/s", "title": "S", "description": "Does it for you, every day", "version": "1", "state": "available", "downloads": 5,
+                                   "publisher": {"id": "o"}}, {"id": "@o/gone", "state": "removed"}]})[0]
 SAMPLES = [
-    (reg.map_skill({"ownerHandle": "o", "slug": "s", "displayName": "S", "summary": "Does it", "createdAt": 1767632598365,
-                    "stats": {"downloads": 5}, "latestVersion": {"version": "1", "license": "MIT-0"}}, "skills"), 5),
+    (reg.map_skill(CLAW, "skills"), 5),
     (reg.map_piece({"name": "@activepieces/piece-x", "displayName": "X", "actions": 2, "triggers": 1, "projectUsage": 3},
                    "integrations"), 3),
-    (reg.map_node({"packageName": "n8n-nodes-x", "displayName": "X", "description": "Reads X. Keywords: a, b",
-                   "numberOfDownloads": 9}, "integrations"), 9),
     (reg.map_nuget({"id": "A.B", "description": "d", "projectUrl": "https://github.com/o/r", "owners": ["o"],
                     "totalDownloads": 4}, "sdks"), 4),
     (reg.map_packagist({"name": "v/p", "description": "d", "url": "https://packagist.org/packages/v/p",
@@ -36,9 +35,6 @@ SAMPLES = [
     (reg.map_modelscope({"id": "o/d", "downloads": 1}, "datasets"), 1),
     (reg.map_hosted_model({"id": "a/m", "name": "A: M", "context_length": 1000, "created": 1798084902,
                            "supported_parameters": ["tools"], "architecture": {"input_modalities": ["text", "file"]}}), 0),
-    (reg.map_zenodo({"id": 2, "conceptrecid": "1", "title": "T", "stats": {"downloads": 4}, "metadata": {
-        "access_right": "open", "license": {"id": "cc-by-4.0"}, "publication_date": "2024-09-23",
-        "description": "<p>Data &amp; notes</p>"}}, "datasets"), 4),
 ]
 
 SAMPLES += [
@@ -79,11 +75,10 @@ def test_records_are_valid_listings(record, popularity):
 def test_records_read_well():
     by = {r["source"]: r for r, _ in SAMPLES}
     assert by["activepieces"]["summary"] == "Activepieces integration for X with 2 actions and 1 trigger."
-    assert by["n8n-nodes"]["summary"] == "Reads X."
+    assert by["clawhub"]["website_url"] == "https://clawhub.ai/o/skills/s"
     assert by["wordpress"]["name"] == "AI – Chat" and by["wordpress"]["publisher"] == "Me"
     assert by["modelscope"]["summary"] == "Text generation model published by o on ModelScope."
     assert service.prepare(by["modelscope"])["license_class"] == "open-source"
-    assert by["zenodo"]["summary"] == "Data & notes"
     assert by["openrouter"]["attributes"] == {"availability": ["hosted"], "modalities": ["text"], "context_window": 1000,
                                               "tool_calling": True}
 
@@ -101,9 +96,8 @@ def test_file_lists_keep_what_matters():
 @pytest.mark.parametrize("record", [
     reg.map_image("a/b", "", {"pull_count": 9999}, "tools"), reg.map_image("a/b", "d", {"pull_count": 3}, "tools"),
     reg.map_gem({"name": "colours", "info": "Paint"}, "sdks"), reg.map_hosted_model({"id": "a/m:free", "name": "A: M"}),
-    reg.map_skill({"ownerHandle": "o", "slug": "s", "summary": "x", "trust": {"clawHubVerdict": "suspicious"}}, "skills"),
+    reg.map_skill({**CLAW, "description": "Short"}, "skills"), reg.map_skill({**CLAW, "description": "当用户选择完成付费收款三类产品的代码开发产品开通时使用"}, "skills"),
     reg.map_nuget({"id": "x", "description": "d", "vulnerabilities": [{"severity": 3}]}, "sdks"),
-    reg.map_zenodo({"id": 1, "title": "T", "metadata": {"access_right": "restricted"}}, "datasets"),
 ])
 def test_unusable_entries_are_left_out(record):
     assert record is None

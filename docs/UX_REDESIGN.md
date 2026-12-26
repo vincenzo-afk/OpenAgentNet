@@ -70,6 +70,8 @@ Coming back ─► bell (what changed) · messages · For you
 | Closed depth | `.s-under` on a native `<details>` | Every "Technical details" looks and works the same |
 | Hint | `components/site/Hint.tsx` | A question mark that explains one word on hover, focus and tap |
 | Loading | `components/site/Loader.tsx` | The logo turns faster and its three agents light up one after another. It stands still for visitors who asked for less motion. `RouteProgress` shows it only when a page takes longer than 0.2 s |
+| Skeletons | `Skeletons` in `components/site/Loader.tsx` | The outlines of the next cards or rows, inside every list without an end, in the places the real ones will take. Screen readers hear the sentence beside them instead |
+| Scrolling | `ScrollEffects` in `components/site/Effects.tsx`, "scrolling" in `site.css` | Entries rise into place once as they come into view. The header steps aside while reading on and returns on the way back. The home page's heading sinks away, and a thin line shows how far down the page is (not on lists without an end) |
 | Empty and failed | `components/catalogue/Unavailable.tsx`, `(site)/error.tsx`, `(site)/not-found.tsx` | One voice for trouble |
 
 ## 4. Before and after
@@ -124,6 +126,8 @@ Coming back ─► bell (what changed) · messages · For you
 - Do not add a `loading.tsx` to `(site)`: streaming starts before `notFound()` runs, so missing pages would answer 200 instead of 404.
 - Closed sections are native `<details>`. They work without JavaScript, by keyboard and with find-in-page.
 - Animations stop when the visitor asks for less motion.
+- Scroll effects never hide anything beforehand: without JavaScript every entry is simply there. The line and the sinking heading are
+  CSS only and need a browser that knows scroll-driven animations; others show the page without them.
 
 ### Writing rules
 

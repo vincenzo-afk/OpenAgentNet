@@ -753,71 +753,6 @@ class Smithery(Connector):
         }
 
 
-def first_sentence_line(text: str) -> str:
-    """The first line that says something: templates often open with a heading such as "Description"."""
-    lines = [re.sub(r"^[#>*\-\s]+|[*_`]+", "", ln).strip() for ln in text.splitlines()]
-    return next((ln for ln in lines if len(ln.split()) >= 5 or ln.endswith((".", "!", "?"))), "")
-
-
-class N8nTemplates(Connector):
-    """Workflow templates from n8n's public template library (``api.n8n.io/api/templates``)."""
-
-    name = "n8n-templates"
-    API = "https://api.n8n.io/api/templates/search"
-
-    async def records(self, limit: int) -> AsyncIterator[dict[str, Any]]:
-        page, seen = 1, 0
-        while seen < limit:
-            rows = min(100, limit - seen)
-            data = await self._get(self.API, {"rows": rows, "page": page})
-            if not isinstance(data, dict) or not isinstance(data.get("workflows"), list):
-                raise SourceUnavailable("n8n-templates: unexpected response shape")
-            for entry in data["workflows"]:
-                record = self.map(entry)
-                if record:
-                    seen += 1
-                    yield record
-            if not data["workflows"]:  # a page can hold slightly fewer rows than asked for, so only an empty one ends it
-                break
-            page += 1
-            await asyncio.sleep(self.delay)
-
-    @staticmethod
-    def map(entry: dict[str, Any]) -> dict[str, Any] | None:
-        wid, name = entry.get("id"), (entry.get("name") or "").strip()
-        if not wid or not name or entry.get("price"):  # paid templates are not listed
-            return None
-        nodes = [n.get("displayName") for n in entry.get("nodes") or [] if isinstance(n, dict) and n.get("displayName")]
-        nodes = list(dict.fromkeys(nodes))
-        summary = first_sentence_line(entry.get("description") or "")[:500] or name
-        user = entry.get("user") or {}
-        url = f"https://n8n.io/workflows/{wid}"
-        text = (name + " " + " ".join(nodes)).lower()
-        trigger = [t for t, words in (("webhook", ("webhook",)), ("schedule", ("schedule", "cron")),
-                                      ("chat", ("chat trigger", "chat")), ("event", ("trigger",)))
-                   if any(w in text for w in words)]
-        return {
-            "name": name,
-            "slug": f"n8n-template-{wid}",
-            "resource_type": "workflows",
-            "categories": ["workflows"],
-            "subcategories": ["n8n templates"],
-            "summary": summary,
-            "publisher": user.get("name") or user.get("username"),
-            "website_url": url,
-            "pricing": "free",
-            "tags": [n.lower() for n in nodes[:10]],
-            "attributes": {"platform": ["n8n"], "import_format": "json", "nodes": len(nodes),
-                           **({"trigger": trigger[:1]} if trigger else {})},
-            "popularity": int(entry.get("totalViews") or 0),
-            "source": "n8n-templates",
-            "source_id": str(wid),
-            "source_url": url,
-            "information_status": "extracted",
-            "released_at": _parse_dt(entry.get("createdAt")),
-        }
-
-
 class TemplateFolder(Connector):
     """Workflow templates that a platform publishes as JSON files in its own GitHub repository.
 
@@ -1262,7 +1197,7 @@ class FreeHub(Connector):
             yield record
 
 
-CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (FreeHub, HuggingFaceModels, HuggingFaceTrending, HuggingFaceDatasets, HuggingFaceDatasetsTrending, MCPRegistry, MCPRegistryRecent, Smithery, N8nTemplates, GitHubTopics, GitHubNew, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
+CONNECTORS: dict[str, type[Connector]] = {c.name: c for c in (FreeHub, HuggingFaceModels, HuggingFaceTrending, HuggingFaceDatasets, HuggingFaceDatasetsTrending, MCPRegistry, MCPRegistryRecent, Smithery, GitHubTopics, GitHubNew, NpmPackages, FlowiseTemplates, LangflowTemplates, DifyTemplates, UCIDatasets, DataGovDatasets, KaggleDatasets)}
 
 
 # Which public signal a connector's ``popularity`` holds, for trend snapshots.

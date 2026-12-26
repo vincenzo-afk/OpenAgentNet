@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { moveOldSignIns } from "@/lib/session";
+import { ScrollEffects } from "@/components/site/Effects";
 import { Logo } from "@/components/site/Logo";
 import { Signs } from "@/components/site/Live";
 import { RouteProgress } from "@/components/site/Loader";
@@ -202,23 +203,35 @@ function More({ path }: { path: string }) {
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const [away, setAway] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      if (Math.abs(y - last) < 8) return; // a trembling finger is not a direction
+      setAway(y > last && y > 400);
+      last = y;
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    setOpen(false);
+    setAway(false);
+  }, [path]);
   useEffect(() => void moveOldSignIns(), []);
 
   return (
     <div className="s-root">
+      <ScrollEffects />
       <a href="#content" className="s-skip">
         Skip to the page
       </a>
-      <header className={`s-nav ${scrolled ? "is-scrolled" : ""}`}>
+      <header className={`s-nav ${scrolled ? "is-scrolled" : ""} ${away && !open ? "is-away" : ""}`}>
         <Link href="/" className="s-logo" aria-label="OpenAgentNet home">
           <Logo />
           OpenAgentNet

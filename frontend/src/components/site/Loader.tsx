@@ -35,6 +35,41 @@ export function CardsLoading({ n = 6, text = "Loading" }: { n?: number; text?: s
   );
 }
 
+/**
+ * The outline of the entries that come next, drawn inside the list itself so they
+ * take the very places the real ones will have. Say what is loading beside it.
+ */
+export function Skeletons({ cards, n = cards ? 6 : 4 }: { cards: boolean; n?: number }) {
+  return Array.from({ length: n }, (_, i) => {
+    const style = { animationDelay: `${i * 120}ms` };
+    return cards ? (
+      <div key={`ghost-${i}`} className="s-res s-bones" style={style} aria-hidden>
+        <div className="s-res-title">
+          <span className="s-res-logo" />
+          <div>
+            <b />
+            <b />
+          </div>
+        </div>
+        <b />
+        <b />
+        <b />
+        <div className="s-res-foot">
+          <b />
+          <b />
+        </div>
+      </div>
+    ) : (
+      <li key={`ghost-${i}`} className="s-feed-item s-bones" style={style} aria-hidden>
+        <b />
+        <b />
+        <b />
+        <b />
+      </li>
+    );
+  });
+}
+
 /** For moves made by code (a search, a form), which leave no link click to notice. */
 export const announceMove = () => window.dispatchEvent(new Event("oan-move"));
 

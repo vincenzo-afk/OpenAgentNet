@@ -3,7 +3,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ResourceCard } from "@/components/catalogue/ResourceCard";
 import { EventItem, NewsRow, PaperRow, RecentItem, ReleaseItem } from "@/components/intel/Rows";
-import { Loader } from "@/components/site/Loader";
+import { Loader, Skeletons } from "@/components/site/Loader";
 import type { ResourceCard as Card } from "@/lib/catalogue";
 import { API_BASE_URL } from "@/lib/hub";
 import type { AnnouncementRow, EventCard, FeedItem, PaperCard, ReleaseRow } from "@/lib/intel";
@@ -133,7 +133,7 @@ export function Endless({
   useEffect(() => {
     const el = sentinel.current;
     if (phase !== "ready" || !el) return;
-    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && void load(), { rootMargin: "1400px 0px" });
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && void load(), { rootMargin: "2000px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [phase, items.length, load]);
@@ -158,13 +158,25 @@ export function Endless({
   const group = (children: ReactNode) =>
     cards ? <div className="s-res-grid">{children}</div> : <ul className="s-feed">{children}</ul>;
   const split = liveFrom !== null && items.length > liveFrom ? liveFrom : null;
+  const next = (phase === "ready" || phase === "loading" || phase === "waiting") && <Skeletons cards={cards} />;
   return (
     <div className="s-endless">
-      {(split === null ? items.length > 0 : split > 0) && group(draw(0, split ?? undefined))}
+      {(split === null ? items.length > 0 || next : split > 0) &&
+        group(
+          <>
+            {draw(0, split ?? undefined)}
+            {split === null && next}
+          </>,
+        )}
       {split !== null && (
         <>
           {divider}
-          {group(draw(split))}
+          {group(
+            <>
+              {draw(split)}
+              {next}
+            </>,
+          )}
         </>
       )}
       {phase === "done" && items.length === 0 && empty}

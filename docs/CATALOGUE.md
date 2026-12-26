@@ -132,7 +132,7 @@ public APIs and saves what is new:
 |---|---|
 | Code and projects | GitHub, GitLab |
 | Models | Hugging Face, ModelScope, OpenRouter (hosted models), Docker's `ai` images, Epoch AI (released models only, CC BY), models.dev (only what OpenRouter lacks), LiteLLM's price list (image, video, embedding, reranking and OCR models), LocalAI gallery (one entry per model), OpenModelDB (image upscalers), and the public model lists of Vercel AI Gateway, DeepInfra, Venice and Poe (one entry per model with everyone who hosts it, only what OpenRouter lacks) |
-| Datasets | Hugging Face, ModelScope, Zenodo, OpenML, AWS Open Data, PhysioNet, DataCite (Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU), Papers with Code (its archive, CC BY-SA, entries with a home page), European Language Grid (corpora and lexicons) |
+| Datasets | Hugging Face, ModelScope, OpenML, AWS Open Data, PhysioNet, DataCite (Zenodo, Mendeley Data, figshare, IEEE DataPort, Dryad, Science Data Bank, 4TU), Papers with Code (its archive, CC BY-SA, entries with a home page), European Language Grid (corpora and lexicons) |
 | Voice | Hugging Face's speech models, Piper voices, Vosk, LocalAI gallery, LiteLLM's price list, European Language Grid (speech tools), Open Voice OS skills |
 | Benchmarks | Codabench (20 or more participants, no coursework), OpenCompass, Harbor |
 | Datasets that research cites | Kaggle, the UCI repository, OpenNeuro and The Cancer Imaging Archive, read through DataCite and only where a paper cites the dataset |
@@ -154,7 +154,7 @@ public APIs and saves what is new:
 | Lists for operations, finance, Neovim and public APIs | Awesome-LLMOps (CC0), awesome-ai-in-finance (CC0: agents, skills, MCP servers), awesome-neovim (CC0, its AI part), public-apis (MIT, its machine learning part) |
 | Shown by their makers | Show HN posts on Hacker News since December 2022 with five or more points, sorted by the words of their title |
 | Agents | ModelScope, GitHub (every starred repository of the agent topics), Virtuals Protocol, Agentverse, 8004scan (agents registered on public blockchains), liked Hugging Face Spaces, A2A Registry, LobeHub, ACP Registry (coding agents), Awesome Copilot, Claude Code subagents (VoltAgent's list) |
-| Agent skills | ModelScope (skills with an English description), ClawHub (entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot, awesome-agent-skills (VoltAgent) |
+| Agent skills | ModelScope (skills with an English description), ClawHub (its open feeds of skills and plugins; entries its own scan marks as suspicious are left out), claude-plugins.dev, Awesome Copilot, awesome-agent-skills (VoltAgent, heilcheng) |
 | Prompts and rules (listed as skills) | prompts.chat (CC0, text prompts and skills), Fabric patterns, Awesome Cursor Rules, Awesome Copilot instructions |
 | Workflow templates | ComfyUI templates, Activepieces templates, Kestra blueprints tagged AI, Azure app templates |
 | Apps to install | Homebrew, Flathub, AppImage, F-Droid, Coolify, TrueNAS Apps, Unraid Community Apps, Dokploy, Portainer templates, Arch User Repository (each only what says it is about AI) |
@@ -162,6 +162,7 @@ public APIs and saves what is new:
 | Chips | Epoch AI's machine learning hardware list (CC BY) |
 | GPUs to rent | SkyPilot's catalog, one entry per chip and cloud, without prices because they change daily |
 | Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings; and fourteen more under CC0 or MIT: awesome-generative-ai (filipecalegario), awesome-nlp, awesome-jax, awesome-tensorflow, awesome-mcp-devtools, awesome-opensource-ai, eudk/awesome-ai-tools, awesome-ai-security, awesome-langchain, awesome-web-agents, awesome-browser-automation, awesome-vibe-coding, Awesome-LLM, Awesome-RAG |
+| More curated lists | awesome-ai-coding-tools, awesome_ai_agents, awesome-codex-plugins, Awesome-LLMOps (InftyAI), awesome-harness-engineering, awesome-production-llm, Awesome-Deep-Research, awesome-vector-database, awesome-ml-monitoring |
 | Guides (listed as workflows) | OpenAI cookbook and Claude cookbooks, from the lists their makers publish |
 | Model providers | models.dev, Dify Marketplace |
 | Lessons (listed as workflows) | Microsoft Learn's modules and paths about AI, from its public catalog |
@@ -172,11 +173,11 @@ public APIs and saves what is new:
 | Run it yourself | the AI part of Awesome Self-Hosted |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
 | MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images and MCP Catalog, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
-| Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, Windmill Hub, LangChain packages with 1,000 or more downloads |
+| Automations and integrations | Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, Windmill Hub, LangChain packages with 1,000 or more downloads |
 | Packages | npm, crates.io, NuGet, Packagist, RubyGems, Hex, conda-forge (Python), R-universe, PlatformIO (microcontrollers), Clojars, pub.dev (Dart and Flutter) |
 | Images and infrastructure | Docker Hub (described images with 1,000+ pulls), Artifact Hub, Terraform Registry |
 | Plugins | Open VSX, JetBrains Marketplace, WordPress, Firefox Add-ons, Obsidian, Anthropic's Claude plugins, Gemini CLI extensions, claude-plugins.dev, Cursor, Awesome Copilot, Stable Diffusion web UI, Joplin, Logseq, MELPA (Emacs), napari, Thunderbird, GNOME, Nextcloud, Moodle, QGIS, Zotero, Ulauncher, Jenkins, Grafana, Sublime Text |
-| Apps | Hugging Face Spaces, ModelScope studios (running, with two or more likes) |
+| Apps | Hugging Face Spaces (by topic, and by what their description says they do), ModelScope studios (running, with two or more likes) |
 
 Left out on purpose: Codeberg and Harvard Dataverse refuse automated traffic, Glama needs a
 key, Civitai is mostly adult material, and ecosyste.ms (PyPI) says it is over capacity. MeshKore offers only a
@@ -217,6 +218,18 @@ Looked at in December 2026 and left out:
 - **Adverts:** ai-collection links through its own redirects. The LangChain Hub prompts tagged `apify` (about 250), most of them from
   one account that promotes scrapers, are skipped, and so are copies of other prompts and the 600 copies of one course exercise.
 
+**No longer read.** A check of the robots.txt of all 241 hosts in December 2026 found six we should not read the way we did. n8n's
+template server, Lobsters, The Register and The Decoder's feed are no longer read at all. ClawHub's API was replaced by the feeds it
+publishes for this purpose, and Zenodo's by DataCite, where Zenodo registers its datasets. Listings saved earlier stay, with a link
+to their source. arXiv, GitLab and WordPress are read through the interfaces they document for programs.
+
+- **Looked at in the same round and left out:** Maven Central (no descriptions), Chocolatey and PulseMCP (they ask not to be used this
+  way), LuaRocks (web pages only), Swift Package Index, Haxe and Package Control's search (robots.txt), OpenAlex (paid beyond a small
+  budget), winget.run, Ansible Galaxy, Eclipse Marketplace and Airbyte (almost nothing about AI).
+
+**Every category from many places.** `app/catalogue/live_words.py` adds search words per category, so the small ones are looked for in
+as many directories as the large ones: at least eleven sources each, where the smallest had two. A test keeps it that way.
+
 **General stores.** Homebrew, Flathub, Node-RED and similar lists hold mostly other things. `about_ai` in
 `app/catalogue/live_more.py` keeps an entry only when its name or description says that it has to do with AI, and leaves
 out phrases such as "without AI" and computer opponents in games. Adult entries are dropped.
@@ -232,7 +245,7 @@ their categories and hides those that fit no other.
 the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by us; the count shown is the source's own.
 
 - Which sources are read depends on the category and the search words (`LOOKUPS` in
-  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py`, `live_wide.py`, `live_extra.py`, `live_addons.py` and `live_hubs.py`). At most four are read per batch.
+  `app/catalogue/live.py`, `live_registries.py`, `live_lists.py`, `live_more.py`, `live_wide.py`, `live_extra.py`, `live_addons.py`, `live_hubs.py`, `live_shelves.py` and `live_words.py`). At most four are read per batch.
 - The answer holds `items`, `sources`, `retry_after` and `cursor`. Send `cursor` back
   to continue; it is `null` when every source has run out.
 - When a source asks for a pause, it is left alone until the time it gave. If all of
@@ -240,7 +253,7 @@ the count divided by `COUNTS_PER_STAR` in `facts.py`, a rough weight chosen by u
 - Source pages are cached for 15 minutes, and the route is rate-limited per IP.
 
 Papers continue the same way from arXiv (`/v1/intel/papers/live`), and community news
-from Hacker News, DEV and Lobsters (`/v1/intel/news/live`, not stored). Releases and hackathons
+from Hacker News and DEV (`/v1/intel/news/live`, not stored). Releases and hackathons
 end when the saved ones have been shown.
 
 **Conference deadlines.** `/conferences` and `GET /v1/intel/conferences?view=open|upcoming|past&q=&page=`
@@ -346,8 +359,7 @@ make one. The token is kept for the browser tab only. The page has four sections
 
 Agent tokens (`agent:all`) can never moderate or publish.
 
-**More sources.** `python -m app.catalogue ingest smithery --limit 500` (public Smithery MCP registry) and
-`ingest n8n-templates --limit 500` (free templates from n8n's public library; paid ones are skipped).
+**More sources.** `python -m app.catalogue ingest smithery --limit 500` (public Smithery MCP registry).
 
 **More automated verification** during `refresh`:
 - `integrity_checked`: PyPI publishes SHA-256 digests for every file of the latest release, or npm publishes an

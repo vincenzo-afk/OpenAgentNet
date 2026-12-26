@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from app.catalogue import live_words
 from app.catalogue import facts
 from app.catalogue.connectors import _parse_dt
 from app.catalogue.identity import normalize_url, slugify
@@ -27,9 +28,8 @@ Rows = tuple[list[dict[str, Any] | None], bool]  # mapped records, whether anoth
 # Search words, tags or groups per category; the key names the source.
 LOOKUPS: dict[str, dict[str, list[str]]] = {
     "models": {"ms": [""], "or": [""], "docker_ns": ["ai"]},
-    "datasets": {"msd": [""], "zenodo": ["machine learning", "natural language processing", "computer vision",
-                                         "deep learning", "speech corpus", "benchmark dataset"]},
-    "agents": {"claw": ["agents"], "nuget": ["ai-agent", "agents"], "packagist": ["ai-agent", "agent"],
+    "datasets": {"msd": [""]},
+    "agents": {"nuget": ["ai-agent", "agents"], "packagist": ["ai-agent", "agent"],
               "docker": ["ai agent"], "wp": ["ai-agent"], "gems": ["ai agent"], "hex": ["agent"],
               "conda": ["langgraph", "crewai", "autogen", "pydantic-ai", "smolagents"]},
     "browsers": {"firefox": ["ai browser", "ai agent"], "docker": ["browser automation"]},
@@ -48,7 +48,7 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
             "gems": ["llm", "anthropic", "gemini ai"], "hex": ["llm", "anthropic"],
             "conda": ["openai", "llm", "anthropic"], "rlang": ["llm", "openai"]},
     "low-code": {"docker": ["flowise", "dify", "langflow"], "helm": ["flowise", "dify"]},
-    "integrations": {"pieces": [""], "nodes": [""], "wp": ["openai", "chatgpt"], "hacs": [""]},
+    "integrations": {"pieces": [""], "wp": ["openai", "chatgpt"], "hacs": [""]},
     "tooling": {"helm": ["mlflow", "machine learning"], "docker": ["mlflow", "fine-tuning"],
                "conda": ["mlflow", "transformers", "peft"], "rlang": ["machine learning", "deep learning"]},
     "plugins": {"wp": ["ai", "chatbot", "artificial-intelligence"], "jetbrains": ["ai", "llm"],
@@ -73,6 +73,9 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
              "docker": ["whisper", "text to speech"], "wp": ["text-to-speech"],
              "conda": ["whisper", "speechbrain", "silero"]},
 }
+
+
+live_words.add(LOOKUPS, {"nuget", "packagist", "gems", "hex", "docker", "helm", "conda", "clawplugins"})
 
 
 def _text(value: Any, size: int = 500) -> str:
@@ -157,33 +160,20 @@ def _slice(rows: list[dict[str, Any]], q: str, page: int, size: int = 40) -> tup
 
 
 # ----------------------------------------------------------------- skills --
-def _claw(groups: list[str], category: str) -> Feed:
-    """ClawHub agent skills, without the ones its own scan marks as suspicious."""
-    async def read(client: httpx.AsyncClient, q: str, token: Any) -> Page:
-        safe = {"nonSuspiciousOnly": "true"}
-        words = q or groups[0]
-        if words:  # searching gives one page
-            data, _ = await _json(client, "ClawHub", "https://clawhub.ai/api/v1/search", {"q": words, "limit": 50, **safe})
-            return _kept([map_skill(x, category) for x in _rows(data, "results")]), None
-        data, _ = await _json(client, "ClawHub", "https://clawhub.ai/api/v1/skills", {
-            "limit": 50, "sort": "downloads", **safe, **({"cursor": str(token)} if token else {})})
-        return _kept([map_skill(x, category) for x in _rows(data, "items")]), data.get("nextCursor")
-    return Feed("ClawHub", "clawhub.ai", read)
+def slim_claw(data: Any) -> list[dict[str, Any]]:
+    """What verified publishers offer on ClawHub. Its robots.txt opens these feeds and closes its search."""
+    return [{"id": str(x.get("id")).lstrip("@"), "name": x.get("title"), "description": _plain(x.get("description")), "version": x.get("version"),
+             "downloads": x.get("downloads"), "publisher": (x.get("publisher") or {}).get("id"), "topics": x.get("categories")}
+            for x in _rows(data, "entries") if x.get("state") == "available"]
 
 
-def map_skill(s: dict[str, Any], category: str) -> dict[str, Any] | None:
-    owner, slug = s.get("ownerHandle"), s.get("slug")
-    if not owner or not slug or not s.get("summary") or (s.get("trust") or {}).get("clawHubVerdict") == "suspicious":
+def map_skill(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    maker, _, slug = x["id"].partition("/")
+    if not slug or not x.get("name") or len(x["description"]) < 20 or sum(ch.isascii() for ch in x["description"]) < 0.8 * len(x["description"]):
         return None
-    latest = s.get("latestVersion") or {}
-    url = f"https://clawhub.ai/{owner}/skills/{slug}"
-    lic = latest.get("license")
-    return _record("clawhub", f"{owner}/{slug}", s.get("displayName") or slug, category, url, website_url=url,
-                   summary=_text(s["summary"]), publisher=owner, version=latest.get("version"), pricing="free",
-                   license=_licence(lic),
-                   tags=[str(t).lower() for t in [*(s.get("categories") or []), *(s.get("topics") or [])]][:12],
-                   popularity=int((s.get("stats") or {}).get("downloads") or s.get("downloads") or 0),
-                   released_at=_millis(s.get("createdAt")))
+    url = f"https://clawhub.ai/{maker}/{category}/{slug}"
+    return _record("clawhub", x["id"] if category == "skills" else f"plugins/{x['id']}", x["name"], category, url, website_url=url, summary=x["description"], publisher=x.get("publisher") or maker,
+                   version=x.get("version"), pricing="free", tags=[str(t).lower() for t in x.get("topics") or []][:12], popularity=int(x.get("downloads") or 0))
 
 
 # ----------------------------------------------------------- integrations --
@@ -210,33 +200,6 @@ def map_piece(p: dict[str, Any], category: str) -> dict[str, Any] | None:
                    publisher="Activepieces", package={"npm": name}, version=p.get("version"), pricing="free",
                    tags=["activepieces", *(str(c).lower().replace("_", " ") for c in p.get("categories") or [])][:12],
                    popularity=int(p.get("projectUsage") or 0), released_at=_when(p.get("created")))
-
-
-def _nodes(words: list[str], category: str) -> Feed:
-    async def fetch(client: httpx.AsyncClient, _: str, q: str, page: int) -> Rows:
-        params: dict[str, Any] = {"pagination[pageSize]": 40, "pagination[page]": page + 1, "sort": "numberOfDownloads:desc"}
-        for i, f in enumerate(("displayName", "packageName", "description", "authorName", "numberOfDownloads",
-                               "npmVersion", "createdAt")):
-            params[f"fields[{i}]"] = f
-        if q:
-            params["filters[displayName][$containsi]"] = q
-        data, _resp = await _json(client, "n8n", "https://api.n8n.io/api/community-nodes", params)
-        rows = _rows(data, "data")
-        return [map_node(x.get("attributes") or {}, category) for x in rows], len(rows) == 40
-    return _walk("n8n", "api.n8n.io", words, fetch)
-
-
-def map_node(n: dict[str, Any], category: str) -> dict[str, Any] | None:
-    pkg = n.get("packageName")
-    if not pkg or not n.get("displayName"):
-        return None
-    url = f"https://www.npmjs.com/package/{pkg}"
-    summary = _text(re.split(r"\s*Keywords:", str(n.get("description") or ""))[0])
-    return _record("n8n-nodes", pkg, f"{n['displayName']} for n8n", category, url, website_url=url,
-                   subcategories=["Automation"], summary=summary or f"n8n community node for {n['displayName']}.",
-                   publisher=n.get("authorName"), package={"npm": pkg}, install=f"npm install {pkg}",
-                   version=n.get("npmVersion"), pricing="free", tags=["n8n", "community node"],
-                   popularity=int(n.get("numberOfDownloads") or 0), released_at=_when(n.get("createdAt")))
 
 
 # --------------------------------------------------------------- packages --
@@ -526,28 +489,6 @@ def map_hosted_model(m: dict[str, Any]) -> dict[str, Any] | None:
                    released_at=_millis((m.get("created") or 0) * 1000))
 
 
-def _zenodo(words: list[str], category: str) -> Feed:
-    async def fetch(client: httpx.AsyncClient, word: str, q: str, page: int) -> Rows:
-        data, _ = await _json(client, "Zenodo", "https://zenodo.org/api/records", {
-            "q": f'"{word}" {q}'.strip(), "type": "dataset", "size": 25, "page": page + 1, "sort": "mostviewed"})
-        rows = _rows(data, "hits", "hits")
-        return [map_zenodo(x, category) for x in rows], len(rows) == 25 and page < 398  # it stops at 10,000
-    return _walk("Zenodo", "zenodo.org", words, fetch)
-
-
-def map_zenodo(x: dict[str, Any], category: str) -> dict[str, Any] | None:
-    meta, rid = x.get("metadata") or {}, x.get("conceptrecid") or x.get("id")
-    if not rid or not x.get("title") or meta.get("access_right") != "open":
-        return None
-    url = f"https://zenodo.org/records/{x.get('id')}"
-    lic = (meta.get("license") or {}).get("id")
-    people = [c["name"] for c in meta.get("creators") or [] if isinstance(c, dict) and c.get("name")]
-    return _record("zenodo", str(rid), x["title"], category, url, website_url=url, pricing="free",
-                   summary=_text(meta.get("description")), license=_licence(lic),
-                   publisher="; ".join(people[:3])[:200] or None, attributes={"access": "open"},
-                   tags=[t for k in meta.get("keywords") or [] if 0 < len(t := str(k).lower().strip()) <= 40][:12],
-                   popularity=int((x.get("stats") or {}).get("downloads") or 0),
-                   released_at=_when(meta.get("publication_date")))
 
 
 # ----------------------------------------------- lists published as one file --
@@ -719,12 +660,14 @@ def map_comfy(n: dict[str, Any], category: str) -> dict[str, Any] | None:
 
 
 MAKERS: dict[str, Callable[[list[str], str], Feed]] = {
-    "claw": _claw, "pieces": _pieces, "nodes": _nodes, "nuget": _nuget, "packagist": _packagist, "gems": _gems,
+    "pieces": _pieces, "nuget": _nuget, "packagist": _packagist, "gems": _gems,
     "hex": _hex, "docker": _docker, "docker_ns": _docker_namespace, "helm": _helm, "jetbrains": _jetbrains,
     "wp": _wordpress, "firefox": _firefox, "ms": lambda _, c: _modelscope("models"),
-    "msd": lambda _, c: _modelscope("datasets"), "or": _openrouter, "zenodo": _zenodo,
+    "msd": lambda _, c: _modelscope("datasets"), "or": _openrouter,
     "conda": _conda, "rlang": _r_universe, "terraform": _terraform, "comfy": _comfy,
     "modelsdev": _file("models.dev", "models.dev", "https://models.dev/api.json", slim_providers, map_provider),
+    "claw": _file("ClawHub", "clawhub.ai", "https://clawhub.ai/v1/feeds/skills", slim_claw, map_skill),
+    "clawplugins": _file("ClawHub", "clawhub.ai", "https://clawhub.ai/v1/feeds/plugins", slim_claw, map_skill),
     "cline": _file("Cline Marketplace", "api.cline.bot", "https://api.cline.bot/v1/mcp/marketplace", slim_cline, map_cline),
     "hacs": _file("Home Assistant (HACS)", "data-v2.hacs.xyz", "https://data-v2.hacs.xyz/integration/data.json", slim_hacs,
                   map_hacs),
@@ -739,8 +682,8 @@ def feeds(category: str) -> dict[str, Feed]:
 
 
 # Without a category, the broadest list of each registry.
-EVERYTHING = (("skills", "claw"), ("integrations", "pieces"), ("integrations", "nodes"), ("models", "ms"),
-              ("models", "or"), ("datasets", "zenodo"), ("mcp-servers", "docker_ns"), ("plugins", "wp"),
+EVERYTHING = (("skills", "claw"), ("integrations", "pieces"), ("models", "ms"),
+              ("models", "or"), ("mcp-servers", "docker_ns"), ("plugins", "wp"),
               ("plugins", "jetbrains"), ("plugins", "firefox"), ("tools", "packagist"), ("tools", "nuget"),
               ("local-inference", "docker"), ("local-inference", "helm"), ("providers", "modelsdev"),
               ("workflows", "comfy"), ("integrations", "hacs"), ("plugins", "obsidian"))

@@ -18,14 +18,14 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Container
 from dataclasses import dataclass
-from datetime import UTC
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from app.catalogue import live_words
 from app.catalogue.connectors import (
-    USER_AGENT, GitHubTopics, HuggingFaceDatasets, HuggingFaceModels, MCPRegistry, N8nTemplates, NpmPackages,
+    USER_AGENT, GitHubTopics, HuggingFaceDatasets, HuggingFaceModels, MCPRegistry, NpmPackages,
     SourceUnavailable, _parse_dt, rate_limit_wait,
 )
 from app.catalogue.identity import normalize_url, slugify
@@ -136,6 +136,8 @@ LOOKUPS: dict[str, dict[str, list[str]]] = {
               "crates": ["text-to-speech"], "gl": ["speech-recognition", "text-to-speech"]},
 }
 
+live_words.add(LOOKUPS, {"gh", "npm", "gl", "crates", "vsx", "find"})
+
 _blocked: dict[str, float] = {}  # host -> monotonic time when it may be asked again
 _cache: OrderedDict[tuple, tuple[float, Page]] = OrderedDict()
 
@@ -243,6 +245,26 @@ def map_space(item: dict[str, Any], category: str) -> dict[str, Any] | None:
     }
 
 
+def _find(asks: list[str], category: str) -> Feed:
+    """Hugging Face apps by what they do: it compares the words with a description of each app, not with its name."""
+    async def read(client: httpx.AsyncClient, q: str, token: Any) -> Page:
+        n = int(token or 0)
+        words = q or (asks[n] if n < len(asks) else "")
+        if not words:
+            return [], None
+        data, _ = await _json(client, "Hugging Face", "https://huggingface.co/api/spaces/semantic-search", {"q": words, "limit": 30, "includeNonRunning": "true"})
+        return _kept([map_found_space(x, category) for x in _rows(data)]), n + 1 if not q and n + 1 < len(asks) else None
+    return Feed("Hugging Face", "huggingface.co", read)
+
+
+def map_found_space(x: dict[str, Any], category: str) -> dict[str, Any] | None:
+    """Only close matches that somebody liked and that say what they do."""
+    about = str(x.get("ai_short_description") or "")
+    if float(x.get("semanticRelevancyScore") or 0) < 0.3 or not x.get("likes") or len(about) < 15:
+        return None
+    return map_space({**x, "cardData": {"title": x.get("title"), "short_description": about}}, category)
+
+
 async def _mcp(client: httpx.AsyncClient, q: str, token: Any) -> Page:
     params: dict[str, Any] = {"limit": 100, "version": "latest"}  # without it, every old version is listed too
     if q:
@@ -252,13 +274,6 @@ async def _mcp(client: httpx.AsyncClient, q: str, token: Any) -> Page:
     data, _ = await _json(client, "MCP Registry", MCPRegistry.API, params)
     meta = data.get("metadata") or {}
     return _kept([MCPRegistry.map(x) for x in _rows(data, "servers")]), meta.get("nextCursor") or meta.get("next_cursor")
-
-
-async def _n8n(client: httpx.AsyncClient, q: str, token: Any) -> Page:
-    page = int(token or 1)
-    data, _ = await _json(client, "n8n", N8nTemplates.API, {"rows": 50, "page": page, **({"search": q} if q else {})})
-    rows = _rows(data, "workflows")
-    return _kept([N8nTemplates.map(x) for x in rows]), page + 1 if rows else None
 
 
 GH_PAGE = 60
@@ -446,7 +461,7 @@ def feeds(category: str | None) -> dict[str, Feed]:
     if category is None:
         return {"gh": _github(["ai", "llm", "machine-learning", "openai"], None), "hf": _hub("models"),
                 "mcp": Feed("MCP Registry", "registry.modelcontextprotocol.io", _mcp),
-                "n8n": Feed("n8n", "api.n8n.io", _n8n), "npm": _npm(["ai", "llm"], "sdks"),
+                "npm": _npm(["ai", "llm"], "sdks"),
                 "sp": _hub("spaces", "ai", "tools"), "ds": _hub("datasets"),
                 "ap": _apify(["AI", "AGENTS"], "tools"), "vsx": _open_vsx(["ai"], "plugins"),
                 **registries.everything(), **lists.everything()}
@@ -457,12 +472,12 @@ def feeds(category: str | None) -> dict[str, Feed]:
         out["ds"] = _hub("datasets")
     if category == "mcp-servers":
         out["mcp"] = Feed("MCP Registry", "registry.modelcontextprotocol.io", _mcp)
-    if category == "workflows":
-        out["n8n"] = Feed("n8n", "api.n8n.io", _n8n)
     for key, make in (("gh", _github), ("npm", _npm), ("gl", _gitlab), ("crates", _crates), ("vsx", _open_vsx),
                       ("apify", _apify)):
         if look.get(key):
             out[key] = make(look[key], category)
+    if look.get("find"):
+        out["find"] = _find(look["find"], category)
     for i, term in enumerate(look.get("spaces", [])):
         out[f"sp{i}"] = _hub("spaces", term, category)
     return {**out, **registries.feeds(category), **lists.feeds(category)}
@@ -715,21 +730,7 @@ async def _dev_to(client: httpx.AsyncClient, q: str, token: Any) -> Page:
     return [s for s in _kept(out) if all(w in s["title"].lower() for w in words)], page + 1 if rows else None
 
 
-async def _lobsters(client: httpx.AsyncClient, q: str, token: Any) -> Page:
-    page = int(token or 1)
-    data, _ = await _json(client, "Lobsters", f"https://lobste.rs/t/ai/page/{page}.json", {})
-    rows = _rows(data)
-    out = []
-    for s in rows:
-        at = _parse_dt(s.get("created_at"))
-        when = at.astimezone(UTC).isoformat().replace("+00:00", "Z") if at else None  # sorted with the others as text
-        out.append(_story(s.get("title"), s.get("url") or s.get("comments_url"), "Lobsters", when))
-    words = q.lower().split()
-    return [s for s in _kept(out) if all(w in s["title"].lower() for w in words)], page + 1 if rows else None
-
-
-NEWS = {"hn": Feed("Hacker News", "hn.algolia.com", _hacker_news), "dev": Feed("DEV Community", "dev.to", _dev_to),
-        "lob": Feed("Lobsters", "lobste.rs", _lobsters)}
+NEWS = {"hn": Feed("Hacker News", "hn.algolia.com", _hacker_news), "dev": Feed("DEV Community", "dev.to", _dev_to)}
 
 
 async def news(q: str = "", cursor: str = "", client: httpx.AsyncClient | None = None) -> dict[str, Any]:

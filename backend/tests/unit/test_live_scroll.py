@@ -7,7 +7,6 @@ import httpx
 import pytest
 
 from app.catalogue import live, live_lists, live_registries, service
-from app.catalogue.connectors import N8nTemplates
 from app.catalogue.taxonomy import BY_SLUG
 from app.intel import papers
 
@@ -142,11 +141,6 @@ def test_gathered_listings_respect_the_chosen_filters():
     assert live.fits(r, None, {"tasks": ["chat"], "pricing": ["free"]}, {"parameters_b": (None, 8)})
     assert not live.fits(r, None, {"tasks": ["coding"]}, {})
     assert not live.fits(r, None, {}, {"parameters_b": (8, None)}) and not live.fits(r, "rag", {}, {})
-
-
-def test_template_summaries_skip_headings():
-    entry = {"id": 1, "name": "Mail", "description": "## Description\n\n**Sends** a weekly summary of new mail."}
-    assert N8nTemplates.map(entry)["summary"] == "Sends a weekly summary of new mail."
 
 
 @pytest.mark.asyncio

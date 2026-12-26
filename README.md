@@ -122,7 +122,7 @@ cd frontend && pnpm build && pnpm start  # http://localhost:3000
 ```
 
 Listing pages do not stop at the saved listings: scrolling gathers more from more than a hundred public sources, such as
-GitHub, Hugging Face, ModelScope, ClawHub, npm, n8n and Docker Hub. See [endless lists](docs/CATALOGUE.md#endless-lists).
+GitHub, Hugging Face, ModelScope, ClawHub, npm and Docker Hub. See [endless lists](docs/CATALOGUE.md#endless-lists).
 
 For a deployed site, keep the catalogue current with `python -m app.catalogue update --every 60`.
 

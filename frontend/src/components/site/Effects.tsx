@@ -64,6 +64,63 @@ export function Reveal({
   );
 }
 
+const RISING = ".s-res-wrap, .s-feed > li, .s-rows > li, .s-cat-grid > *, .s-actions > *";
+
+/**
+ * Entries of every list rise into place as they scroll into view, also those that
+ * were loaded a moment ago. Nothing is hidden beforehand: without JavaScript, or
+ * for people who prefer less motion, the page simply stands still. Each entry is
+ * animated once and then forgotten, so a list of thousands costs nothing extra.
+ */
+export function ScrollEffects() {
+  useEffect(() => {
+    const main = document.querySelector(".s-root main");
+    if (!main || reducedMotion() || typeof IntersectionObserver === "undefined") return;
+    const below = new WeakSet<Element>(); // has been out of view
+    const added = new WeakSet<Element>(); // was put into a list that was already there
+    const rise = (el: Element, left: number, from: number) =>
+      el.animate(
+        [
+          { opacity: from, transform: "translateY(28px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 600, delay: (Math.max(0, left) / window.innerWidth) * 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
+      );
+    const io = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting, boundingClientRect: r } of entries) {
+        if (!isIntersecting) {
+          below.add(target);
+          continue;
+        }
+        io.unobserve(target);
+        if (below.has(target)) {
+          if (r.bottom > window.innerHeight / 2) rise(target, r.left, 0); // not when scrolling back up
+        } else if (added.has(target)) rise(target, r.left, 0.4);
+      }
+    });
+    const watch = (el: Element) => {
+      if (!el.closest(".s-reveal") && !el.classList.contains("s-bones")) io.observe(el);
+    };
+    main.querySelectorAll(RISING).forEach(watch);
+    const changes = new MutationObserver((list) => {
+      for (const change of list)
+        for (const node of change.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches(RISING)) {
+            added.add(node);
+            watch(node);
+          } else node.querySelectorAll(RISING).forEach(watch);
+        }
+    });
+    changes.observe(main, { childList: true, subtree: true });
+    return () => {
+      changes.disconnect();
+      io.disconnect();
+    };
+  }, []);
+  return null;
+}
+
 const GLYPHS = "!<>-_\\/[]{}=+*^?#01";
 
 /** Decodes text from random glyphs, once, when mounted. */

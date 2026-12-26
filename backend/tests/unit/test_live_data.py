@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.catalogue import updater
 from app.catalogue.connectors import (
-    CONNECTORS, GitHubNew, HuggingFaceModels, HuggingFaceTrending, MCPRegistryRecent, N8nTemplates,
+    CONNECTORS, GitHubNew, HuggingFaceModels, HuggingFaceTrending, MCPRegistryRecent,
     SourceUnavailable, rate_limit_wait,
 )
 from app.catalogue.service import prepare
@@ -67,16 +67,6 @@ async def test_a_dropped_connection_is_retried(monkeypatch):
         return httpx.Response(200, json=[HF])
 
     assert len([r async for r in HuggingFaceTrending(client(handler)).records(5)]) == 1
-
-
-@pytest.mark.asyncio
-async def test_n8n_keeps_paging_when_a_page_is_slightly_short():
-    def handler(req):
-        page = int(req.url.params["page"])
-        flows = [{"id": page * 100 + i, "name": f"w{i}"} for i in range(98)] if page < 3 else []
-        return httpx.Response(200, json={"workflows": flows})
-
-    assert len([r async for r in N8nTemplates(client(handler), delay=0).records(500)]) == 196
 
 
 def test_github_topics_use_known_categories():

@@ -89,3 +89,40 @@ def test_every_feed_is_wired_and_belongs_to_a_known_kind():
         for key in feeds:
             assert key in live_lists.LOOKUPS[category] and live_lists.MAKERS[key] is h.MAKERS[key]
     assert h.BACKGROUND <= set(live_lists.BACKGROUND) and set(h.MIXED) <= set(live_lists.MIXED)
+
+
+def test_a_list_puts_each_heading_where_it_belongs():
+    def place(name, top, under=""):
+        return h.LISTS[name][2]({"top": top, "under": under or top})
+    assert place("InftyAI/Awesome-LLMOps", "runtime", "sandbox") == "harness" and place("InftyAI/Awesome-LLMOps", "license", "tool") is None
+    assert place("jim-schwoebel/awesome_ai_agents", "learning", "repositories") == "agents" and place("jim-schwoebel/awesome_ai_agents", "building", "ethics") is None
+    assert place("ai-for-developers/awesome-ai-coding-tools", "app builders") == "low-code"
+    assert place("walkinglabs/awesome-harness-engineering", "foundations") is None
+
+
+def test_every_category_is_looked_for_in_many_places():
+    from app.catalogue import live, live_registries, live_words
+    from app.catalogue.taxonomy import BY_SLUG
+
+    assert set(live_words.MORE) == set(BY_SLUG) - {"models"}  # Hugging Face, Ollama and the others have those
+    assert min(len(live.feeds(c)) for c in BY_SLUG) >= 11
+    for category, more in live_words.MORE.items():
+        have = live.LOOKUPS.get(category, {}) | live_registries.LOOKUPS.get(category, {})
+        for key, words in more.items():
+            assert set(words) <= set(have[key]) and len(have[key]) == len(set(have[key])), (category, key)
+
+
+async def test_apps_are_found_by_what_they_do():
+    import httpx
+
+    from app.catalogue import live, service
+
+    good = {"id": "o/pdf", "title": "Pdf", "ai_short_description": "Answers questions about a PDF", "likes": 3, "semanticRelevancyScore": 0.7, "tags": []}
+
+    def answer(req):
+        assert req.url.params["q"] in ("one", "two")
+        return httpx.Response(200, json=[good, good | {"id": "o/far", "semanticRelevancyScore": 0.2}, good | {"id": "o/unliked", "likes": 0}])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        rows, token = await live._find(["one", "two"], "rag").read(client, "", None)
+        assert [r["source_id"] for r in rows] == ["o/pdf"] and token == 1 and service.prepare(rows[0])["summary"].startswith("Answers")
+        assert (await live._find(["one", "two"], "rag").read(client, "", token))[1] is None
