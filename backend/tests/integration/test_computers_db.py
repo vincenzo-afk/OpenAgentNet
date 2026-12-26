@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from app.core.database import close_connections
 from app.core.dependencies import get_current_subject, get_db_session
 from app.main import app
 from app.security import engine
@@ -50,3 +51,4 @@ async def test_two_computers_of_one_person(db, monkeypatch):  # noqa: F811
             assert (await site.get(f"/public/agents/{mac}")).status_code == 404  # others do not see it
     finally:
         app.dependency_overrides.clear()
+        await close_connections()  # they belong to this test's loop

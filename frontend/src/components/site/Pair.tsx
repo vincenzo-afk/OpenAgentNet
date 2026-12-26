@@ -67,7 +67,7 @@ function Yes({ who }: { who: Asking }) {
   const first = user?.fullName?.split(" ")[0] || "";
   useEffect(() => {
     const plain = first.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
-    setHandle(`${plain || "maker"}-${1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000)}`);
+    setHandle(`${plain || "maker"}-${crypto.getRandomValues(new Uint16Array(1))[0].toString(16).padStart(4, "0")}`);
   }, [first]);
 
   async function yes(e: FormEvent) {
