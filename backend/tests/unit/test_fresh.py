@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.catalogue import archive, ecosystem
+from app.catalogue import archive, ecosystem, live_registries
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import gather_fresh  # noqa: E402
@@ -137,3 +137,11 @@ def test_a_run_keeps_only_what_is_new(tmp_path, monkeypatch, capsys):
     rag = archive.page("rag", "", 0, 5)[1][0]
     archive.reset()
     assert rag["repo_url"] == REPO["html_url"] and rag["attributes"] == {"github_stars": 41} and rag["source"] == "ecosystems"
+
+
+def test_images_that_only_share_a_word_stay_out():
+    image = {"pull_count": 5_000_000}
+    assert live_registries.map_image("jenkins/jenkins", "The leading open source automation server", image, "browsers") is None
+    assert live_registries.map_image("jellyfin/jellyfin", "The Free Software Media Browser", image, "browsers") is None
+    for name, about in (("n8nio/n8n", "Free and source-available workflow automation tool"), ("x/browser", "Remote browser for AI agents and scraping"), ("mcp/time", "Time and zones")):
+        assert live_registries.map_image(name, about, image, "browsers")

@@ -5555,6 +5555,8 @@ ul.s-tags { list-style: none; padding: 0; }
   }
 }
 
+.s-kinds .s-updated { margin: -0.75rem 0 1.5rem; }
+
 /* When the sources were last read */
 .s-updated {
   display: flex;

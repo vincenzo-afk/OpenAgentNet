@@ -34,6 +34,7 @@ import duckdb
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.catalogue import archive, ecosystem  # noqa: E402
 from app.catalogue.archive import tidy  # noqa: E402
+from app.catalogue.live_registries import image_belongs  # noqa: E402
 
 HUB = "hf://datasets/cfahlgren1/hub-stats/"
 SKILLS = "hf://datasets/mvaccargiu/gitskills/data/"
@@ -99,6 +100,8 @@ def own(file: Path, known: Known) -> list[Out]:
         for line in lines:
             r = json.loads(line)
             known.add(r)
+            if r["source"] == "docker-hub" and not image_belongs(r["name"], r["summary"] or ""):
+                continue
             if not r.get("online"):
                 out.append((r["kind"], archive.OWN, r["count"], r["name"], f"{r['source']}|{r['id']}", r["publisher"], tidy(r["summary"], 220),
                             (r["site"], r["repo"], r["source"], r["id"], r["license"], r["pricing"])))

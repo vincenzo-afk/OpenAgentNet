@@ -290,6 +290,18 @@ def map_hex(p: dict[str, Any], category: str) -> dict[str, Any] | None:
 
 
 # ------------------------------------------------------ containers, charts --
+# Docker Hub finds every image that has one of the words anywhere: a build server for "automation", a film library for "browser".
+_AI_IMAGE = re.compile(r"\b(mlflow|n8n|comfyui|flowise|dify|langflow|langfuse|langchain|langgraph|vllm|llama|localai|litellm|qdrant|milvus|weaviate|chroma(db)?|"
+                       r"browser[- ]use|(coding|ai|browser|multi)[- ]agents?|agent[- ]sandbox|code[- ]interpreter|fine[- ]?tun\w+|diffusion|whisper|rag|embeddings?|"
+                       r"text[- ]to[- ]speech|speech[- ]to[- ]text|tts|vector (database|search|store))\b", re.I)
+
+
+def image_belongs(name: str, about: str) -> bool:
+    from app.catalogue.live_more import about_ai  # it reads this module
+
+    return about_ai(name, about) or bool(_AI_IMAGE.search(re.sub(r"[_/]+", " ", f"{name} {about}")))
+
+
 def _docker(words: list[str], category: str) -> Feed:
     async def fetch(client: httpx.AsyncClient, word: str, q: str, page: int) -> Rows:
         data, _ = await _json(client, "Docker Hub", "https://hub.docker.com/v2/search/repositories/", {
@@ -315,6 +327,8 @@ def map_image(name: Any, about: Any, x: dict[str, Any], category: str) -> dict[s
         return None  # undescribed and barely used images are mostly personal builds
     ns, _, short = name.partition("/")
     url = f"https://hub.docker.com/r/{name}"
+    if ns not in ("ai", "mcp") and not image_belongs(short, about):
+        return None
     return _record("docker-hub", name, short, category, url, website_url=url, summary=about, publisher=ns,
                    package={"docker": name}, install=f"docker pull {name}", tags=["docker"], popularity=pulls,
                    released_at=_when(x.get("date_registered")))
