@@ -25,7 +25,7 @@ export const KINDS: Record<string, Rule> = {
  * minute and sends it along, and nothing about it is kept here.
  */
 export const PERSON = {
-  paths: /^profiles$|^profiles\/(me|messages)(\/|$)|^security(\/|$)|^intel\/account(\/|$)/,
+  paths: /^computers\/pass$|^profiles$|^profiles\/(me|messages)(\/|$)|^security(\/|$)|^intel\/account(\/|$)/,
   header: "X-Clerk-Token",
 };
 const secretName = (kind: string) => `oan_s_${kind}`;

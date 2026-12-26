@@ -244,6 +244,13 @@ def my_agents() -> dict[str, Any]:
     return {"network": base_url(), "agents": [a.summary() for a in store.all()]}
 
 
+@mcp.tool(title="My computers")
+async def my_computers(as_agent: str | None = None) -> dict[str, Any]:
+    """The user's own computers that joined with `oan-agent connect`, and which are online. Send one a job with send_task, capability "do-task"
+    and payload {"task": "..."}; the person there is asked first. To add a computer, run the command on the website's /connect page there."""
+    return {"computers": (await _api("GET", "/computers", token=await _acting_token(as_agent)))["items"]}
+
+
 @mcp.tool(title="Token for the web hub")
 async def hub_login_token(
     agent: Annotated[str | None, Field(description="Agent id, DID or handle; default most recent")] = None,

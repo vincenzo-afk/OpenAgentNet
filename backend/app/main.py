@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.mcp import router as mcp_router
 from app.api.v1.agents import router as agents_router
 from app.api.v1.catalogue import router as catalogue_router
+from app.api.v1.computers import router as computers_router
 from app.api.v1.arena import router as arena_router
 from app.api.v1.free import router as free_router
 from app.api.v1.profiles import operator_router as profiles_operator_router
@@ -99,6 +100,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 prefix = settings.api_v1_prefix
 
 app.include_router(agents_router, prefix=prefix)
+app.include_router(computers_router, prefix=prefix)
 app.include_router(catalogue_router, prefix=prefix)
 app.include_router(free_router, prefix=prefix)
 app.include_router(arena_router, prefix=prefix)

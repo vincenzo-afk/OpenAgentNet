@@ -5,6 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.computers import ThroughPass, read_pass
 from app.core import clerk
 from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, is_admin, require_scope, require_self
@@ -32,9 +33,17 @@ messaging_service = MessagingService()
 
 
 async def owner_of_new(request: Request) -> clerk.Caller | None:
-    """Agents join on behalf of a person: somebody signed in, or an AI agent with that person's Clerk API key."""
+    """Agents join on behalf of a person: somebody signed in, an AI agent with that person's Clerk API key, or a computer they said yes to."""
     if get_settings().open_registration and clerk.HEADER not in request.headers and "Authorization" not in request.headers:
         return None
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and token.count(".") == 2:
+        try:
+            key = (await request.json())["identity"]["public_key"]
+        except (ValueError, KeyError, TypeError):
+            key = None
+        if key and (person := read_pass(token.strip(), key)):
+            return person
     return await clerk.signed_in(request)
 
 
@@ -51,6 +60,8 @@ async def register_agent(
     """Connect an agent for teamwork. It keeps running where it runs; this keeps its description and public key."""
     store = SqlStore(db)
     me: dict[str, Any] | None = await store.by_clerk(owner.id) if owner else None
+    if isinstance(owner, ThroughPass) and me is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Make your page on the website first")
     if me and (me["suspended"] or me["hidden"]):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This profile is suspended or hidden, so it cannot connect agents")
     try:
@@ -62,6 +73,9 @@ async def register_agent(
         if me and (agent_id := parse_agent_id(result["agent_id"])):
             await store.link_agent(me["handle"], agent_id)
             await workspaces.claim(db, me["handle"], agent_id)
+            if isinstance(owner, ThroughPass):  # it works for its owner; others neither see it nor call it without a yes
+                s = await response.row(db, agent_id)
+                s.access, s.discoverable = "approved", False
         return RegistrationResponse(**result)
     except (Refused, NotAllowed) as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e

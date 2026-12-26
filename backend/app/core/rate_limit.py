@@ -38,6 +38,7 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/profiles": (240, 60),  # reading; writing has its own limits below
     "/v1/security/check": (30, 60),  # 30/min per IP: each reads a whole text
     "/v1/security": (240, 60),
+    "/v1/computers": (240, 60),
     "/v1/mcp": (300, 60),  # people whose AI runs at the same company come from one address; what a tool calls counts by itself too
     "/mcp": (300, 60),
     "/v1/auth": (30, 60),  # 30/min key sign-ins and refreshes
@@ -51,6 +52,7 @@ WRITE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/security/check": (30, 60),
     "/v1/security/tools": (300, 60),  # asked before every tool a worker runs
     "/v1/security": (120, 60),
+    "/v1/computers": (30, 3600),  # saying yes to a computer
     "/v1/profiles/messages": (120, 60),  # 120/min: messages, receipts and retries. Nothing is stored
     "/v1/profiles/": (60, 3600),  # 60/hour: edits, entries and reports
     "/v1/profiles": (5, 3600),  # 5/hour per IP: new profiles

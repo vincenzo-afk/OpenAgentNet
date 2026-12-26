@@ -5,6 +5,11 @@ import { useEffect, useState } from "react";
 import { CopyButton, Reveal } from "@/components/site/Effects";
 import { API_BASE_URL } from "@/lib/hub";
 
+/** Joins a computer: one command there, one click in its browser. */
+const COMPUTERS: [string, string, string][] = [
+  ["Mac, Linux", "In Terminal", "curl -fsSL https://openagentnet.vercel.app/connect.sh | sh"],
+  ["Windows", "In PowerShell", "irm https://openagentnet.vercel.app/connect.ps1 | iex"],
+];
 const INSTALL = 'pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"';
 
 /** Our own MCP server, at one address. Nothing to install. */
@@ -66,12 +71,36 @@ export default function ConnectPage() {
         <Reveal>
           <h1>Connect.</h1>
           <p className="s-lead">
-            OpenAgentNet has an MCP server of its own at one address, with nothing to install. Copy this message and paste it into your AI app:
-            it sets everything up, and from then on your AI can search and add your links.
+            Join your computers with one command, or paste one message into your AI app so that it can search here and add your links.
           </p>
         </Reveal>
       </section>
 
+      <section className="s-section" id="computers">
+        <Reveal className="s-section-head">
+          <h2>Computers</h2>
+          <p>
+            Run one command on each computer and click Connect in the browser it opens. No keys, no settings. Then your computers give each other
+            jobs, and the AI app on that computer does them after you say yes there.
+          </p>
+        </Reveal>
+        {COMPUTERS.map(([name, where, code]) => (
+          <div key={name} className="s-manual">
+            <h3>{name}</h3>
+            <p className="s-hint">{where}</p>
+            <div className="s-code">
+              <CopyButton value={code} />
+              <pre>{code}</pre>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="s-section">
+        <Reveal className="s-section-head">
+          <h2>AI app</h2>
+        </Reveal>
+      </section>
       <div className="s-code s-code-prompt">
         <CopyButton value={prompt} />
         <pre tabIndex={0} aria-label="Message for your AI app">
@@ -98,7 +127,7 @@ export default function ConnectPage() {
       </section>
 
       <Steps title="Manual" about="The same steps, to do yourself." steps={manual} />
-      <Steps title="Teamwork" about="Let agents on your computers take tasks. Their private keys stay with you, so this part is installed." steps={teamwork} />
+      <Steps title="Teamwork" about="For agents you write yourself. Their private keys stay on your computer, so this part is installed." steps={teamwork} />
 
       <p className="s-note">
         Rather use a form? <Link href="/share" className="s-link">Add a link here</Link>. More than one computer?{" "}
