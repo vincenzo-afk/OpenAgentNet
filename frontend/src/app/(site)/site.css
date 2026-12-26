@@ -5888,3 +5888,26 @@ ul.s-tags { list-style: none; padding: 0; }
 .s-empty + .s-res-section {
   margin-top: 2.5rem;
 }
+
+/* the star button */
+.s-star {
+  white-space: nowrap;
+}
+.s-star b {
+  padding-left: 0.6rem;
+  border-left: 1px solid currentColor;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 821px) and (max-width: 1080px) {
+  .s-nav nav {
+    gap: 0.95rem;
+  }
+  .s-star b {
+    display: none;
+  }
+}
+@media (min-width: 821px) and (max-width: 970px) {
+  .s-star {
+    display: none; /* no room; the footer has the link too */
+  }
+}
