@@ -5847,3 +5847,41 @@ ul.s-tags { list-style: none; padding: 0; }
 .s-chat-thread > header > a.s-link + details {
   margin-left: 0;
 }
+
+/* the mesh: jobs and who is in it */
+.s-job-new {
+  flex: 1 1 100%;
+}
+.s-job-new textarea {
+  resize: vertical;
+}
+.s-job p {
+  margin: 0 0 0.3rem;
+  overflow-wrap: anywhere;
+}
+.s-job small {
+  color: var(--g5);
+}
+.s-job pre {
+  max-height: 24rem;
+  margin: 0.6rem 0 0;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid var(--g3);
+  border-radius: 12px;
+  background: var(--g1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.s-mesh {
+  margin-bottom: 2rem;
+}
+.s-mesh-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem;
+}
+.s-mesh-new label {
+  flex: 1 1 14rem;
+}

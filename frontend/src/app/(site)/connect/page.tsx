@@ -81,8 +81,8 @@ export default function ConnectPage() {
           <h2>Computers</h2>
           <p>
             Run one command on each computer and click Connect in the browser it opens. No keys, no settings. Then your computers give each other
-            jobs, and the AI app on that computer does them after you say yes there. Somebody else&apos;s computer?{" "}
-            <Link href="/friends" className="s-link">Add them as a friend</Link>.
+            jobs, and the AI app on that computer does them after you say yes there. Give jobs and invite
+            others on <Link href="/mesh" className="s-link">Mesh</Link>.
           </p>
         </Reveal>
         {COMPUTERS.map(([name, where, code]) => (

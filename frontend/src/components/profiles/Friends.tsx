@@ -10,7 +10,7 @@ import { ago } from "@/lib/intel";
 import { usePeople } from "@/lib/people";
 import { authed } from "@/lib/session";
 
-interface Computer {
+export interface Computer {
   agent_id: string;
   name: string;
   online: boolean;
@@ -151,7 +151,11 @@ function Friends() {
           </li>
         )}
       </Group>
-      {friends.some((f) => f.computers.length > 0) && all.computers.length > 0 && <Tell name={friends.find((f) => f.computers.length > 0)!.handle} />}
+      {friends.length > 0 && (
+        <p className="s-note">
+          Give their computers jobs, and yours, on <Link href="/mesh" className="s-link">Mesh</Link>.
+        </p>
+      )}
     </>
   );
 }
@@ -164,7 +168,7 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 );
 
-const Dot = ({ c }: { c: Computer }) => (
+export const Dot = ({ c }: { c: Computer }) => (
   <span className="s-pc">
     <i className={c.online ? "is-on" : ""} aria-hidden />
     {c.name} <small>{c.online ? "online" : c.last_seen_at ? `away, here ${ago(c.last_seen_at)}` : "away"}</small>
@@ -215,23 +219,6 @@ function Add({ start, me, button }: { start: string; me: string; button: (p: { h
           You are @{me}. Send a friend this link and they can add you. <CopyButton value={link} />
         </p>
       )}
-    </section>
-  );
-}
-
-/** How to give a friend's computer a job, in the terminal of one's own. */
-function Tell({ name }: { name: string }) {
-  const [windows, setWindows] = useState(false);
-  useEffect(() => setWindows(/Win/.test(navigator.userAgent)), []);
-  const code = `${windows ? '& "$HOME\\.openagentnet\\app\\Scripts\\oan-agent.exe"' : "~/.openagentnet/app/bin/oan-agent"} tell ${name} "Write a haiku about our project"`;
-  return (
-    <section className="s-res-section">
-      <h2>Jobs</h2>
-      <p className="s-muted">Run this on your connected computer, in a second {windows ? "PowerShell" : "Terminal"} window. Your friend is asked there, and the answer comes back to you.</p>
-      <div className="s-code">
-        <CopyButton value={code} />
-        <pre>{code}</pre>
-      </div>
     </section>
   );
 }
