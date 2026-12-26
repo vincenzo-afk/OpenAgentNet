@@ -67,6 +67,37 @@ class Net:
         return {"items": [{"agent_id": ME, "name": "PC", "this": True, "online": True, "can": []}, {"agent_id": MAC, "name": "Mac", "this": False, "online": True, "can": []}]}
 
 
+ANN = "c" * 8
+
+
+class WithFriend(Net):
+    friends = True
+
+    def call(self, *_a, **_k):
+        ann = {"agent_id": ANN, "name": "Mac", "owner": "ann", "owner_name": "Ann", "this": False, "online": True, "can": []}
+        return {**super().call(), "friends": [ann] if self.friends else []}
+
+
+def test_a_friend_is_asked_about_every_time(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(computers, "ai_apps", lambda: {"echo": ECHO})
+    desk, asked = _desk(tmp_path, ["a", "a", "y", "n"])
+    desk.client = WithFriend()
+    desk.do_task({"task": "mine"}, _from(MAC))  # "always" is for the owner's own computers
+    with pytest.raises(Decline, match="did not say yes"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    assert desk.do_task({"task": "x"}, _from(ANN))["answer"] == "did: x" and (tmp_path / "work/friends/ann").is_dir()
+    with pytest.raises(Decline, match="did not say yes"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    desk.do_task({"task": "mine"}, _from(MAC))
+    assert len(asked) == 4 and "always" not in asked[1] and "Mac of Ann (@ann) asks" in capsys.readouterr().out
+    desk.client.friends = False  # no longer friends: at once, without waiting for the next look
+    with pytest.raises(Decline, match="only for its owner and"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    everyone = computers.everyone(WithFriend())
+    assert computers.pick(everyone, "ann")["agent_id"] == ANN and computers.pick(everyone, "@ann")["agent_id"] == ANN
+    assert computers.pick(everyone, "mac")["agent_id"] == MAC  # one's own first
+
+
 def _desk(tmp_path, answers, app="echo"):
     asked: list[str] = []
     return computers.Desk(Net(), app, folder=tmp_path / "work", read=lambda q: asked.append(q) or answers.pop(0)), asked
@@ -96,7 +127,7 @@ def test_a_job_is_done_only_after_a_yes(monkeypatch, tmp_path, capsys):
 def test_strangers_and_empty_jobs_are_declined(tmp_path):
     desk, asked = _desk(tmp_path, [])
     for run in (desk.do_task, desk.hello):
-        with pytest.raises(Decline, match="only for its owner"):
+        with pytest.raises(Decline, match="only for its owner and"):
             run({"task": "x"}, _from("stranger"))
     with pytest.raises(Decline, match="Write the job"):
         desk.do_task({}, _from(MAC))

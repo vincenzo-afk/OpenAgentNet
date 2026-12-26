@@ -97,7 +97,7 @@ function Yes({ who }: { who: Asking }) {
   return (
     <form className="s-empty" onSubmit={yes}>
       <h3>Connect {who.name}?</h3>
-      <p>Only your own computers can give it jobs, and it asks you there before each one. Say yes only if you just ran the command on this computer.</p>
+      <p>Only your own computers and those of friends you accept can give it jobs, and it asks you there first. Say yes only if you just ran the command on this computer.</p>
       {page === false && (
         <label className="s-ifield">
           Your page

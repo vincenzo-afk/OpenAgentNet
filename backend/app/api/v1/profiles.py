@@ -73,7 +73,7 @@ async def _mine(store: SqlStore | FileStore, me: Doc) -> dict[str, Any]:
 
 @router.get("")
 async def people(store: Store, q: Annotated[str, Query(max_length=80)] = "", page: Page = 1) -> dict[str, Any]:
-    """Everyone with a profile, newest first."""
+    """Everyone with a profile, newest first. With letters to look for, the names closest to them first."""
     rows, total = await store.people(q, 24, (page - 1) * 24)
     return {"items": [_public(p) for p in rows], "total": total, "page": page, "per_page": 24}
 

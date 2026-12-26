@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -46,3 +46,18 @@ class ProfileEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     __table_args__ = (Index("ix_profile_entries_handle", "handle", "created_at"),
                       Index("ix_profile_entries_created", "created_at"))
+
+
+class Friend(Base):
+    """One person asked another, and both agree once ``accepted_at`` is set. Then their computers may ask each other."""
+
+    __tablename__ = "friends"
+    asker: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), primary_key=True)
+    other: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), primary_key=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+Friend.__table__.append_constraint(CheckConstraint("asker <> other", name="check_friends_two"))
+Index("ix_friends_other", Friend.other)
+Index("uq_friends_pair", func.least(Friend.asker, Friend.other), func.greatest(Friend.asker, Friend.other), unique=True)

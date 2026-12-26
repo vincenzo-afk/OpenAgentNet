@@ -245,3 +245,18 @@ async def test_one_profile_cannot_hold_endless_connections():
 def test_messages_have_their_own_write_limit():
     limit = RateLimitMiddleware(FastAPI())._get_rate_limit
     assert limit("/v1/profiles/messages/bob", "POST") == (120, 60) and limit("/v1/profiles/bob/report", "POST") == (60, 3600)
+
+
+async def test_names_show_up_while_typing_and_despite_a_slip(tmp_path):
+    from app.profiles.stores import FileStore
+
+    store = FileStore(tmp_path / "people.json")
+    for handle, name, bio in (("vincenzo", "Vincenzo Rossi", ""), ("maker-12", "Anna Vince", ""), ("zed", "Zed", "Friend of vincenzo"), ("ada", "Ada", "")):
+        await store.create({"handle": handle, "name": name, "bio": bio, "links": [], "interests": []}, f"user_{handle}")
+
+    async def found(q):
+        return [p["handle"] for p in (await store.people(q, 24, 0))[0]]
+
+    assert await found("vinc") == ["vincenzo", "maker-12", "zed"]
+    assert (await found("vinzen"))[0] == "vincenzo" and await found("rossy") == ["vincenzo"]
+    assert await found("ad") == ["ada"] and await found("qqqq") == [] and len(await found("")) == 4
