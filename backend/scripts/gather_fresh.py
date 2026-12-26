@@ -74,11 +74,12 @@ async def newest_projects(client: httpx.AsyncClient, places: dict[str, str], sav
     todo, found = iter(sorted(jobs, key=lambda job: at(job)[0])), 0
     # Three at a time and at most 1,500 a run keep far away from the 5,000 an hour that are allowed.
     left = [1500]
+    lately = _earlier(datetime.now(UTC).isoformat()[:19])  # their index is about half a day behind, so never ask for less than two days
 
     async def work() -> None:
         nonlocal found
         for kind, category, word in todo:
-            since, top = at((kind, category, word))[1], ""
+            since, top = min(at((kind, category, word))[1], lately), ""
             for page in range(1, 11):
                 if time.monotonic() > until or left[0] <= 0:
                     return
@@ -97,8 +98,7 @@ async def newest_projects(client: httpx.AsyncClient, places: dict[str, str], sav
                 found += save([r for r in rows if r["made"] > since])
                 if n < ecosystem.PER_PAGE or min(times) <= since:
                     break
-            # Two days back: they index a project some time after it was made.
-            places[f"new:{kind}:{word}"] = json.dumps([time.time(), max(since, _earlier(top)) if top else since])
+            places[f"new:{kind}:{word}"] = json.dumps([time.time(), min(_earlier(top), lately) if top else since])
 
     await asyncio.gather(*(work() for _ in range(3)))
     return found
