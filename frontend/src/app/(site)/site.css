@@ -5580,14 +5580,212 @@ ul.s-tags { list-style: none; padding: 0; }
 }
 
 /* Signing in: Clerk draws the form, the page only gives it room. */
-.s-signin-box {
+.s-door {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
   margin-top: 2rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.s-door-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+.s-door-form .s-prose {
+  margin: 0 0 1.25rem;
+}
+.s-door-who {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+}
+.s-door-who::before {
+  content: "";
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.s-door-who:has(button:last-child[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+.s-door-who button {
+  position: relative;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #a3a3a3;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.s-door-who button:hover {
+  color: #fff;
+}
+.s-door-who button[aria-pressed="true"] {
+  color: #000;
+}
+.s-door-steps {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.s-door-steps li {
+  position: relative;
+  padding-left: 3rem;
+  color: #a3a3a3;
+  line-height: 1.6;
+  counter-increment: step;
+  animation: s-rise 0.45s both;
+}
+.s-door-steps li:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.s-door-steps li:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.s-door-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 50%;
+  color: #fff;
+}
+.s-door-steps b {
+  display: block;
+  color: #fff;
+}
+.s-door-steps a {
+  color: #fff;
+}
+.s-door-scene {
+  position: relative;
+  min-height: 30rem;
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+  background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.07), transparent 62%);
+}
+.s-door-scene canvas,
+.s-welcome canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.s-door-scene p {
+  position: absolute;
+  left: 1.75rem;
+  right: 1.75rem;
+  bottom: 1.5rem;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  animation: s-rise 0.4s both;
+}
+.s-welcome {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  min-height: 26rem;
+  margin-top: 2rem;
+  padding: 2rem;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.s-welcome span {
+  position: relative;
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  animation: s-rise 0.6s 0.35s both;
+}
+@keyframes s-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (max-width: 860px) {
+  .s-door {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .s-door-scene {
+    order: -1;
+    min-height: 11rem;
+    border-left: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.14);
+  }
+  .s-door-scene p {
+    left: 1rem;
+    bottom: 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-door-who::before,
+  .s-door-steps li,
+  .s-door-scene p,
+  .s-welcome span {
+    transition: none;
+    animation: none;
+  }
 }
 .s-clerk {
   max-width: 100%;
   min-height: 6rem;
+}
+.s-door .s-clerk {
+  min-height: 21rem;
+}
+.s-door-form .cl-rootBox,
+.s-door-form .cl-cardBox,
+.s-door-form .cl-card {
+  width: 100% !important; /* Clerk writes a fixed width */
+  min-width: 0;
+  max-width: 100% !important;
+}
+@media (max-width: 480px) {
+  .s-door-form .cl-card {
+    padding-inline: 1.1rem;
+  }
+}
+.s-door-form .cl-formButtonPrimary,
+.s-door-form .cl-socialButtonsBlockButton {
+  min-height: 2.75rem;
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+.s-door-form .cl-formButtonPrimary:hover,
+.s-door-form .cl-socialButtonsBlockButton:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 26px rgb(255 255 255 / 0.16);
+}
+.s-door-form .cl-formButtonPrimary:active,
+.s-door-form .cl-socialButtonsBlockButton:active {
+  transform: scale(0.98);
 }
 .s-acct .s-acct-notify label {
   display: flex;

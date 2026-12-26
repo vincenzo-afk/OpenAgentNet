@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.mcp import router as mcp_router
 from app.api.v1.agents import router as agents_router
 from app.api.v1.catalogue import router as catalogue_router
 from app.api.v1.arena import router as arena_router
@@ -123,6 +124,8 @@ app.add_exception_handler(NotAllowed, security_answer)
 app.add_exception_handler(NotFound, security_answer)
 app.include_router(public_router, prefix=prefix)
 app.include_router(internal_router, prefix=prefix)
+app.include_router(mcp_router, prefix=prefix)
+app.include_router(mcp_router, include_in_schema=False)  # the short address: /mcp
 
 
 @app.get("/metrics", include_in_schema=False, response_class=PlainTextResponse)

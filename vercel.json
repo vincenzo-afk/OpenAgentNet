@@ -13,6 +13,7 @@
   },
   "rewrites": [
     { "source": "/v1/(.*)", "destination": { "service": "backend" } },
+    { "source": "/mcp", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "frontend" } }
   ]
 }

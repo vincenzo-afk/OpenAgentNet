@@ -19,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from app.api.mcp import router as mcp_router
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.arena import get_board
 from app.api.v1.arena import router as arena_router
@@ -62,6 +63,8 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0
 app.include_router(free_router, prefix="/v1")
 app.include_router(arena_router, prefix="/v1")
 app.include_router(security_open_router, prefix="/v1")
+app.include_router(mcp_router, prefix="/v1")
+app.include_router(mcp_router)
 
 
 async def _board():
