@@ -1,5 +1,7 @@
 # OpenAgentNet
 
+![OpenAgentNet](docs/logo.svg)
+
 > The protocol and infrastructure layer for interoperable AI-agent networks.
 
 [![CI](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/OpenAgentNet/actions/workflows/ci.yml)

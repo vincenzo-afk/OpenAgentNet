@@ -26,7 +26,7 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
         <span className="s-eyebrow">Hackathons</span>
         <h1>Build something, with a deadline.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} events. Dates, prizes and eligibility are copied from the organiser&apos;s own page; the
+          {data.total.toLocaleString("en-GB")} events. Dates, prizes and eligibility are copied from the organiser&apos;s own page; the
           status shown is worked out from those dates. Always check the official page before registering.{" "}
           <Link href="/hackathons/submit" className="s-link">
             List an event

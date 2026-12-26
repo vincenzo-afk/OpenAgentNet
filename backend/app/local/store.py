@@ -412,7 +412,7 @@ class Store:
 
     async def fetch_events(self) -> int:
         total, errors = 0, []
-        for cls in (hackathons.DevpostHackathons, hackathons.UnstopHackathons, hackathons.HackerEarthHackathons,
+        for cls in (hackathons.CodabenchCompetitions, hackathons.UnstopHackathons, hackathons.HackerEarthHackathons,
                     hackathons.HackClubHackathons):
             source = cls()
             try:

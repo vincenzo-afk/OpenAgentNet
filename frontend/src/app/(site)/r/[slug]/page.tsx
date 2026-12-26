@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function formatValue(v: unknown): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v)) return v.map((x) => label(String(x))).join(", ");
-  if (typeof v === "number") return v.toLocaleString();
+  if (typeof v === "number") return v.toLocaleString("en-GB");
   return label(String(v));
 }
 

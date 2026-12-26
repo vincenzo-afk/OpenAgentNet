@@ -29,7 +29,7 @@ def steps() -> list[Step]:
         intel("announcements", 0, True), intel("prices", 0, True),
         src("free-hub", 2000, True), src("huggingface-trending", 500, True), src("huggingface-datasets-trending", 200, True),
         src("mcp-registry-recent", 600, True), intel("papers", 1000, True),
-        intel("hackathons-devpost", 0, True), intel("hackathons-unstop", 0, True),
+        intel("hackathons-codabench", 0, True), intel("hackathons-unstop", 0, True),
         intel("hackathons-hackerearth", 0, True), intel("hackathons-hackclub", 0, True),
         ("gather", True, lambda: run_gather(3)),
         src("huggingface", 2000), src("huggingface-datasets", 1000), src("mcp-registry", 3000), src("github", 2400),

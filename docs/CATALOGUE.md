@@ -161,9 +161,15 @@ public APIs and saves what is new:
 | Science tools | bio.tools (its machine learning topic), Journal of Open Source Software, Research Software Directory, European Language Grid (language tools) |
 | Chips | Epoch AI's machine learning hardware list (CC BY) |
 | GPUs to rent | SkyPilot's catalog, one entry per chip and cloud, without prices because they change daily |
-| Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings; and nine more under CC0 or MIT: awesome-opensource-ai, eudk/awesome-ai-tools, awesome-ai-security, awesome-langchain, awesome-web-agents, awesome-browser-automation, awesome-vibe-coding, Awesome-LLM, Awesome-RAG |
+| Curated lists | awesome-generative-ai, awesome-ai-tools, awesome-ai-devtools, awesome-llm-apps, sorted by their headings; and fourteen more under CC0 or MIT: awesome-generative-ai (filipecalegario), awesome-nlp, awesome-jax, awesome-tensorflow, awesome-mcp-devtools, awesome-opensource-ai, eudk/awesome-ai-tools, awesome-ai-security, awesome-langchain, awesome-web-agents, awesome-browser-automation, awesome-vibe-coding, Awesome-LLM, Awesome-RAG |
 | Guides (listed as workflows) | OpenAI cookbook and Claude cookbooks, from the lists their makers publish |
 | Model providers | models.dev, Dify Marketplace |
+| Lessons (listed as workflows) | Microsoft Learn's modules and paths about AI, from its public catalog |
+| Evaluations | Inspect Evals (UK AI Security Institute) |
+| Voices | Coqui TTS's model list, each with its own licence |
+| Models for the browser | WebLLM's list, with the graphics memory it states |
+| Checked MCP servers and skills | ToolHive's registry |
+| Run it yourself | the AI part of Awesome Self-Hosted |
 | Ecosystem maps (tooling, compute, security and more) | LF AI & Data Landscape, the AI groups of the CNCF Landscape |
 | MCP servers | MCP Registry, GitHub MCP Registry, Zed, Cline Marketplace, Docker's `mcp` images and MCP Catalog, Goose, two Awesome MCP Servers lists (punkpeye, wong2), and the package registries below |
 | Automations and integrations | n8n templates and community nodes, Activepieces, Apify, ComfyUI Registry, Home Assistant (HACS), Dify Marketplace, APIs.guru, Composio, Node-RED, Windmill Hub, LangChain packages with 1,000 or more downloads |
@@ -202,6 +208,12 @@ Looked at in December 2026 and left out:
   (OpenML), Spack (PyPI), LobeHub's plugins (40), Planetary Computer and STAC Index (AWS and Earth Engine).
 - **Almost nothing about AI, or nothing said about the entries:** Nim, Arduino, OperatorHub, Charmhub, Mattermost, Dockstore and nf-core; OpenUPM
   and Julia's registry have no descriptions, and TYPO3's list ignores the search words. Guix's file is 27 MB for a few entries.
+- **Terms forbid it or a person must prove to be one:** Zindi, Devfolio and DoraHacks (events). HackQuest's robots.txt excludes its API, and
+  lablab.ai, Taikai, ETHGlobal, AIcrowd and DrivenData have no public API that answers.
+- **No licence, second look:** the lists of ecosystem-graphs, haystack-integrations, spaCy models and Umbrel, and awesome-computer-vision,
+  -deep-learning, -rl, -llm-security and awesome-claude-skills.
+- **Copies or a handful of entries, second look:** awesome-openclaw-skills (ClawHub), Qualcomm AI Hub (Hugging Face), ioBroker, YunoHost, Hackage
+  and DUB. MacPorts and the AI-on-Demand platform did not answer. AI Horde's model list is AGPL and partly adult.
 - **Adverts:** ai-collection links through its own redirects. The LangChain Hub prompts tagged `apify` (about 250), most of them from
   one account that promotes scrapers, are skipped, and so are copies of other prompts and the 600 copies of one course exercise.
 
@@ -386,7 +398,7 @@ date (publication, release, event start) apart from the date OpenAgentNet discov
 | Prompts | `/prompts`, `/prompts/{slug}`, `/prompts/submit` | 8 editorial CC0 prompts + moderated submissions | `python -m app.catalogue seed-prompts` |
 | Datasets | `/datasets` → `/explore/datasets` | Hugging Face Datasets API; dataset facets (modality, task, language, size, format, access) | `python -m app.catalogue ingest huggingface-datasets` |
 | Model history | `/model-history` | `base_model` and `arxiv` tags on Hugging Face cards | — |
-| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Devpost's public listing JSON (open and upcoming, invite-only skipped); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only); Hack Club's public list of student hackathons | `python -m app.catalogue hackathons-kaggle`, `hackathons-devpost`, `hackathons-unstop`, `hackathons-hackerearth`, `hackathons-hackclub` |
+| Hackathons | `/hackathons`, `/hackathons/{slug}`, `/hackathons/submit` | moderated submissions; Kaggle's official API when `KAGGLE_USERNAME`/`KAGGLE_KEY` are set; Codabench's public API (open competitions with an end date, ten or more participants, no coursework; the newest page and one older page each time); Unstop's public API (open only; robots.txt allows `/api/public/*`); HackerEarth's public events feed (hackathons only); Hack Club's public list of student hackathons | `python -m app.catalogue hackathons-kaggle`, `hackathons-codabench`, `hackathons-unstop`, `hackathons-hackerearth`, `hackathons-hackclub` |
 | Weekly / monthly report | `/reports` | counts and lists from the modules above; nothing estimated | — |
 | For you | `/following` | follows in browser localStorage; the page is put together in the browser | — |
 | Saved | `/saved` | browser localStorage only; can be downloaded and added to another browser | — |
@@ -537,6 +549,8 @@ header the Hub reports, and only for unquantized weights.
 
 **News.** `/news` lists headlines and links from official blogs (`FEEDS`) and independent press (`PRESS`), always
 labelled as one or the other. `GET /v1/intel/announcements?kind=official|press`. `/announcements` shows official posts.
+Added in December 2026: LangChain, Microsoft Foundry, Microsoft Agent Framework, AWS News, Red Hat AI, ComfyUI, Pinecone and Roboflow
+(official), Lilian Weng and the Alignment Forum (press).
 
 **Releases.** Without `GITHUB_TOKEN`, releases come from each repository's public `releases.atom`. Its date is the entry's
 last update, prereleases are recognised by their tag (`-rc`, `-beta`...), and entries without notes are left out because
@@ -689,7 +703,7 @@ this project does not do.
 
 - Compatibility tests (whether two resources work together). Moderators record them by hand on `/moderate`.
 - MLH hackathons (its site sits behind bot protection). Papers with Code no longer exists (it redirects to Hugging
-  Face's trending papers page). The terms of use for the Devpost, Unstop and HackerEarth listing JSON, and for the registries behind endless lists, have not been reviewed.
+  Face's trending papers page). Devpost was read until December 2026 and is no longer, because its terms forbid automated reading. The terms of use for the Unstop and HackerEarth listing JSON, and for the registries behind endless lists, have not been reviewed.
 - Results from the leaderboards named as left out under [Model Arena](#model-arena).
 - Release information from changelog web pages (GitHub Releases, changelog files in the repository and registry
   versions are read), and prices straight from each provider rather than OpenRouter.

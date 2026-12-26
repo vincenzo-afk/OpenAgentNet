@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { moveOldSignIns } from "@/lib/session";
+import { Logo } from "@/components/site/Logo";
 import { Signs } from "@/components/site/Live";
 import { RouteProgress } from "@/components/site/Loader";
 
@@ -219,11 +220,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
       </a>
       <header className={`s-nav ${scrolled ? "is-scrolled" : ""}`}>
         <Link href="/" className="s-logo" aria-label="OpenAgentNet home">
-          <span className="s-logo-mark" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
+          <Logo />
           OpenAgentNet
         </Link>
         <button className="s-burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>

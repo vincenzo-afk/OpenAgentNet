@@ -56,6 +56,14 @@ FEEDS: dict[str, str] = {
     "JetBrains AI": "https://blog.jetbrains.com/ai/feed/",
     "Weights & Biases": "https://wandb.ai/fully-connected/rss.xml",
     "CMU Machine Learning": "https://blog.ml.cmu.edu/feed/",
+    "LangChain": "https://www.langchain.com/blog/rss.xml",
+    "Microsoft Foundry": "https://devblogs.microsoft.com/foundry/feed/",
+    "Microsoft Agent Framework": "https://devblogs.microsoft.com/semantic-kernel/feed/",
+    "AWS News": "https://aws.amazon.com/blogs/aws/category/artificial-intelligence/feed/",
+    "Red Hat AI": "https://www.redhat.com/en/rss/blog/channel/artificial-intelligence",
+    "ComfyUI": "https://blog.comfy.org/feed",
+    "Pinecone": "https://www.pinecone.io/blog/rss.xml",
+    "Roboflow": "https://blog.roboflow.com/rss/",
 }
 # Independent reporting on AI: headline and link only, always labelled as press rather than as an announcement.
 PRESS: dict[str, str] = {
@@ -79,6 +87,8 @@ PRESS: dict[str, str] = {
     "Last Week in AI": "https://lastweekin.ai/feed",
     "Ahead of AI": "https://magazine.sebastianraschka.com/feed",
     "Interconnects": "https://www.interconnects.ai/feed",
+    "Lilian Weng": "https://lilianweng.github.io/index.xml",
+    "Alignment Forum": "https://www.alignmentforum.org/feed.xml",
 }
 ALL_FEEDS = {**FEEDS, **PRESS}
 ATOM = "{http://www.w3.org/2005/Atom}"

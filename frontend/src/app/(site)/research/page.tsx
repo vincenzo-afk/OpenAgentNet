@@ -28,7 +28,7 @@ export default async function ResearchPage({ searchParams }: Props) {
         <span className="s-eyebrow">Research</span>
         <h1>What scientists just published.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} research papers about AI, free to read, with the authors&apos; own summaries. They come from arXiv, and most are written
+          {data.total.toLocaleString("en-GB")} research papers about AI, free to read, with the authors&apos; own summaries. They come from arXiv, and most are written
           for specialists.
         </p>
         <SearchForm base="/research" params={params} placeholder="Title, author or topic words" keep={["topic"]} />

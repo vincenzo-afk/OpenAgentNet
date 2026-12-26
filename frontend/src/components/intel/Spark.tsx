@@ -14,11 +14,11 @@ export function Spark({ points, label }: { points: { day: string; value: number 
   return (
     <figure>
       <svg className="s-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img"
-        aria-label={`${label}: ${first.value.toLocaleString()} on ${first.day}, ${last.value.toLocaleString()} on ${last.day}`}>
+        aria-label={`${label}: ${first.value.toLocaleString("en-GB")} on ${first.day}, ${last.value.toLocaleString("en-GB")} on ${last.day}`}>
         <path d={d} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="s-muted">
-        {label}: {first.value.toLocaleString()} ({first.day}) → {last.value.toLocaleString()} ({last.day})
+        {label}: {first.value.toLocaleString("en-GB")} ({first.day}) → {last.value.toLocaleString("en-GB")} ({last.day})
       </figcaption>
     </figure>
   );

@@ -86,7 +86,7 @@ export default async function ConferencesPage({ searchParams }: { searchParams: 
         <span className="s-eyebrow">Conferences</span>
         <h1>Submit before it closes.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} AI, vision and graphics conferences. The dates come from the volunteer-kept lists{" "}
+          {data.total.toLocaleString("en-GB")} AI, vision and graphics conferences. The dates come from the volunteer-kept lists{" "}
           {data.sources.map((s, i) => (
             <span key={s.name}>
               {i > 0 && " and "}

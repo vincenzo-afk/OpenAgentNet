@@ -3,21 +3,16 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { Logo } from "@/components/site/Logo";
+
 /**
- * Our own loading sign: the three dots of the logo find each other, join up and
- * let go again. CSS only, and still when the visitor asked for less motion.
+ * Our own loading sign: the mark turns while its three agents light up one after another.
+ * CSS only, and still when the visitor asked for less motion.
  */
 export function Loader({ text = "Loading", big = false }: { text?: string; big?: boolean }) {
   return (
     <span className={big ? "s-loader is-big" : "s-loader"} role="status">
-      <svg viewBox="0 0 48 40" aria-hidden>
-        <path pathLength="1" d="M24 6 8 33" />
-        <path pathLength="1" d="M8 33H40" />
-        <path pathLength="1" d="M40 33 24 6" />
-        <circle cx="24" cy="6" r="4" />
-        <circle cx="8" cy="33" r="4" />
-        <circle cx="40" cy="33" r="4" />
-      </svg>
+      <Logo busy />
       <span>{text}</span>
     </span>
   );

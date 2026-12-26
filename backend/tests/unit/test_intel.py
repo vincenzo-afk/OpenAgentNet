@@ -130,21 +130,42 @@ def test_template_folder_links_instead_of_copying():
     assert len(lf.nodes({"data": {"nodes": [{}, {}, {}]}})) == 3
 
 
-def test_devpost_dates_and_map():
-    from app.intel import hackathons
-    s, e = hackathons.DevpostHackathons.dates("Oct 27 - Dec 22, 2026")
-    assert (s.month, s.day, e.month, e.day, e.year) == (10, 27, 12, 22, 2026)
-    s, e = hackathons.DevpostHackathons.dates("Dec 01 - 05, 2026")
-    assert (s.day, e.day, e.month) == (1, 5, 12)
-    s, e = hackathons.DevpostHackathons.dates("Dec 20 - Jan 10, 2027")
-    assert s.year == 2026 and e.year == 2027
-    assert hackathons.DevpostHackathons.dates("soon") == (None, None)
-    m = hackathons.DevpostHackathons.map({
-        "id": 1, "title": "X", "url": "https://x.devpost.com/", "displayed_location": {"location": "Online"},
-        "submission_period_dates": "Oct 27 - Dec 22, 2026", "prize_amount": "$<span>120,000</span>",
-        "themes": [{"name": "Machine Learning/AI"}], "organization_name": "Org"})
-    assert m["prize"] == "$120,000" and m["format"] == "online" and m["themes"] == ["machine learning/ai"]
-    assert hackathons.DevpostHackathons.map({"id": 2, "title": "Y", "url": "u", "invite_only": True}) is None
+CONTEST = {"id": 7, "title": "Speech  Challenge 2030", "published": True, "competition_type": "competition", "participants_count": 40,
+           "description": "Recognise speech", "created_by": "lab", "reward": "$500", "tags": [{"name": "Audio"}, {"name": "Other"}],
+           "phases": [{"start": "2030-01-01T00:00:00Z", "end": "2030-02-01T00:00:00Z"},
+                      {"start": "2030-02-01T00:00:00Z", "end": "2090-03-01T00:00:00Z"}]}
+
+
+def test_codabench_competitions_need_an_end_and_are_no_homework():
+    from app.intel.hackathons import CodabenchCompetitions as C
+
+    m = C.map(CONTEST)
+    assert m["name"] == "Speech Challenge 2030" and m["starts_at"].month == 1 and m["ends_at"].year == 2090
+    assert m["themes"] == ["machine learning", "audio"] and m["source_id"] == "7"
+    assert C.map(CONTEST | {"phases": [*CONTEST["phases"], {"start": "2030-01-01T00:00:00Z", "end": None}]}) is None
+    assert C.map(CONTEST | {"phases": [{"start": "2020-01-01T00:00:00Z", "end": "2020-02-01T00:00:00Z"}]}) is None
+    assert C.map(CONTEST | {"published": False}) is None
+    assert C.serious(CONTEST)
+    assert not C.serious(CONTEST | {"participants_count": 3})
+    assert not C.serious(CONTEST | {"description": "Homework 3 for the course"})
+
+
+async def test_a_competition_that_is_gone_does_not_stop_the_others():
+    import httpx
+
+    from app.intel.hackathons import CodabenchCompetitions
+
+    now = datetime.now(UTC).isoformat()
+
+    def answer(req):
+        if req.url.path.endswith("/public/"):
+            if req.url.params["page"] != "1":
+                return httpx.Response(404)
+            return httpx.Response(200, json={"results": [CONTEST | {"id": n, "created_when": now} for n in (7, 8)]})
+        return httpx.Response(404) if req.url.path.endswith("/8/") else httpx.Response(200, json=CONTEST)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        assert [e["source_id"] for e in await CodabenchCompetitions(client).fetch()] == ["7"]
 
 
 def test_dify_template_map():

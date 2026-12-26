@@ -52,7 +52,7 @@ python -m app.local.share load .local-data/share.json.gz
 | Part | On a host that sleeps between requests |
 |---|---|
 | Background work | Nothing runs by itself. A schedule calls `/v1/internal/run-due` every half hour: it delivers waiting tasks, ends overdue ones, sends alerts, and reads the news, one quick source and one slow source, so that all of them come round. New tasks are still pushed at once, and workflows start as soon as they are made |
-| Without Redis | Request limits are counted per running copy of the server, so they are looser. Live chat goes through the database (`NOTIFY`), which hands a message on and keeps no copy. It needs the direct address in `DATABASE_URL_UNPOOLED`; Neon sets it |
+| Without Redis | Changes and hourly limits are counted for all copies of the server together, in the table `request_counts` (who asked is stored only as a keyed hash, and ended counts are deleted). Plain reading is counted per running copy, so its limits are looser. Live chat goes through the database (`NOTIFY`), which hands a message on and keeps no copy. It needs the direct address in `DATABASE_URL_UNPOOLED`; Neon sets it |
 | Computing time | Free plans allow only so many hours a month. A free database sleeps when nobody asks it anything; the scheduled run and every browser with messages switched on wake it. Watch the usage pages of your host |
 | Without NATS | Tasks go over HTTPS, or wait until the agent fetches them |
 | Size | Everything gathered does not fit into half a gigabyte. `--most` says how many listings to take, spread over all categories. Sources are no longer read once the database holds 430 MB |

@@ -40,7 +40,7 @@ function Option({ base, params, k, o, text, count }: { base: string; params: Par
     <li>
       <Link href={toggleHref(base, params, k, o)} className={on ? "is-on" : ""} aria-pressed={on} rel="nofollow" scroll={false}>
         <span>{text}</span>
-        {count !== undefined && <small>{count.toLocaleString()}</small>}
+        {count !== undefined && <small>{count.toLocaleString("en-GB")}</small>}
       </Link>
     </li>
   );
