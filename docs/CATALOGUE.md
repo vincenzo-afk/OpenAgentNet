@@ -92,7 +92,7 @@ All read endpoints are public and rate-limited (240/min per IP; submissions
 | `GET /v1/catalogue/categories` | All categories with counts |
 | `GET /v1/catalogue/categories/{slug}` | One category with its filters |
 | `GET /v1/catalogue/resources` | Search: `q`, `category`, `subcategory`, `sort` (`relevance`, `popular`, `newest`, `updated`, `name`), `page`, `per_page` (≤50), `facets=true`, `understand=false`. When fewer than 24 listings match every detail (`exact_total`), listings containing the typed words follow them |
-| `GET /v1/catalogue/live` | The next batch gathered from public sources right now: `q`, `category`, `subcategory`, the same filters, and `cursor` from the previous answer (see [Endless lists](#endless-lists)) |
+| `GET /v1/catalogue/live` | The next batch gathered from public sources right now: `q`, `category`, `subcategory`, the same filters, and `cursor` from the previous answer (see [Endless lists](#endless-lists)). With `stream=true` the answer is lines of JSON (`application/x-ndjson`), a few listings each as the sources answer; the last line has the `cursor` |
 | `GET /v1/catalogue/resources/{slug}` | Full resource page data |
 | `GET /v1/catalogue/suggest?q=` | Autocomplete (categories and resources) |
 | `GET /v1/catalogue/interpret?q=` | How a request is turned into filters |
@@ -121,6 +121,34 @@ filter add up, different filters narrow. `min.` and `max.` are for numbers. `f.s
   ("coding models"), that kind's filters are returned.
 - The site hides options that no result or every result has, because choosing them changes nothing.
 - What a listing does not state is worked out from its text where that is safe (`facts.py`) and marked as derived. Otherwise it stays unknown.
+
+### The archive
+
+A free database holds half a gigabyte, about 70,000 listings with everything we know about them. The rest is in the
+archive: one read-only SQLite file with a search index and short entries (name, maker, one line, popularity, link).
+Lists show the database first, go on with the archive, and then read the sources live. Filters, topics and the orders
+"newest", "updated" and "name" use only the database, because the archive does not know those facts;
+`with_filters` in an answer says how many listings they work on.
+
+| Collection | Licence | What is taken |
+|---|---|---|
+| [GitSkills](https://huggingface.co/datasets/mvaccargiu/gitskills) | CC BY 4.0 | Distinct, valid skills of public repositories |
+| [Skills-2M](https://huggingface.co/datasets/zhangdw/skills-2m), Dawei Zhang | CC BY 4.0 for the index; the texts belong to their authors | Skills GitSkills does not have: name, a shortened line and the link |
+| [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
+| [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
+| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 500 downloads or 3 likes |
+| `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
+
+An entry is left out when we list it already, when the same skill was copied into another repository, when it has
+hardly any text, and after 60 servers from one repository. The second skill of a repository ranks at half its stars and so on, so
+that a page shows many makers.
+
+`.github/workflows/archive.yml` runs `backend/scripts/build_archive.py` every Sunday and puts `archive.db.gz` into the
+release `archive`. `python -m app.catalogue.archive` fetches it into `backend/.local-data/` (or `OAN_ARCHIVE`). Vercel
+does this while building, so the site online gets a new archive with its next deployment. Without the file everything works as before.
+
+**First build, 26 December 2026**, archive only: 2,204,899 skills, 216,457 MCP servers, 181,365 models, 109,549 tools,
+93,682 datasets, 59,354 agents, 57,673 plugins, 16,285 workflows, 12,481 integrations; 2,953,278 in all.
 
 ### Endless lists
 

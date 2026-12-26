@@ -72,6 +72,7 @@ Coming back ─► bell (what changed) · messages · For you
 | Loading | `components/site/Loader.tsx` | The logo turns faster and its three agents light up one after another. It stands still for visitors who asked for less motion. `RouteProgress` shows it only when a page takes longer than 0.2 s |
 | Skeletons | `Skeletons` in `components/site/Loader.tsx` | The outlines of the next cards or rows, inside every list without an end, in the places the real ones will take. Screen readers hear the sentence beside them instead |
 | Scrolling | `ScrollEffects` in `components/site/Effects.tsx`, "scrolling" in `site.css` | Entries rise into place once as they come into view. The header steps aside while reading on and returns on the way back. The home page's heading sinks away, and a thin line shows how far down the page is (not on lists without an end) |
+| One by one | `ListBones` and `FilterBones` in `Loader.tsx`, `s-come` in `site.css` | Find AI shows its heading and search box at once. Results follow, then the filters with their counts, because counting takes longer than finding. The first entries come up one after another, and new results appear source by source |
 | Empty and failed | `components/catalogue/Unavailable.tsx`, `(site)/error.tsx`, `(site)/not-found.tsx` | One voice for trouble |
 
 ## 4. Before and after

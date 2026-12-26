@@ -78,15 +78,16 @@ export function ScrollEffects() {
     if (!main || reducedMotion() || typeof IntersectionObserver === "undefined") return;
     const below = new WeakSet<Element>(); // has been out of view
     const added = new WeakSet<Element>(); // was put into a list that was already there
-    const rise = (el: Element, left: number, from: number) =>
+    const rise = (el: Element, nth: number, from: number) =>
       el.animate(
         [
           { opacity: from, transform: "translateY(28px)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 600, delay: (Math.max(0, left) / window.innerWidth) * 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
+        { duration: 600, delay: Math.min(nth, 11) * 45, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
       );
     const io = new IntersectionObserver((entries) => {
+      let nth = 0; // entries that arrive together come up one after another
       for (const { target, isIntersecting, boundingClientRect: r } of entries) {
         if (!isIntersecting) {
           below.add(target);
@@ -94,8 +95,8 @@ export function ScrollEffects() {
         }
         io.unobserve(target);
         if (below.has(target)) {
-          if (r.bottom > window.innerHeight / 2) rise(target, r.left, 0); // not when scrolling back up
-        } else if (added.has(target)) rise(target, r.left, 0.4);
+          if (r.bottom > window.innerHeight / 2) rise(target, nth++, 0); // not when scrolling back up
+        } else if (added.has(target)) rise(target, nth++, 0);
       }
     });
     const watch = (el: Element) => {

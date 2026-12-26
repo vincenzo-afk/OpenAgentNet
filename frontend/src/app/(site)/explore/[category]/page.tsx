@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { FollowList } from "@/components/intel/FollowList";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,8 +7,9 @@ import { ActiveFilters, FacetPanel, Interpretation, Pagination, SortBar } from "
 import { ClickTracker } from "@/components/catalogue/ClickTracker";
 import { FollowButton } from "@/components/intel/Tracking";
 import { Endless } from "@/components/site/Endless";
+import { FilterBones, ListBones } from "@/components/site/Loader";
 import { SearchBox } from "@/components/catalogue/SearchBox";
-import { endlessPaths, getCategory, searchQuery, searchResources, type Params } from "@/lib/catalogue";
+import { endlessPaths, getCategory, searchQuery, searchResources, type CategoryDetail, type Params } from "@/lib/catalogue";
 import { Sorry, Unavailable } from "@/components/catalogue/Unavailable";
 import { Hint } from "@/components/site/Hint";
 import { TOPICS, type Topic } from "@/lib/plain";
@@ -37,22 +39,87 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
+type Search = { cat: CategoryDetail; query: Params };
+
+const word = (v: Params[string]) => (typeof v === "string" ? v : "");
+const pathTo = ({ cat, query }: Search, change: Params) => {
+  const qs = searchQuery({ ...query, page: undefined, understand: undefined, ...change });
+  return qs ? `/explore/${cat.slug}?${qs}` : `/explore/${cat.slug}`;
+};
+/** Results with their counts for every filter: slower to work out, so the results themselves do not wait for it. */
+const counted = ({ cat, query }: Search) => searchResources({ ...query, page: undefined }, { category: cat.slug, facets: "true" });
+
+function TopicLinks({ topics, ...s }: Search & { topics: CategoryDetail["subcategories"] }) {
+  const sub = word(s.query.subcategory);
+  return (
+    <div className="s-chips s-subcats">
+      <Link href={pathTo(s, { subcategory: undefined })} className={!sub ? "is-on" : ""} scroll={false}>
+        All
+      </Link>
+      {topics.map((t) => (
+        <Link key={t.slug} href={pathTo(s, { subcategory: t.slug })} className={sub === t.slug ? "is-on" : ""} scroll={false} rel="nofollow">
+          {t.name}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Topics with nothing behind them are left out; choosing one keeps the search and the filters. */
+async function Topics(s: Search) {
+  const n = (await counted(s))?.subcategories;
+  return <TopicLinks {...s} topics={s.cat.subcategories.filter((t) => t.slug === s.query.subcategory || !n || n[t.slug])} />;
+}
+
+async function Filters(s: Search) {
+  const r = await counted(s);
+  return <FacetPanel base={`/explore/${s.cat.slug}`} facets={s.cat.facets} params={s.query} counts={r?.facets} total={r?.with_filters ?? r?.total} category={s.cat.slug} />;
+}
+
+async function Results({ cat, query }: Search) {
+  const results = await searchResources(query, { category: cat.slug });
+  if (!results) return <Sorry />;
+  const base = `/explore/${cat.slug}`;
+  const q = word(query.q);
+  const { key, more, live } = endlessPaths(query, { category: cat.slug });
+  return (
+    <>
+      {q && <Interpretation result={results} base={base} q={q} params={query} />}
+      <ActiveFilters base={base} params={query} category={cat.slug} />
+      <FollowList />
+      <SortBar base={base} params={query} total={results.total} />
+      <ClickTracker q={q}>
+        <Endless
+          key={key}
+          kind="cards"
+          initial={results.items}
+          page={results.page}
+          pages={results.pages}
+          more={more}
+          live={live}
+          empty={
+            <p className="s-empty">
+              Nothing matches all of these choices. Remove one, or <Link href={base}>start again</Link>.
+            </p>
+          }
+        />
+      </ClickTracker>
+      <noscript>
+        <Pagination base={base} params={query} page={results.page} pages={results.pages} />
+      </noscript>
+    </>
+  );
+}
+
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { category } = await params;
   const query = await searchParams;
   const cat = await getCategory(category);
   if (cat === undefined) return <Unavailable />;
-  if (!cat) notFound();
+  if (!cat) notFound(); // before anything is sent, so the answer is a real 404
   const t = plain(cat);
-  const base = `/explore/${cat.slug}`;
-  const q = typeof query.q === "string" ? query.q : "";
-  const sub = typeof query.subcategory === "string" ? query.subcategory : "";
-  const results = await searchResources(query, { category: cat.slug, facets: "true" });
-  // Topics with nothing behind them are left out; choosing one keeps the search and the filters.
-  const topics = cat.subcategories.filter((s) => s.slug === sub || !results?.subcategories || results.subcategories[s.slug]);
-  const href = (change: Params) => searchQuery({ ...query, page: undefined, understand: undefined, ...change });
-  const link = (change: Params) => (href(change) ? `${base}?${href(change)}` : base);
-  const { key, more, live } = endlessPaths(query, { category: cat.slug });
+  const s = { cat, query };
+  const key = searchQuery(query);
 
   return (
     <div className="s-page">
@@ -75,60 +142,25 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             </>
           )}
         </p>
-        <SearchBox initial={q} action={base} keep={href({ q: undefined })} />
+        <SearchBox initial={word(query.q)} action={`/explore/${cat.slug}`} keep={searchQuery({ ...query, page: undefined, understand: undefined, q: undefined })} />
         <div className="s-toolbar">
           <FollowButton kind="category" value={category} label="Follow this topic" />
         </div>
-        <div className="s-chips s-subcats">
-          <Link href={link({ subcategory: undefined })} className={!sub ? "is-on" : ""} scroll={false}>
-            All
-          </Link>
-          {topics.map((s) => (
-            <Link
-              key={s.slug}
-              href={link({ subcategory: s.slug })}
-              className={sub === s.slug ? "is-on" : ""}
-              scroll={false}
-              rel="nofollow"
-            >
-              {s.name}
-            </Link>
-          ))}
-        </div>
+        <Suspense key={key} fallback={<TopicLinks {...s} topics={cat.subcategories} />}>
+          <Topics {...s} />
+        </Suspense>
       </section>
 
-      {!results ? (
-        <Sorry />
-      ) : (
-        <div className="s-browse">
-          <FacetPanel base={base} facets={cat.facets} params={query} counts={results.facets} total={results.total} category={cat.slug} />
-          <section aria-label={`${t.name}: results`}>
-            {q && <Interpretation result={results} base={base} q={q} params={query} />}
-            <ActiveFilters base={base} params={query} category={cat.slug} />
-            <FollowList />
-            <SortBar base={base} params={query} total={results.total} />
-            <ClickTracker q={q}>
-              <Endless
-                key={key}
-                kind="cards"
-                initial={results.items}
-                page={results.page}
-                pages={results.pages}
-                more={more}
-                live={live}
-                empty={
-                  <p className="s-empty">
-                    Nothing matches all of these choices. Remove one, or <Link href={base}>start again</Link>.
-                  </p>
-                }
-              />
-            </ClickTracker>
-            <noscript>
-              <Pagination base={base} params={query} page={results.page} pages={results.pages} />
-            </noscript>
-          </section>
-        </div>
-      )}
+      <div className="s-browse">
+        <Suspense key={`filters ${key}`} fallback={<FilterBones />}>
+          <Filters {...s} />
+        </Suspense>
+        <section aria-label={`${t.name}: results`}>
+          <Suspense key={key} fallback={<ListBones />}>
+            <Results {...s} />
+          </Suspense>
+        </section>
+      </div>
     </div>
   );
 }

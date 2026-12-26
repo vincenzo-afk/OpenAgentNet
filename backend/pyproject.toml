@@ -50,6 +50,10 @@ include = ["app*"]
 [tool.setuptools.package-data]
 app = ["**/*.json", "**/*.json.gz", "**/*.yaml"]
 
+# Vercel runs this after installing the packages; the file it fetches becomes part of the function.
+[tool.vercel.scripts]
+build = "python -m app.catalogue.archive"
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100

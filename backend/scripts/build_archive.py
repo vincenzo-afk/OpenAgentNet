@@ -7,6 +7,7 @@ Read here, each named with its listings and in docs/CATALOGUE.md:
   GitSkills (CC BY 4.0)            distinct SKILL.md files of public repositories, with name and description
   Skills-2M (CC BY 4.0, its index) skills GitSkills does not have: name, description and address
   MCP Toplist (CC BY 4.0)          MCP servers of five registries, merged by the people who publish it
+  Plugins Atlas (MIT)              plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub
   Hub Stats (Apache-2.0)           apps, models and datasets on Hugging Face
 """
 
@@ -20,6 +21,7 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import duckdb
@@ -31,6 +33,9 @@ HUB = "hf://datasets/cfahlgren1/hub-stats/"
 SKILLS = "hf://datasets/mvaccargiu/gitskills/data/"
 SERVERS = "hf://datasets/BIFF-AI/mcptoplist/servers.parquet"
 SKILLS_2M = "https://huggingface.co/datasets/zhangdw/skills-2m/resolve/main/skills.db"
+PLUGINS = "https://raw.githubusercontent.com/devohmycode/plugins-atlas/main/data/catalog.json.gz"
+MILLIONS = """SELECT owner_slug, repo_slug, github_url, name, substr(json_extract(metadata_json, '$.description'), 1, 400),
+                  CAST(json_extract(metadata_json, '$.stars') AS INTEGER) FROM skills WHERE json_valid(metadata_json)"""
 PER_REPOSITORY = 60  # a repository with thousands of entries is a copy machine or a flood
 Out = tuple[str, str, int, str, str, str | None, str, tuple[str | None, ...]]
 
@@ -65,6 +70,7 @@ class Known:
         self.ids: set[str] = set()
         self.repos: defaultdict[str, set[str]] = defaultdict(set)
         self.skills: set[tuple[str, str]] = set()
+        self.plugins: set[tuple[str, str]] = set()  # maker's account and name
 
 
 def own(file: Path, known: Known) -> list[Out]:
@@ -77,14 +83,43 @@ def own(file: Path, known: Known) -> list[Out]:
             if repo:
                 known.repos[r["kind"]].add(repo.lower())
                 known.skills.add((repo.lower(), r["name"].lower()))
+            if r["kind"] == "plugins":
+                known.plugins.add(((r["id"].strip("@") if r["source"] == "claude-plugins" else repo).split("/")[0].lower(), r["name"].lower()))
             if not r.get("online"):
                 out.append((r["kind"], archive.OWN, r["count"], r["name"], f"{r['source']}|{r['id']}", r["publisher"], tidy(r["summary"], 220),
                             (r["site"], r["repo"], r["source"], r["id"], r["license"], r["pricing"])))
     return out
 
 
+@lru_cache
+def all_stars() -> dict[str, int]:
+    return {name.lower(): n or 0 for name, n in rows(f"SELECT full_name, stars FROM '{SKILLS}repos/*.parquet'")}
+
+
+def plugins(known: Known) -> Iterator[tuple[float, Out]]:
+    import urllib.request
+
+    stars, per, texts = all_stars(), Counter(), set()
+    with urllib.request.urlopen(PLUGINS, timeout=120) as answer:  # noqa: S310 - a fixed https address
+        every = json.loads(gzip.decompress(answer.read()))["plugins"]
+    for p in sorted(every, key=lambda p: not p.get("official")):
+        shelf = str((p["marketplace"].get("source") or {}).get("repo") or "")
+        home = str((p.get("source") or {}).get("repo") or "") or repository(p.get("repository"))
+        name, about = tidy(p["name"], 90), tidy(p.get("description"))
+        makers = {r.split("/")[0].lower() for r in (shelf, home) if r}
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", shelf) or len(about) < 10 or (name.lower(), about) in texts or any((m, name.lower()) in known.plugins for m in makers):
+            continue
+        texts.add((name.lower(), about))
+        known.plugins |= {(m, name.lower()) for m in makers}
+        per[shelf] += 1
+        n = stars.get((home or shelf).lower(), 0)
+        maker = tidy((p.get("author") or {}).get("name"), 60) or shelf.split("/")[0]
+        yield (n + 1) * (100 if p.get("official") else 1) / per[shelf], ("plugins", "plugins-atlas", n, name, f"{shelf}#{p['name']}", maker, about,
+                                                                         (home if re.fullmatch(r"[\w.-]+/[\w.-]+", home) and home.lower() != shelf.lower() else "",))
+
+
 def skills(known: Known) -> Iterator[tuple[float, Out]]:
-    stars = {name.lower(): n or 0 for name, n in rows(f"SELECT full_name, stars FROM '{SKILLS}repos/*.parquet'")}
+    stars = all_stars()
     log("repositories", len(stars))
     per: Counter[str] = Counter()
 
@@ -111,7 +146,7 @@ def skills(known: Known) -> Iterator[tuple[float, Out]]:
     import sqlite3
 
     texts: set[int] = set()
-    for owner, repo, url, name, about, n in sqlite3.connect(copy).execute("SELECT owner_slug, repo_slug, github_url, name, substr(description, 1, 400), stars FROM skills"):
+    for owner, repo, url, name, about, n in sqlite3.connect(copy).execute(MILLIONS):
         where = f"{owner}/{repo}"
         text = hash((str(name).lower(), str(about)))
         if text in texts:  # the same skill copied into another repository
@@ -176,7 +211,7 @@ def main(export: Path, target: Path) -> None:
     mine = own(export, known)
     log("own", len(mine))
     found: defaultdict[str, list[tuple[float, Out]]] = defaultdict(list)
-    for part in (servers, hub, skills):
+    for part in (servers, hub, plugins, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))

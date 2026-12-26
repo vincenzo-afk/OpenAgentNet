@@ -2,7 +2,7 @@
 
 A free database holds half a gigabyte. The archive carries what does not fit there: skills, MCP servers, apps, models
 and datasets from openly licensed collections, and the rest of what we gathered ourselves. ``scripts/build_archive.py``
-makes it (every week, on GitHub), ``python -m app.catalogue archive`` fetches it. Lists show the entries of the
+makes it (every week, on GitHub), ``python -m app.catalogue.archive`` fetches it. Lists show the entries of the
 database first and go on with these. Without the file everything works as before.
 
 Rows lie in the order they are shown in, kind by kind, so a page is read by its row numbers and nothing is sorted.
@@ -31,7 +31,7 @@ HUGGING_FACE = "https://huggingface.co/"
 # How an entry of each collection is linked. OWN rows carry their addresses themselves.
 OWN = "own"
 TREE = "https://github.com/{0}/{1}/tree/HEAD/{2}"
-SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets")
+SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas")
 KINDS = tuple(sorted(BY_SLUG))
 SEP = "\x1f"
 # Shared beginnings and endings: short texts hardly shrink without a common vocabulary.
@@ -216,6 +216,11 @@ def _record(row: tuple[int, int, int, int, bytes]) -> dict[str, Any]:
             rec |= {"repo_url": f"https://github.com/{more[0]}", "website_url": f"https://github.com/{more[0]}"}
         else:
             rec["website_url"] = f"https://registry.modelcontextprotocol.io/?q={ref}"
+    elif source == "plugins-atlas":  # "owner/marketplace#plugin", and the plugin's own repository when it is another one
+        shelf = f"https://github.com/{ref.partition('#')[0]}"
+        link = f"https://github.com/{more[0]}" if more and more[0] else shelf
+        rec |= {"website_url": link, "repo_url": link, "source_url": shelf, "pricing": "free", "attributes": {"github_stars": count} if count else {}}
+        return rec
     else:
         folder = {"huggingface-spaces": "spaces/", "huggingface-datasets": "datasets/"}.get(source, "")
         rec |= {"website_url": f"{HUGGING_FACE}{folder}{ref}", "pricing": "free" if source != "huggingface" else "unknown", "license": (more or [""])[0] or None}
@@ -250,6 +255,7 @@ def extend(result: dict[str, Any], category: str | None, text: str, *, sort: str
     more, records = page(category, text, max(0, (page_no - 1) * size - have), size - len(result["items"]) if page_no * size > have else 0)
     if more:
         result["items"] += [service.card(e) for e in entries(records)]
+        result["with_filters"] = have  # what filters and their counts are about
         result["total"] = have + more
         result["pages"] = (result["total"] + size - 1) // size
     return result
@@ -294,3 +300,7 @@ def fetch(url: str = RELEASE) -> int:
         raise RuntimeError("the archive is empty")
     part.replace(target)
     return target.stat().st_size
+
+
+if __name__ == "__main__":
+    print(f"archive: {fetch() // 10**6} MB, {sum(counts().values()):,} listings")  # noqa: T201

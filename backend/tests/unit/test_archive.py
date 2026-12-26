@@ -61,6 +61,18 @@ def test_entries_link_to_where_they_live(small):
     assert archive.detail("nothing--000000000000") is None and archive.detail("plain-slug") is None
 
 
+def test_plugins_link_to_their_own_repository_or_their_marketplace(tmp_path, monkeypatch):
+    archive.write(tmp_path / "p.db", [("plugins", "plugins-atlas", 5, "lint", "o/market#lint", "Ann", "Checks your code.", ("ann/lint",)),
+                                      ("plugins", "plugins-atlas", 0, "tidy", "o/market#tidy", "o", "Tidies your code.", ("",))], {})
+    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "p.db"))
+    for f in (archive.spans, archive.counts, archive._all_spans):
+        f.cache_clear()
+    archive._local.__dict__.clear()
+    lint, tidy = archive.page("plugins", "", 0, 5)[1]
+    assert lint["website_url"] == "https://github.com/ann/lint" and lint["source_url"] == "https://github.com/o/market"
+    assert tidy["repo_url"] == "https://github.com/o/market" and "#" not in tidy["website_url"]
+
+
 def test_the_local_api_leaves_out_what_it_holds(small):
     archive.leave_out_own()
     assert archive.counts() == {"mcp-servers": 2, "skills": 40, "tools": 1} and archive.page("agents", "", 0, 5) == (0, [])
@@ -81,6 +93,6 @@ def test_the_built_archive_is_whole(monkeypatch):
         f.cache_clear()
     archive._local.__dict__.clear()
     n = archive.counts()
-    assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 50_000 and n["datasets"] > 30_000
+    assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 50_000 and n["datasets"] > 30_000 and n["plugins"] > 30_000
     assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 900_000_000
     assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24

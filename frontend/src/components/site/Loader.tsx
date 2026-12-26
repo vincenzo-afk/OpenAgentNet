@@ -70,6 +70,25 @@ export function Skeletons({ cards, n = cards ? 6 : 4 }: { cards: boolean; n?: nu
   });
 }
 
+/** A whole list, and the filters beside it, that are still on their way. */
+export function ListBones() {
+  return (
+    <div className="s-res-grid" role="status">
+      <span className="sr-only">Loading</span>
+      <Skeletons cards n={9} />
+    </div>
+  );
+}
+export function FilterBones() {
+  return (
+    <div className="s-filterbox s-filter-bones" aria-hidden>
+      {[60, 85, 70, 80, 45, 75, 65].map((w, i) => (
+        <b key={i} style={{ width: `${w}%`, animationDelay: `${i * 90}ms` }} />
+      ))}
+    </div>
+  );
+}
+
 /** For moves made by code (a search, a form), which leave no link click to notice. */
 export const announceMove = () => window.dispatchEvent(new Event("oan-move"));
 

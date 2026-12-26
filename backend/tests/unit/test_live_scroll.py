@@ -242,3 +242,58 @@ def test_npm_names_the_maker_and_not_the_release_robot(name, username, repo, mak
                                          ("read invoice banana", True), ("banana", False)])
 def test_gathered_results_contain_the_searched_words(q, kept):
     assert live.about({"name": "Invoice reader", "summary": "Reads bills", "tags": ["pdf"]}, q) is kept
+
+
+@pytest.mark.asyncio
+async def test_a_quick_source_does_not_wait_for_a_slow_one(monkeypatch):
+    """Each source's listings come as it answers, and the last line says where to go on."""
+    import asyncio
+
+    slow = asyncio.Event()
+
+    async def quick(client, key, feed, q, at):
+        return [{"name": f"Quick {i}", "slug": f"q{i}", "summary": "voice"} for i in range(10)], None
+
+    async def read(client, key, feed, q, at):
+        if key[1] == names[0]:
+            await slow.wait()
+            return [{"name": "Slow", "slug": "s", "summary": "voice"}], "2"
+        return await quick(client, key, feed, q, at) if key[1] == names[1] else ([], None)
+
+    names = list(live.feeds("voice"))
+    monkeypatch.setattr(live, "_read", read)
+    monkeypatch.setattr(live, "about", lambda x, q: True)
+
+    async def save(records):
+        return [{"slug": r["slug"]} for r in records]
+
+    got = []
+    async for line in live.lines("voice", "", "", save, at_once=8):
+        got.append(json.loads(line))
+        if len(got) == 2:
+            assert not slow.is_set()  # the quick source is already on the page
+            slow.set()
+    assert [len(x["items"]) for x in got] == [8, 2, 1, 0]
+    assert got[-1]["cursor"] and "cursor" not in got[0] and "retry_after" in got[-1]
+
+
+def test_local_live_endpoint_streams(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.local import api
+    from app.local.store import Store
+
+    monkeypatch.setattr(api, "store", Store(tmp_path / "c.json"))
+
+    async def fake(category, q, cursor, client=None):
+        yield "Hugging Face", [live.map_space({"id": "a/b", "cardData": {"title": "TTS"}}, category), {"name": ""}]
+        yield None, {"cursor": None, "failed": [], "retry_after": 0}
+
+    monkeypatch.setattr(live, "arrivals", fake)
+    c = TestClient(api.app)
+    r = c.get("/v1/catalogue/live", params={"category": "voice", "stream": "true"})
+    first, last = map(json.loads, r.text.splitlines())
+    assert "ndjson" in r.headers["content-type"]
+    assert [i["name"] for i in first["items"]] == ["TTS"] and first["sources"] == ["Hugging Face"]
+    assert last["items"] == [] and last["cursor"] is None
+    assert c.get("/v1/catalogue/live", params={"category": "voice", "stream": "true", "cursor": "bad"}).status_code == 400
