@@ -136,8 +136,12 @@ topics and the orders "updated" and "name" use only the database, because the ar
 | [Skills-2M](https://huggingface.co/datasets/zhangdw/skills-2m), Dawei Zhang | CC BY 4.0 for the index; the texts belong to their authors | Skills GitSkills does not have: name, a shortened line and the link |
 | [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
 | [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
-| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 500 downloads or 3 likes |
+| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 100 downloads or a like |
 | [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. Entries that do not say they are about AI, copies, archived projects and homework are left out |
+| [GitHub repositories metadata](https://huggingface.co/datasets/Mieaz/github-repos-metadata-ge3), Mieaz | CC BY 4.0 | All 5.3 million public repositories with 3 stars or more are looked through; those about AI are sorted into every category by topic and description (`shelving.py`) |
+| [HostedMCP](https://huggingface.co/datasets/hostedmcp/mcp-servers-dataset) | MIT | MCP servers, skills and plugins the others do not have, with a line about each |
+| [ALLAGENTS](https://allagents.app) | CC BY 4.0 | Agents that speak A2A or sell by x402 |
+| [ToolDirectory.AI](https://tooldirectory.ai) | CC BY 4.0 | AI products with their price model |
 | `own.jsonl.gz` | see each source | What we gathered and the database has no room for |
 
 An entry is left out when we list it already, when the same skill was copied into another repository, when it has

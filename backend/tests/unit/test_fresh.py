@@ -110,6 +110,8 @@ def test_projects_become_entries():
     (pack,), _ = ecosystem.read("packages", "rag", {"packages": [PACK, {**PACK, "ecosystem": "huggingface"}]})
     assert (pack["id"], pack["count"]) == ("pypi/pocket-rag", 0) and ecosystem.marks(repo) & ecosystem.marks(pack)  # the same project
     assert not ecosystem.read("repositories", "tooling", {"repositories": [{**REPO, "description": "Sort photographs of wild birds by colour.", "topics": ["birds"]}]})[0]
+    copy = {**REPO, "full_name": "onthescene-proboscidian983/pocket-rag", "stargazers_count": 2}
+    assert not ecosystem.read("repositories", "rag", {"repositories": [copy]})[0]
     assert ecosystem.read("repositories", "rag", {"error_msg": "no"}) == ([], 0)
 
 

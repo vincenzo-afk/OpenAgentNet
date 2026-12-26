@@ -13,6 +13,10 @@ Read here, each named with its listings and in docs/CATALOGUE.md:
   Plugins Atlas (MIT)              plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub
   ecosyste.ms (CC BY-SA 4.0)       repositories and packages for the smaller categories, by topic and keyword
   Hub Stats (Apache-2.0)           apps, models and datasets on Hugging Face
+  GitHub metadata (CC BY 4.0)      every public repository with 3 stars, by Mieaz; those about AI, sorted by shelving.py
+  HostedMCP (MIT)                  MCP servers, skills and plugins with a line about each
+  ALLAGENTS (CC BY 4.0)            agents that answer by A2A or sell by x402
+  ToolDirectory.AI (CC BY 4.0)     AI products
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ from pathlib import Path
 import duckdb
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.catalogue import archive, ecosystem  # noqa: E402
+from app.catalogue import archive, ecosystem, shelving  # noqa: E402
 from app.catalogue.archive import tidy  # noqa: E402
 from app.catalogue.live_registries import image_belongs  # noqa: E402
 
@@ -41,6 +45,10 @@ SKILLS = "hf://datasets/mvaccargiu/gitskills/data/"
 SERVERS = "hf://datasets/BIFF-AI/mcptoplist/servers.parquet"
 SKILLS_2M = "https://huggingface.co/datasets/zhangdw/skills-2m/resolve/main/skills.db"
 PLUGINS = "https://raw.githubusercontent.com/devohmycode/plugins-atlas/main/data/catalog.json.gz"
+GITHUB = "hf://datasets/Mieaz/github-repos-metadata-ge3/data/*.parquet"
+HOSTED = "https://huggingface.co/datasets/hostedmcp/mcp-servers-dataset/resolve/main/data/"
+AGENTS = "https://huggingface.co/datasets/allagents/agent-directory/resolve/main/agents.jsonl.gz"
+TOOLS = "https://huggingface.co/datasets/ToolDirectory/ai-tools-and-ai-graveyard/resolve/main/data/ai-tools.json"
 MILLIONS = """SELECT owner_slug, repo_slug, github_url, name, substr(json_extract(metadata_json, '$.description'), 1, 400),
                   CAST(json_extract(metadata_json, '$.stars') AS INTEGER) FROM skills WHERE json_valid(metadata_json)"""
 PER_REPOSITORY = 60  # a repository with thousands of entries is a copy machine or a flood
@@ -205,7 +213,7 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         yield likes, ("tools", "huggingface-spaces", likes, tidy(card.get("title") or short, 90) or short, ref, org,
                       tidy(card.get("short_description")) or f"App published by {org} on Hugging Face Spaces.", (tidy(card.get("license"), 40),))
     log("spaces done")
-    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 500 OR likes >= 3)"):
+    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 100 OR likes >= 1)"):
         if f"huggingface|{ref}".lower() in known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
@@ -214,13 +222,88 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         text = f"{what}{' model' if tag else ''}{f' made from {base}' if base else ''}{f', for {library}' if library else ''}."
         yield downloads or 0, ("models", "huggingface", downloads or 0, ref.partition("/")[2], ref, ref.partition("/")[0], tidy(text), (tidy(marks.get("license"), 40),))
     log("models done")
-    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 500 OR likes >= 3) AND NOT coalesce(disabled, false)"):
+    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 100 OR likes >= 1) AND NOT coalesce(disabled, false)"):
         if {f"huggingface-datasets|{ref}".lower(), f"huggingface|{ref}".lower()} & known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
         org, _, short = ref.partition("/")
         text = tidy(re.sub(r"See the full description.*", "", str(about or ""), flags=re.S))
         yield downloads or 0, ("datasets", "huggingface-datasets", downloads or 0, short, ref, org, text if len(text) > 25 else f"Dataset published by {org} on Hugging Face.", (tidy(marks.get("license"), 40),))
+
+
+def _lines(url: str) -> list[dict]:
+    """A file of JSON lines of one of the smaller collections, or one document with a list of tools."""
+    import urllib.request
+
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
+        data = answer.read()
+    text = (gzip.decompress(data) if url.endswith(".gz") else data).decode("utf-8")
+    return json.loads(text)["tools"] if url.endswith(".json") else [json.loads(line) for line in text.split("\n") if line.strip()]
+
+
+def hosted(known: Known) -> Iterator[tuple[float, Out]]:
+    """Servers, skills and plugins with a line their editors wrote, so before the collections that only know the name."""
+    page, per = "https://hostedmcp.org/", Counter()
+    ours = set(known.repos["mcp-servers"])
+    for kind, file in (("mcp-servers", "servers"), ("skills", "skills"), ("plugins", "plugins")):
+        for r in sorted(_lines(f"{HOSTED}{file}.jsonl"), key=lambda r: -(r.get("stars") or 0)):
+            repo, name, text = repository(r.get("repo") or r.get("marketplace_repo")), tidy(r["name"], 90), tidy(r.get("summary"))
+            low, maker = repo.lower(), repo.split("/")[0]
+            if not repo or len(text) < 15 or not str(r["url"]).startswith(page):
+                continue
+            site = f"https://github.com/{repo}"
+            if kind == "mcp-servers":
+                listed = f"mcp-registry|{r.get('registry_name')}".lower()
+                if low in ours or listed in known.ids:
+                    continue
+                known.ids.add(listed)
+                known.repos[kind].add(low)
+            elif kind == "skills":
+                name = name.rpartition(":")[2] or name
+                if (low, name.lower()) in known.skills:
+                    continue
+                known.skills.add((low, name.lower()))
+                site = archive.TREE.format(*repo.split("/"), str(r.get("path") or "").strip("/")).rstrip("/")
+            else:
+                if (maker.lower(), name.lower()) in known.plugins:
+                    continue
+                known.plugins.add((maker.lower(), name.lower()))
+            per[kind, low] += 1
+            if per[kind, low] <= PER_REPOSITORY:
+                n, licence = r.get("stars") or 0, r.get("license")
+                yield n / per[kind, low], (kind, "hostedmcp", n, name, r["url"].removeprefix(page), maker, text, (site, f"https://github.com/{repo}", None if licence == "Other" else licence, "free" if kind != "mcp-servers" else None))
+
+
+def directories(known: Known) -> Iterator[tuple[float, Out]]:
+    """Agents and products with a site of their own."""
+    seen, per = set(), Counter()
+    for r in _lines(AGENTS):
+        is_ = r.get("is_known") or {}
+        doors = [str(e.get("url") or "") for e in r.get("endpoints") or []]
+        name, text = tidy(r["name"], 90), tidy(r.get("description"))
+        # What only speaks MCP is a server, and those come from their registries.
+        if (is_.get("mcp") and not (is_.get("a2a") or is_.get("x402"))) or len(text) < 25 or not doors or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        host = next((re.match(r"https://[^/?#]+", d)[0] for d in doors if d.startswith("https://")), None)
+        per[host and ".".join(host.split(".")[-2:])] += 1  # one of them has hundreds of machine-made agents
+        if host and per[".".join(host.split(".")[-2:])] <= PER_REPOSITORY:
+            maker = host.removeprefix("https://").removeprefix("www.")
+            yield 2 * bool((r.get("is_answering") or {}).get("a2a")), ("agents", "allagents", 0, name, r["slug"], maker, text, (f"https://{host.removeprefix('https://')}/", None, None, "usage-based" if is_.get("x402") else None))
+    for r in _lines(TOOLS):
+        site, text = str(r.get("visitURL") or ""), tidy(r.get("description"))
+        if site.startswith("https://") and len(text) > 20:
+            price = {"free": "free", "freemium": "freemium", "free trial": "freemium", "paid": "paid"}.get(str(r.get("pricingModel") or "").lower())
+            yield 50 + 10 * (r.get("editorScore") or 0), ("tools", "tooldirectory", 0, tidy(r["name"], 90), r["url"].rpartition("/")[2], site.split("/")[2].removeprefix("www."), text, (site, None, None, price))
+
+
+def github(known: Known) -> Iterator[tuple[float, Out]]:
+    copied = Copies()
+    for full, about, topics, stars, licence in rows(f"SELECT full_name, left(description, 600), topics, stars, license FROM '{GITHUB}' WHERE length(description) >= 20 ORDER BY stars DESC"):
+        owner, _, name = str(full).partition("/")
+        kind = shelving.shelf(name, about, topics)
+        if kind and not ecosystem.generated(owner, stars or 0) and not copied(about) and known.mark(kind, "github-index", full, name, f"https://github.com/{full}"):
+            yield stars or 0, (kind, "github-index", stars or 0, name, full, owner, tidy(about), (None, f"https://github.com/{full}", tidy(licence, 40) or None, None))
 
 
 def _ask(url: str) -> dict:
@@ -269,6 +352,18 @@ def _projects(read: set[str]) -> Iterator[dict]:
             yield from some
 
 
+class Copies:
+    """The same text under many accounts is copying. Two of them stay, the best known, because those come first."""
+
+    def __init__(self) -> None:
+        self.seen: Counter[int] = Counter()
+
+    def __call__(self, text: str) -> bool:
+        code = hash(re.sub(r"\W+", " ", text.lower())[:120])
+        self.seen[code] += 1
+        return self.seen[code] > 2
+
+
 def projects(known: Known) -> Iterator[tuple[float, Out]]:
     kept, every = Path("projects.jsonl.gz"), []
     if kept.exists():  # read a few days ago: there is no need to ask for all of it again
@@ -283,8 +378,9 @@ def projects(known: Known) -> Iterator[tuple[float, Out]]:
     with gzip.open(kept, "wt", encoding="utf-8") as out:
         out.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in every)
     log("projects read", len(every))
-    for r in every:
-        if "word" in r:
+    copied = Copies()
+    for r in sorted((r for r in every if "word" not in r), key=lambda r: -max(r["count"], r.get("rank", 0))):
+        if ecosystem.generated(str(r["publisher"] or ""), r["count"]) or copied(r["summary"]):
             continue
         if known.mark(r["kind"], r["source"], r["id"], r["name"], r["repo"]):
             yield max(r["count"], r.get("rank", 0)), row_of(r)
@@ -310,7 +406,7 @@ def lately(file: Path, known: Known) -> tuple[list[tuple[float, Out]], str]:
 
 def remember(known: Known, row: Out) -> None:
     kind, source, _, name, ref, _, _, more = row
-    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else ""
+    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else repository(more[1]) if source == "hostedmcp" else ""
     known.mark(kind, "mcp-registry" if source == "mcptoplist" else source, ref, name, f"https://github.com/{repo}" if repo else None)
 
 
@@ -326,11 +422,11 @@ def main(export: Path, target: Path) -> None:
         if row[1] != archive.OWN:
             found[row[0]].append((rank, row))
     log("found lately", len(late), folded)
-    for part in (servers, hub, plugins, projects, skills):
+    for part in (hosted, servers, hub, plugins, projects, github, directories, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))
-            if part is not projects:
+            if part not in (projects, github):
                 remember(known, row)
             n += 1
         log(part.__name__, n)

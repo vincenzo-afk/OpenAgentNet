@@ -39,8 +39,8 @@ MORE = {
     "browsers": "ai-scraper browser-mcp chrome-devtools-mcp ai-web-scraper browser-agents web-agents computer-use-agent browserbase firecrawl "
         "crawl4ai desktop-automation",
     "harness": "agent-infrastructure ralph-loop claude-code-hooks claude-hooks microvm firecracker e2b agentic-coding agent-tools subagents",
-    "orchestration": "agent-coordination agent-collaboration agent-workflow agent-protocol multiagent multi-agent-system crewai autogen swarm- "
-        "intelligence llm-agents",
+    "orchestration": "agent-coordination agent-collaboration agent-workflow agent-protocol multiagent multi-agent-system crewai autogen "
+        "swarm-intelligence llm-agents",
     "ui": "ai-ui chat-application llm-chat ai-chatbot chat-widget",
     "skill-packaging": "cursorrules",
     "memory": "ai-agent-memory context-management context-window agent-context knowledge-graphs temporal-knowledge-graph",
@@ -53,8 +53,8 @@ MORE = {
     "providers": "free-llm free-llm-api bedrock vertex-ai amazon-bedrock groq-api together-ai litellm-proxy",
     "vector-databases": "ann-search vector-index vectordb opensearch vespa sqlite-vec",
     "frameworks": "agent-sdk openai-agents langchain4j spring-ai langchain-python langchain-js agno google-adk",
-    "voice": "tts-engine asr-model voicebot voice-chat voice-recognition kokoro piper-tts vosk coqui-tts livekit audio-generation speaker- "
-        "recognition speaker-verification voice-activity-detection",
+    "voice": "tts-engine asr-model voicebot voice-chat voice-recognition kokoro piper-tts vosk coqui-tts livekit audio-generation "
+        "speaker-recognition speaker-verification voice-activity-detection",
     "local-inference": "llm-local local-llms offline-ai private-ai localai ollama-python llm-server openvino tflite webllm inference-engine",
     "rag": "rag-pipeline rag-system knowledge-base question-answering document-ai information-retrieval pdf-chat",
     "tooling": "finetuning-llms fine-tuning-llm model-compression knowledge-distillation automl hyperparameter-optimization experiment-tracking "
@@ -65,6 +65,13 @@ MORE = {
 # Homework and copies: thousands of them, and nobody looks for one.
 _EMPTY = re.compile(r"^(my |a |the )?(first|test|testing|demo|hello world|homework|assignment|practice|untitled|todo|tbd|coming soon|fork of|mirror of|"
                     r"created with|this is my|repository for my)\b", re.I)
+
+# Accounts with a generated name (two random words and a number) copy popular AI projects, often to spread malware.
+_GENERATED = re.compile(r"^[A-Za-z]{3,}-[a-z]{4,}\d{2,4}$")
+
+
+def generated(owner: str, stars: int) -> bool:
+    return stars < 25 and bool(_GENERATED.match(owner))
 
 
 def words(category: str) -> list[str]:
@@ -112,7 +119,7 @@ def repository(x: Row, category: str) -> Row | None:
     if x.get("fork") or x.get("archived") or x.get("private") or x.get("status") or "/" not in full or not url.startswith("https://"):
         return None
     owner, _, name = full.rpartition("/")
-    if not _belongs(category, name, text, tags):
+    if generated(owner, int(x.get("stargazers_count") or 0)) or not _belongs(category, name, text, tags):
         return None
     host = re.sub(r"^www\.", "", url.split("/")[2]).split(".")[0]
     return {"kind": category, "source": SOURCE, "id": f"{host}/{full}", "name": name, "publisher": owner, "summary": text, "site": url, "repo": url,

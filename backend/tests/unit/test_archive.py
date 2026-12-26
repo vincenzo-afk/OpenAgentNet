@@ -67,6 +67,19 @@ def test_plugins_link_to_their_own_repository_or_their_marketplace(tmp_path, mon
     assert tidy["repo_url"] == "https://github.com/o/market" and "#" not in tidy["website_url"]
 
 
+def test_collections_with_pages_of_their_own_link_to_both(tmp_path, monkeypatch):
+    archive.write(tmp_path / "c.db", [
+        ("agents", "allagents", 0, "Finder", "finder", "finder.dev", "Finds an office near you.", ("https://finder.dev/", None, None, "usage-based")),
+        ("rag", "github-index", 40, "pocket", "ann/pocket", "ann", "Retrieval in one file.", (None, "https://github.com/ann/pocket", "mit", None)),
+        ("tools", "tooldirectory", 0, "Scribe", "scribe", "scribe.ai", "Writes your notes.", ("https://scribe.ai/", None, None, "paid"))], {})
+    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "c.db"))
+    archive.reset()
+    agent, repo, tool = (archive.page(k, "", 0, 1)[1][0] for k in ("agents", "rag", "tools"))
+    assert (agent["website_url"], agent["source_url"], agent["pricing"]) == ("https://finder.dev/", "https://allagents.app/agent/finder", "usage-based")
+    assert repo["website_url"] == repo["source_url"] == "https://github.com/ann/pocket" and (repo["attributes"], repo["pricing"]) == ({"github_stars": 40}, "free")
+    assert (tool["source_url"], tool["pricing"], tool["repo_url"]) == ("https://tooldirectory.ai/tools/scribe", "paid", None)
+
+
 def test_the_local_api_leaves_out_what_it_holds(small):
     archive.leave_out_own()
     assert archive.counts() == {"mcp-servers": 2, "skills": 40, "tools": 1} and archive.page("agents", "", 0, 5) == (0, [])
@@ -83,6 +96,6 @@ def test_the_built_archive_is_whole(monkeypatch):
     monkeypatch.setenv("OAN_ARCHIVE", os.environ["OAN_BUILT_ARCHIVE"])
     archive.reset()
     n = archive.counts()
-    assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 50_000 and n["datasets"] > 30_000 and n["plugins"] > 30_000
-    assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 900_000_000
+    assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 300_000 and n["datasets"] > 150_000 and n["research"] > 10_000 and n["plugins"] > 30_000
+    assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 1_500_000_000
     assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24

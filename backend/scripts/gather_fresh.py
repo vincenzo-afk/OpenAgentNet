@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.catalogue import archive, ecosystem, live, service  # noqa: E402
+from app.catalogue import archive, ecosystem, live, service, shelving  # noqa: E402
 from app.catalogue.connectors import USER_AGENT  # noqa: E402
 
 KEEP_DAYS = 45  # an entry the weekly archive has taken over stays this long, for sites that still have an older archive
@@ -59,6 +59,8 @@ def slim(record: dict[str, Any]) -> dict[str, Any] | None:
     except (ValueError, TypeError):
         return None
     site = r.get("website_url") or r.get("docs_url") or r.get("source_url") or r.get("repo_url")
+    if ecosystem.generated(str(r.get("publisher") or ""), int(r.get("popularity") or 0)):
+        return None
     if not site or r["resource_type"] not in archive.KINDS or len(str(r.get("summary") or "")) < 15:
         return None
     return {"kind": r["resource_type"], "name": r["name"], "publisher": r.get("publisher"), "summary": archive.tidy(r["summary"], 220), "site": site, "repo": r.get("repo_url"),
@@ -67,7 +69,7 @@ def slim(record: dict[str, Any]) -> dict[str, Any] | None:
 
 async def newest_projects(client: httpx.AsyncClient, places: dict[str, str], save: Any, until: float, start: str) -> int:
     """New repositories of every word, since the last time it was asked. The one that waited longest goes first."""
-    jobs = [("repositories", category, word) for category, word in ecosystem.places()]
+    jobs = [("repositories", category, word) for category, word in (*ecosystem.places(), *shelving.topics())]
     at = lambda job: json.loads(places.get(f"new:{job[0]}:{job[2]}") or f'[0, "{start}"]')  # noqa: E731
     todo, found = iter(sorted(jobs, key=lambda job: at(job)[0])), 0
     # Three at a time and at most 1,500 a run keep far away from the 5,000 an hour that are allowed.
