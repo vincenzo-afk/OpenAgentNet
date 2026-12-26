@@ -31,7 +31,9 @@ from __future__ import annotations
 import gzip
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 from array import array
@@ -59,9 +61,8 @@ AGENTS = "https://huggingface.co/datasets/allagents/agent-directory/resolve/main
 TOOLS = "https://huggingface.co/datasets/ToolDirectory/ai-tools-and-ai-graveyard/resolve/main/data/ai-tools.json"
 MILLIONS = """SELECT owner_slug, repo_slug, github_url, name, substr(json_extract(metadata_json, '$.description'), 1, 400),
                   CAST(json_extract(metadata_json, '$.stars') AS INTEGER) FROM skills WHERE json_valid(metadata_json)"""
-ARXIV = "hf://datasets/labofsahil/arXiv-metadata-Dataset/arxiv-metadata.json"  # copied from arXiv's own file every week
-ARXIV_OLDER = "hf://datasets/librarian-bots/arxiv-metadata-snapshot/data/*.parquet"
-PAPERS = "hf://datasets/pwc-archive/papers-with-abstracts/data/*.parquet"
+ARXIV = "https://huggingface.co/datasets/labofsahil/arXiv-metadata-Dataset/resolve/main/arxiv-metadata.json"  # copied from arXiv's own file every week
+PAPERS = [f"https://huggingface.co/datasets/pwc-archive/papers-with-abstracts/resolve/main/data/train-0000{i}-of-00004.parquet" for i in range(4)]
 PAPER_CODE = "hf://datasets/pwc-archive/links-between-paper-and-code/data/*.parquet"
 DAILY = "hf://datasets/hysts-bot-data/daily-papers"
 INDEX = "https://aipluginindex.com/data/listings.json"
@@ -84,6 +85,17 @@ def rows(query: str) -> Iterator[tuple]:
     cursor = db.cursor().execute(query)
     while part := cursor.fetchmany(20_000):
         yield from part
+
+
+def whole(url: str) -> str:
+    """Fetch a large file with one request and say where it lies. Read piece by piece, some thousand requests, Hugging Face stops answering."""
+    target = Path(tempfile.gettempdir()) / url.rpartition("/")[2]
+    for turn in range(6):  # goes on where a broken transfer stopped
+        if subprocess.run(["curl", "-fsSL", "-C", "-", "--retry", "5", "-A", "OpenAgentNet-catalogue", "-o", str(target), url], check=False).returncode == 0:  # noqa: S603, S607 - fixed addresses
+            log("fetched", target.name, target.stat().st_size // 10**6, "MB")
+            return target.as_posix()
+        time.sleep(30 * (turn + 1))
+    raise RuntimeError(f"{url} cannot be fetched")
 
 
 def repository(url: object) -> str:
@@ -412,17 +424,11 @@ def papers(known: Known) -> Iterator[tuple[float, Out]]:
             code[paper] = (repo, code.get(paper, ("", 1))[1])
     log("papers with code", len(code), "liked", len(liked))
 
-    def arxiv() -> Iterator[tuple]:
-        fields = "id, title, left(abstract, 500), authors, license"
-        try:
-            yield from rows(f"SELECT {fields} FROM read_json('{ARXIV}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', abstract: 'VARCHAR', authors: 'VARCHAR', "
-                            f"license: 'VARCHAR', categories: 'VARCHAR'}}) WHERE regexp_matches(categories, '{ABOUT_AI}')")
-        except duckdb.Error as exc:
-            log("arXiv's newest file cannot be read, so the older copy is", str(exc)[:200])
-            yield from rows(f"SELECT {fields} FROM '{ARXIV_OLDER}' WHERE regexp_matches(categories, '{ABOUT_AI}')")
-
     seen: set[str] = set()
-    for ref, title, about, authors, licence in arxiv():
+    file = whole(ARXIV)
+    for ref, title, about, authors, licence in rows(
+            f"SELECT id, title, left(abstract, 500), authors, license FROM read_json('{file}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', "
+            f"abstract: 'VARCHAR', authors: 'VARCHAR', license: 'VARCHAR', categories: 'VARCHAR'}}) WHERE regexp_matches(categories, '{ABOUT_AI}')"):
         if ref in seen or not tidy(title):
             continue
         seen.add(ref)
@@ -432,9 +438,11 @@ def papers(known: Known) -> Iterator[tuple[float, Out]]:
         yield (12 * liked.get(ref, 0) + 12 * min(copies, 200) + month,
                ("research", "arxiv", liked.get(ref, 0), tidy(_plain(title), 200), ref, _maker(authors), tidy(_plain(about), 200),
                 (None, repo or None, f"CC {'0' if cc[1] == 'zero' else cc[1].upper()} {cc[2]}" if cc else None, "free")))
+    Path(file).unlink()
     log("arXiv done", len(seen))
+    parts = [whole(p) for p in PAPERS]
     titles: set[str] = set()
-    for ref, title, about, authors, site in rows(f"SELECT paper_url, title, left(abstract, 500), authors, url_abs FROM '{PAPERS}' WHERE arxiv_id IS NULL AND len(tasks) > 0"):
+    for ref, title, about, authors, site in rows(f"SELECT paper_url, title, left(abstract, 500), authors, url_abs FROM read_parquet({parts}) WHERE arxiv_id IS NULL AND len(tasks) > 0"):
         name, text = tidy(_plain(title), 200), tidy(_plain(about), 200)
         if len(name) > 8 and len(text) > 40 and str(site).startswith("https://") and name.lower() not in titles:
             titles.add(name.lower())
