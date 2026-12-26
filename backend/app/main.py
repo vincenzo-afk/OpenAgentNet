@@ -74,7 +74,7 @@ app.add_middleware(
     # Callers send tokens in headers; no cookie is ever used, so browsers need not attach any.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Account-Token", "X-Edit-Token", "X-Profile-Key", "X-Request-ID"],
+    allow_headers=["Authorization", "Content-Type", "X-Clerk-Token", "X-Edit-Token", "X-Request-ID"],
 )
 
 # Payload size enforcement (must be added after CORS)

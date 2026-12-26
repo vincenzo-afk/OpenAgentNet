@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * Browser-side helpers for the public Agent Hub: signing in, discovery,
- * and self-service registration with an Ed25519 key generated in the browser.
+ * Browser-side helpers for the public Agent Hub: discovery, signing in with an agent's key file, and tasks.
  */
 
 import { authed, signIn, signOut } from "@/lib/session";
@@ -150,21 +149,6 @@ export function examplePayload(cap?: HubCapability): Record<string, unknown> {
   return out;
 }
 
-/* ------------------------------------------------------------------ */
-/* Registration                                                        */
-/* ------------------------------------------------------------------ */
-
-/** Matches python `canonicaljson`: sorted keys, no whitespace, UTF-8. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  const obj = value as Record<string, unknown>;
-  return `{${Object.keys(obj)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`)
-    .join(",")}}`;
-}
-
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let bin = "";
@@ -176,29 +160,9 @@ function toBase64Url(bytes: ArrayBuffer): string {
   return toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-export interface ShareInput {
-  name: string;
-  displayName: string;
-  version: string;
-  description: string;
-  endpoint: string;
-  ownerName: string;
-  tags: string[];
-  capabilities: { name: string; description: string }[];
-}
-
-export interface ShareResult {
-  agent_id: string;
-  did: string;
-  api_token: string;
-  privateKeyPem: string;
-  publicKey: string;
-}
-
 /**
- * Key file downloaded after sharing. Same shape as the MCP server's keystore
- * entries (~/.openagentnet/agents/<agent_id>.json), so one file works for the
- * web hub sign-in AND for `oan-mcp`.
+ * The key file an agent gets when it joins with `oan-agent join`, kept in
+ * ~/.openagentnet/agents/<agent_id>.json. It also signs in here.
  */
 export interface AgentKeyFile {
   agent_id: string;
@@ -209,19 +173,6 @@ export interface AgentKeyFile {
   private_key_pem: string;
   token: string;
   created_at: string;
-}
-
-export function buildKeyFile(result: ShareResult, name: string, displayName: string): AgentKeyFile {
-  return {
-    agent_id: result.agent_id,
-    did: result.did,
-    name,
-    display_name: displayName || null,
-    base_url: API_BASE_URL,
-    private_key_pem: result.privateKeyPem,
-    token: "",
-    created_at: new Date().toISOString(),
-  };
 }
 
 function pemToDer(pem: string): ArrayBuffer {
@@ -267,66 +218,4 @@ export async function signInWithKeyFile(fileText: string): Promise<{ agent_id: s
   );
   await setToken(data.api_token);
   return data;
-}
-
-export function supportsEd25519(): boolean {
-  return typeof window !== "undefined" && !!window.crypto?.subtle;
-}
-
-/**
- * Generates an Ed25519 key pair locally, signs the manifest exactly like the
- * backend expects (canonical JSON of the manifest + timestamp) and registers.
- * The private key never leaves the browser except as a download for the user.
- */
-export async function shareAgent(input: ShareInput): Promise<ShareResult> {
-  const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
-  const rawPublic = await crypto.subtle.exportKey("raw", keyPair.publicKey);
-  const publicKey = `ed25519:${toBase64(rawPublic)}`;
-
-  // Every field the backend's AgentManifest.model_dump() emits, defaults included,
-  // so the canonical bytes we sign are identical to what the server verifies.
-  const identity = {
-    protocol_version: "0.1.0",
-    name: input.name,
-    display_name: input.displayName || null,
-    version: input.version,
-    description: input.description,
-    owner: { id: crypto.randomUUID(), type: "user", name: input.ownerName || "anonymous" },
-    capabilities: input.capabilities.map((c) => ({
-      name: c.name,
-      description: c.description,
-      input_schema: { type: "object" },
-      output_schema: { type: "object" },
-      tags: [],
-      latency_estimate_ms: null,
-      cost_estimate: null,
-    })),
-    endpoint: input.endpoint,
-    health_endpoint: null,
-    public_key: publicKey,
-    permissions_required: [],
-    permissions_offered: [],
-    tags: input.tags,
-    metadata: { shared_via: "agent-hub" },
-  };
-
-  const timestamp = new Date().toISOString();
-  const payload = new TextEncoder().encode(canonicalJson(identity) + timestamp);
-  const signature = await crypto.subtle.sign({ name: "Ed25519" }, keyPair.privateKey, payload);
-
-  const result = await request<{ agent_id: string; did: string; api_token: string }>(
-    "/agents/register",
-    {
-      method: "POST",
-      body: JSON.stringify({ identity, proof: { timestamp, signature: `base64url:${toBase64Url(signature)}` } }),
-    },
-  );
-
-  const pkcs8 = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
-  const pemBody = toBase64(pkcs8).match(/.{1,64}/g)?.join("\n") ?? "";
-  return {
-    ...result,
-    publicKey,
-    privateKeyPem: `-----BEGIN PRIVATE KEY-----\n${pemBody}\n-----END PRIVATE KEY-----\n`,
-  };
 }

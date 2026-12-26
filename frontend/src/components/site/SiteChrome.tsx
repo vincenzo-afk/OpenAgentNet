@@ -45,7 +45,7 @@ const MORE: { title: string; links: [string, string, string][] }[] = [
   {
     title: "Network",
     links: [
-      ["/share", "Publish", "Show what you made"],
+      ["/share", "Publish", "Add a link to what you made"],
       ["/security/overview", "Security", "Who may reach your agents"],
       ["/hub", "Agents", "Send one a task and see"],
       ["/connect", "Connect", "Use all this from your AI app"],
@@ -115,7 +115,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/chat", "Messages"],
       ["/saved", "Saved"],
       ["/profile", "Profile"],
-      ["/account", "Email"],
+      ["/account", "Account"],
     ],
   },
   {
@@ -248,7 +248,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
           ))}
           <More path={path} />
           <Signs />
-          <Link href="/following" className={`s-you ${YOU.some((p) => path.startsWith(p)) ? "is-active" : ""}`} aria-label="Your pages" title="Following, saved and profile">
+          <Link href="/following" className={`s-you ${YOU.some((p) => path.startsWith(p)) ? "is-active" : ""}`} aria-label="Your pages" title="Following, saved, profile and account">
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <circle cx="10" cy="6.75" r="3.5" />
               <path d="M3.25 17.25c.6-3.6 3.3-5.25 6.75-5.25s6.15 1.65 6.75 5.25" strokeLinecap="round" />

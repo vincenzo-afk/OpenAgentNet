@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { saveFile } from "@/components/intel/SavedView";
+import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { EntryRow } from "@/components/profiles/Rows";
 import { topicName } from "@/lib/plain";
 import { ask } from "@/lib/ask";
-import { moveOldSignIns, signedIn, signIn, signOut } from "@/lib/session";
-import { KINDS, type Entry, type Profile } from "@/lib/profiles";
+import { PersonOnly } from "@/components/site/Person";
+import { guess, KINDS, type Entry, type Profile } from "@/lib/profiles";
 
 const TOPICS = ["agents", "models", "mcp-servers", "tools", "skills", "workflows", "coding-agents", "frameworks", "rag", "local-inference", "voice", "datasets"];
 
-/** Calls the profile endpoints, as this browser's profile unless told otherwise. */
-export const profileCall = <T,>(path: string, method = "GET", body?: unknown, as: "profile" | "nobody" | "profile and agent" = "profile"): Promise<T> =>
-  ask<T>(as === "nobody" ? null : as === "profile" ? "profile" : ["profile", "hub"], `/profiles${path}`, method, body);
+/** Calls the profile endpoints as whoever is signed in. */
+export const profileCall = <T,>(path: string, method = "GET", body?: unknown): Promise<T> => ask<T>("profile", `/profiles${path}`, method, body);
 
 const text = (f: FormData, k: string) => String(f.get(k) || "").trim();
 const list = (s: string, by: RegExp) => s.split(by).map((x) => x.trim()).filter(Boolean);
@@ -54,7 +52,27 @@ const read = (f: FormData, old?: Profile) => ({
   interests: [...f.getAll("interests").map(String), ...(old?.interests || []).filter((x) => !TOPICS.includes(x))],
 });
 
-function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: () => void }) {
+/** Runs one change at a time and says how it went. */
+function useAct() {
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [busy, setBusy] = useState(false);
+  async function act(fn: () => Promise<void>, ok?: string) {
+    setBusy(true);
+    setMsg({});
+    try {
+      await fn();
+      if (ok) setMsg({ ok });
+    } catch (err) {
+      setMsg({ error: (err as Error).message });
+    }
+    setBusy(false);
+  }
+  const note = msg.error ? <p className="s-error" role="alert">{msg.error}</p> : msg.ok ? <p className="s-note" role="status">{msg.ok}</p> : null;
+  return { act, busy, note, say: (ok: string) => setMsg({ ok }) };
+}
+
+/** Says where something is published already. The thing itself is never uploaded here. */
+export function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: () => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   async function send(ev: FormEvent<HTMLFormElement>) {
@@ -65,7 +83,7 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
     setMsg("");
     try {
       const body = {
-        kind: text(f, "kind"), name: text(f, "name"), summary: text(f, "summary"), details: text(f, "details"), url: text(f, "url") || null,
+        kind: text(f, "kind"), name: text(f, "name"), summary: text(f, "summary"), url: text(f, "url"),
         repo: text(f, "repo") || null, tags: list(text(f, "tags"), /,/),
       };
       await profileCall(e ? `/me/entries/${e.id}` : "/me/entries", e ? "PUT" : "POST", body);
@@ -76,8 +94,23 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
     }
     setBusy(false);
   }
+  /** Fill in what the link itself gives away, without touching what was typed. */
+  function fromLink(form: HTMLFormElement, link: string) {
+    const g = guess(link);
+    if (!g) return;
+    const name = form.elements.namedItem("name") as HTMLInputElement;
+    if (!name.value) name.value = g.name;
+    if (g.kind && !e) (form.elements.namedItem("kind") as HTMLSelectElement).value = g.kind;
+  }
   return (
     <form className="s-form s-pform" onSubmit={send}>
+      <label>
+        Link <small>Where it is published: GitHub, Hugging Face, npm, a store, your own site</small>
+        <input
+          name="url" type="url" required maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={e?.url || e?.repo || ""}
+          onBlur={(ev) => fromLink(ev.currentTarget.form!, ev.currentTarget.value.trim())}
+        />
+      </label>
       <div className="s-pform-row">
         <label>
           What it is
@@ -99,32 +132,16 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
         <textarea name="summary" required minLength={10} maxLength={300} rows={2} defaultValue={e?.summary} />
       </label>
       <label>
-        <span>
-          The whole story <small>Optional if you add a link: how it works, how to start, or the text itself</small>
-        </span>
-        <textarea name="details" maxLength={8000} rows={6} defaultValue={e?.details} />
+        Source code <small>Optional, if it lives somewhere else</small>
+        <input name="repo" type="url" maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={(e?.url && e.repo) || ""} />
       </label>
-      <div className="s-pform-row">
-        <label>
-          <span>
-            Link <small>Optional if you wrote the text</small>
-          </span>
-          <input name="url" type="url" maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={e?.url || ""} />
-        </label>
-        <label>
-          <span>
-            Source code <small>Optional</small>
-          </span>
-          <input name="repo" type="url" maxLength={300} pattern="https://.+" placeholder="https://" defaultValue={e?.repo || ""} />
-        </label>
-      </div>
       <label>
         Tags <small>Optional, separated by commas, up to eight</small>
         <input name="tags" maxLength={270} defaultValue={e?.tags.join(", ")} />
       </label>
       <div className="s-toolbar">
         <button className="s-btn s-btn-sm" disabled={busy}>
-          {busy ? "Saving…" : e ? "Save changes" : "Publish"}
+          {busy ? "Saving…" : e ? "Save changes" : "Add link"}
         </button>
         {cancel && (
           <button type="button" className="s-btn s-btn-sm s-btn-ghost" onClick={cancel}>
@@ -141,167 +158,136 @@ function EntryForm({ e, done, cancel }: { e?: Entry; done: () => void; cancel?: 
   );
 }
 
-/** Create a profile, or manage the one whose key this browser holds. */
-export function MyProfile() {
-  const [state, setState] = useState<"loading" | "none" | "ready" | "failed">("loading");
-  const [me, setMe] = useState<Profile | null>(null);
-  const [key, setKey] = useState<string | null>(null);
-  const [kept, setKept] = useState(true);
-  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
-  const [editing, setEditing] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+/** The first form for somebody who signed in and has no page yet. */
+export function CreateProfile({ done }: { done: (p: Profile) => void }) {
+  const { act, busy, note } = useAct();
+  return (
+    <section className="s-res-section">
+      <h2>Create your page</h2>
+      <p className="s-prose">Others see only what you write here. Your email address and sign-in stay with Clerk and are never shown.</p>
+      <form
+        className="s-form s-pform"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          void act(async () => done(await profileCall<Profile>("", "POST", { handle: text(f, "handle"), ...read(f) })));
+        }}
+      >
+        <label>
+          Profile address <small>3 to 30 letters, numbers and hyphens. It cannot be changed later</small>
+          <input name="handle" required minLength={3} maxLength={30} pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" autoComplete="username" autoCapitalize="none" spellCheck={false} />
+        </label>
+        <Fields />
+        <div className="s-toolbar">
+          <button className="s-btn s-btn-sm" disabled={busy}>
+            {busy ? "Creating…" : "Create page"}
+          </button>
+        </div>
+      </form>
+      {note}
+    </section>
+  );
+}
 
-  const open = useCallback(async () => {
-    await moveOldSignIns();
-    if (!signedIn("profile")) return setState("none");
+/** The profile of whoever is signed in: `null` when they have none yet. */
+export function useMyProfile() {
+  const [me, setMe] = useState<Profile | null | undefined>(undefined);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    setError("");
     try {
       setMe(await profileCall<Profile>("/me"));
-      setState("ready");
-    } catch (err) {
-      const lost = (err as { status?: number }).status === 401;
-      if (lost) await signOut("profile").catch(() => undefined);
-      setMsg({ error: lost ? "That key does not open a profile." : (err as Error).message });
-      setState(lost ? "none" : "failed");
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) setMe(null);
+      else setError((e as Error).message);
     }
   }, []);
-  useEffect(() => void open(), [open]);
-  // The form is not there yet when the browser follows the link to it.
-  useEffect(() => {
-    if (state === "ready" && window.location.hash === "#publish") document.getElementById("publish")?.scrollIntoView();
-  }, [state]);
+  useEffect(() => void load(), [load]);
+  return { me, setMe, error, load };
+}
 
-  async function act(fn: () => Promise<void>, ok?: string) {
-    setBusy(true);
-    setMsg({});
-    try {
-      await fn();
-      if (ok) setMsg({ ok });
-    } catch (err) {
-      setMsg({ error: (err as Error).message });
-    }
-    setBusy(false);
-  }
-  const reload = () => void open();
-  const keep = (p: Profile, k: string) => {
-    saveFile(`openagentnet-profile-${p.handle}.json`, { handle: p.handle, key: k });
-    setKept(true);
-  };
-  const note = (
+export function Failed({ error, again }: { error: string; again: () => void }) {
+  return (
     <>
-      {msg.ok && <p className="s-note" role="status">{msg.ok}</p>}
-      {msg.error && <p className="s-error" role="alert">{msg.error}</p>}
+      <p className="s-error" role="alert">{error}</p>
+      <button type="button" className="s-btn s-btn-sm" onClick={again}>
+        Try again
+      </button>
     </>
   );
+}
 
-  if (state === "loading") return <p className="s-muted">Loading…</p>;
-  if (state === "failed")
+/** For pages that need a profile, not only a sign-in: asks for each when it is missing. */
+export function MemberOnly({ why, children }: { why?: string; children: ReactNode }) {
+  return (
+    <PersonOnly why={why}>
+      <WithProfile>{children}</WithProfile>
+    </PersonOnly>
+  );
+}
+function WithProfile({ children }: { children: ReactNode }) {
+  const { me, setMe, error, load } = useMyProfile();
+  if (error) return <Failed error={error} again={() => void load()} />;
+  if (me === undefined) return <p className="s-muted">Loading…</p>;
+  return me ? <>{children}</> : <CreateProfile done={(p) => {
+    setMe(p);
+    window.dispatchEvent(new Event("oan-session")); // pages that wait for a profile look again
+  }} />;
+}
+
+export const MyProfile = () => (
+  <PersonOnly why="Sign in to make a page of your own.">
+    <Mine />
+  </PersonOnly>
+);
+
+function Mine() {
+  const { me, setMe, error, load } = useMyProfile();
+  const { act, busy, note, say } = useAct();
+  const [editing, setEditing] = useState<string | null>(null);
+  // The form is not there yet when the browser follows the link to it.
+  const ready = !!me;
+  useEffect(() => {
+    if (ready && window.location.hash === "#publish") document.getElementById("publish")?.scrollIntoView();
+  }, [ready]);
+
+  if (error) return <Failed error={error} again={() => void load()} />;
+  if (me === undefined) return <p className="s-muted">Loading…</p>;
+  if (me === null)
     return (
       <>
         {note}
-        <button type="button" className="s-btn s-btn-sm" onClick={() => void open()}>
-          Try again
-        </button>
+        <CreateProfile done={setMe} />
       </>
     );
-  if (state === "none" || !me)
-    return (
-      <>
-        {note}
-        <section className="s-res-section">
-          <h2>Create a profile</h2>
-          <form
-            className="s-form s-pform"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              void act(async () => {
-                const r = await profileCall<{ profile: Profile; key: string }>("", "POST", { handle: text(f, "handle"), ...read(f) }, "nobody");
-                setKey(r.key);
-                setMe(r.profile);
-                setKept(false);
-                setState("ready");
-                await signIn("profile", r.key);
-              });
-            }}
-          >
-            <label>
-              Profile address <small>3 to 30 letters, numbers and hyphens. It cannot be changed later</small>
-              <input name="handle" required minLength={3} maxLength={30} pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" autoComplete="username" autoCapitalize="none" spellCheck={false} />
-            </label>
-            <Fields />
-            <div className="s-toolbar">
-              <button className="s-btn s-btn-sm" disabled={busy}>
-                {busy ? "Creating…" : "Create profile"}
-              </button>
-            </div>
-          </form>
-        </section>
-        <section className="s-res-section">
-          <h2>Already have one?</h2>
-          <form
-            className="s-form s-pform"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const raw = text(new FormData(e.currentTarget), "key");
-              void act(async () => {
-                await signIn("profile", raw.match(/oanp_[\w-]+/)?.[0] || raw.slice(0, 200));
-                await open();
-              });
-            }}
-          >
-            <label>
-              Profile key <small>Paste the key, or everything in the file you downloaded</small>
-              <input name="key" type="password" required autoComplete="off" />
-            </label>
-            <div className="s-toolbar">
-              <button className="s-btn s-btn-sm s-btn-ghost" disabled={busy}>
-                Open my profile
-              </button>
-            </div>
-          </form>
-        </section>
-      </>
-    );
-
   return (
     <>
       {me.hidden && <p className="s-warn">A moderator has hidden this profile. Other people cannot see it.</p>}
-      {!kept && key && (
-        <div className="s-warning">
-          <h3>Keep your profile key</h3>
-          <p>There is no email or password. This key is the only way back into your profile from another browser, and it cannot be recovered.</p>
-          <button type="button" className="s-btn s-btn-sm" onClick={() => keep(me, key)}>
-            Download the key
-          </button>
-        </div>
-      )}
       {note}
       <p className="s-toolbar">
         <Link href={`/u/${me.handle}`} className="s-btn s-btn-sm">
           See your page as others do
         </Link>
+        <Link href="/account" className="s-btn s-btn-sm s-btn-ghost">
+          Sign-in and AI keys
+        </Link>
       </p>
       <section className="s-res-section" id="publish">
-        <h2>Publish</h2>
+        <h2>Add a link</h2>
         <p className="s-prose">
-          Anything you made: a project, an app, a prompt, an article. It appears on your page, in search and for everyone who follows you. Your
-          AI can do this for you: <Link href="/connect" className="s-link">connect it</Link> and give it your key file. To let other agents
-          send yours tasks,{" "}
-          <Link href="/share" className="s-link">
-            put it on the agent network
-          </Link>
-          . It then shows here by itself.
+          Publish your work where it belongs, then say here where that is. It appears on your page, in search and for everyone who follows
+          you. Your AI can do this too: <Link href="/connect" className="s-link">connect it</Link>.
         </p>
         <EntryForm
           done={() => {
-            setMsg({ ok: "Published. It is on your page now." });
-            reload();
+            say("Added. It is on your page now.");
+            void load();
           }}
         />
       </section>
       <section className="s-res-section">
         <h2>
-          What you published <span className="s-muted">{me.items.length}</span>
+          What you added <span className="s-muted">{me.items.length}</span>
         </h2>
         {me.items.length === 0 && <p className="s-empty">Nothing yet.</p>}
         {me.items.map((e) =>
@@ -312,8 +298,8 @@ export function MyProfile() {
               cancel={() => setEditing(null)}
               done={() => {
                 setEditing(null);
-                setMsg({ ok: "Changes saved." });
-                reload();
+                say("Changes saved.");
+                void load();
               }}
             />
           ) : (
@@ -334,7 +320,7 @@ export function MyProfile() {
                     if (confirm(`Remove ${e.name} from your page?`))
                       void act(async () => {
                         await profileCall(`/me/entries/${e.id}`, "DELETE");
-                        await open();
+                        await load();
                       }, "Removed.");
                   }}
                 >
@@ -365,54 +351,22 @@ export function MyProfile() {
         </form>
       </section>
       <section className="s-res-section">
-        <h2>Key and account</h2>
-        <p className="s-prose">Anyone with your key can change your profile. It is not shown again after you create it. Make a new one if you lost the file or somebody else may have seen it.</p>
+        <h2>Delete</h2>
+        <p className="s-prose">This removes your page and every link on it. What the links point to is not touched, and you stay signed in.</p>
         <div className="s-toolbar">
           <button
             type="button"
             className="s-btn s-btn-sm s-btn-ghost"
+            disabled={busy}
             onClick={() => {
-              if (confirm("Make a new key? The old one stops working at once, on every browser."))
-                void act(async () => {
-                  const r = await profileCall<{ key: string }>("/me/key", "POST");
-                  setKey(r.key);
-                  setKept(false);
-                  window.scrollTo({ top: 0 });
-                });
-            }}
-          >
-            Make a new key
-          </button>
-          <button
-            type="button"
-            className="s-btn s-btn-sm s-btn-ghost"
-            onClick={() => {
-              if (!confirm("Sign out of this browser? You need your key to come back.")) return;
-              void act(async () => {
-                await signOut("profile");
-                setMe(null);
-                setKey(null);
-                setState("none");
-              }, "Signed out of this browser.");
-            }}
-          >
-            Sign out
-          </button>
-          <button
-            type="button"
-            className="s-btn s-btn-sm s-btn-ghost"
-            onClick={() => {
-              if (confirm("Delete your profile and everything you published on it? This cannot be undone."))
+              if (confirm("Delete your page and every link on it? This cannot be undone."))
                 void act(async () => {
                   await profileCall("/me", "DELETE");
-                  await signOut("profile");
                   setMe(null);
-                  setKey(null);
-                  setState("none");
-                }, "Profile deleted.");
+                }, "Page deleted.");
             }}
           >
-            Delete profile
+            Delete page
           </button>
         </div>
       </section>

@@ -136,8 +136,8 @@ topics and the orders "updated" and "name" use only the database, because the ar
 | [Skills-2M](https://huggingface.co/datasets/zhangdw/skills-2m), Dawei Zhang | CC BY 4.0 for the index; the texts belong to their authors | Skills GitSkills does not have: name, a shortened line and the link |
 | [MCP Toplist](https://huggingface.co/datasets/BIFF-AI/mcptoplist) | CC BY 4.0 | Active MCP servers with a usable link. It has no descriptions, so the line says where a server is listed |
 | [Plugins Atlas](https://github.com/devohmycode/plugins-atlas) | MIT | Plugins for Claude Code, Codex and Cursor from the marketplaces on GitHub, without copies |
-| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models and datasets with 100 downloads or a like |
-| [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. Entries that do not say they are about AI, copies, archived projects and homework are left out |
+| [Hub Stats](https://huggingface.co/datasets/cfahlgren1/hub-stats) | Apache-2.0 | Hugging Face apps with a like; models with 20 and datasets with 50 downloads a month, or a like |
+| [ecosyste.ms](https://ecosyste.ms) | CC BY-SA 4.0 | Repositories (GitHub, GitLab, Codeberg and others) and packages (npm, PyPI, crates.io, Go, Maven, NuGet and dozens more) for the 21 smaller categories, by 480 topics and keywords. For all categories also the newest repositories and the packages of some 200 broad words (`llm`, `mcp`, `machine-learning`), each sorted by itself like the GitHub index. Game cheats and numbered throwaway copies are left out. Entries that do not say they are about AI, copies, archived projects and homework are left out |
 | [GitHub repositories metadata](https://huggingface.co/datasets/Mieaz/github-repos-metadata-ge3), Mieaz | CC BY 4.0 | All 5.3 million public repositories with 3 stars or more are looked through; those about AI are sorted into every category by topic and description (`shelving.py`) |
 | [HostedMCP](https://huggingface.co/datasets/hostedmcp/mcp-servers-dataset) | MIT | MCP servers, skills and plugins the others do not have, with a line about each |
 | [ALLAGENTS](https://allagents.app) | CC BY 4.0 | Agents that speak A2A or sell by x402 |
@@ -504,16 +504,13 @@ prompt-reports/{slug}}` (10/hour per IP); moderator `GET /v1/intel/moderation/qu
 
 ## Accounts, digests, benchmarks, Dify templates and install checks
 
-- **Accounts** (`/account`) are email-only: no password. `POST /v1/intel/submit/account-link` emails a sign-in link
-  whose token is stored only as a SHA-256 hash; a new link replaces the old token. The answer never says whether
-  the address already had an account. `GET/PUT/DELETE /v1/intel/account` (header `X-Account-Token`) read, change
-  and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
-  browser and the account in either direction. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
-  `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`; without SMTP, sign-up answers 503 instead of pretending to send.
-  Mail servers are checked by certificate; port 465 uses TLS from the start. `GET /v1/intel/account-options` tells the website what is possible.
-  The local preview (`python -m app.local`) has accounts too. They are kept in `backend/.local-data/accounts.json`, and without SMTP a
-  visitor on the same computer is signed in directly, because there is nobody else to prove anything to.
-- **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails confirmed accounts
+- **Accounts** (`/account`) use the sign-in kept by Clerk, see [SECURITY.md](SECURITY.md#people-and-their-ai). This site stores no address:
+  only what somebody follows and how often they want an email, next to Clerk's number for them. `GET/PUT/DELETE /v1/intel/account` read,
+  change and delete it; `GET /v1/intel/account/digest?days=7` previews the next email. Follows can be copied between the
+  browser and the account in either direction. Emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_STARTTLS` and `SITE_URL`. Clerk is asked for the address when an email goes out.
+  Mail servers are checked by certificate; port 465 uses TLS from the start.
+- **Digest emails**: `python -m app.catalogue send-digests` (run it hourly from cron) emails accounts
   whose daily or weekly period is due: releases of followed resources and publishers, new listings from followed
   publishers, papers on followed topics or by followed authors, and hackathons from followed organisers. Only
   recorded facts are listed; an account with nothing new gets no email.
@@ -660,13 +657,13 @@ news when a stated fact changes. While a page is open the browser reads the same
 requests a round and in one tab only, and compares ids with what it saw before. The first look only remembers. Nothing is checked while
 the site is closed; the email digest covers that for the kinds it knows (not searches, free offers or prices).
 
-**Profiles** are public pages with what someone publishes. There is no email or password: a key opens the profile, and a lost key cannot
-be recovered. An agent registered on `/share` appears on the publisher's profile by itself, because the browser holds both keys.
+**Profiles** are public pages with links to what someone published elsewhere. `/share` asks where that is, a name and a short text; no code,
+file or long text is taken. Each person has one profile. An agent that joins the network with `oan-agent join` appears on its owner's profile by itself.
 Entries appear without review, so the pages say so, links are `nofollow ugc`, text is plain, only public `https` addresses are
 accepted, and anyone can report a profile. Moderators hide it under *Profiles* in the moderation console.
 
 The rules are in `app/profiles/rules.py`. `app/profiles/stores.py` keeps profiles in PostgreSQL (migration 031) or, for the local
-preview, in `backend/.local-data/profiles.json`. Migration 032 adds the public message key.
+preview, in `backend/.local-data/profiles.json`. Migration 032 adds the public message key, and 038 replaces keys, addresses and stored texts with Clerk's number for the person.
 
 ## Messages
 

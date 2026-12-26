@@ -28,6 +28,8 @@ async def test_publish_find_change_and_delete(db):  # noqa: F811
     await store.create({"handle": "zz-ada", "name": "Ada"}, "h1")
     with pytest.raises(Refused, match="taken"):
         await store.create({"handle": "zz-ada", "name": "Other"}, "h2")
+    with pytest.raises(Refused, match="already have"):
+        await store.create({"handle": "zz-two", "name": "Second"}, "h1")
     made = await store.add("zz-ada", ENTRY)
     with pytest.raises(Refused, match="already"):
         await store.add("zz-ada", {**ENTRY, "url": ENTRY["url"] + "/"})
@@ -37,7 +39,7 @@ async def test_publish_find_change_and_delete(db):  # noqa: F811
     assert (await store.change("zz-ada", made["id"], {**ENTRY, "name": "Sorter"}))["name"] == "Sorter"
     people, n = await store.people("zz-ada", 10, 0)
     assert n == 1 and people[0]["entries"] == 1
-    assert (await store.by_key("h1"))["handle"] == "zz-ada"
+    assert (await store.by_clerk("h1"))["handle"] == "zz-ada"
     await store.report("zz-ada", "This is spam")
     assert any(p["handle"] == "zz-ada" for p in await store.reported())
     await store.update("zz-ada", {"hidden": True, "reports": []})

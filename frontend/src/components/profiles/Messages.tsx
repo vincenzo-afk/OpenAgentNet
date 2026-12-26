@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { MemberOnly } from "@/components/profiles/MyProfile";
 import { Loader } from "@/components/site/Loader";
 import * as chat from "@/lib/chat";
 import { ago } from "@/lib/intel";
@@ -28,11 +29,17 @@ export function MessagesView() {
       setMsg("This browser cannot keep private messages. Use a recent browser, not in private mode, over a secure connection.");
       return;
     }
-    refresh().catch(fail);
-    return chat.onChange(() => {
+    const again = () => void refresh().catch(fail);
+    again();
+    window.addEventListener("oan-session", again);
+    const stop = chat.onChange(() => {
       const handle = chat.receivingAs();
       if (handle) chat.peers(handle).then(setPeople, () => undefined);
     });
+    return () => {
+      window.removeEventListener("oan-session", again);
+      stop();
+    };
   }, [refresh]);
 
   const handle = me?.handle;
@@ -61,16 +68,7 @@ export function MessagesView() {
     </p>
   );
   if (me === undefined) return note || <Loader text="Opening your messages" />;
-  if (me === null)
-    return (
-      <div className="s-empty">
-        <h3>You need a profile first</h3>
-        <p>It tells people who is writing. It takes a minute and needs no email.</p>
-        <Link href="/profile" className="s-btn">
-          Create a profile
-        </Link>
-      </div>
-    );
+  if (me === null) return <MemberOnly why="Sign in to write to people here.">{<Loader text="Opening your messages" />}</MemberOnly>;
   if (!on)
     return (
       <>

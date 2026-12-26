@@ -9,6 +9,7 @@ const TABS = [
   ["/chat", "Messages"],
   ["/saved", "Saved"],
   ["/profile", "Profile"],
+  ["/account", "Account"],
 ];
 
 /** Moves between the pages about the visitor. */

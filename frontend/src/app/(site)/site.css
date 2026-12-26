@@ -5578,3 +5578,30 @@ ul.s-tags { list-style: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .s-updated i { animation: none; }
 }
+
+/* Signing in: Clerk draws the form, the page only gives it room. */
+.s-signin-box {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+.s-clerk {
+  max-width: 100%;
+  min-height: 6rem;
+}
+.s-acct .s-acct-notify label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.s-acct .s-acct-notify input {
+  width: auto;
+  flex: none;
+}
+.s-acct .s-ifield {
+  gap: 0.6rem;
+}
+.s-pform textarea {
+  font: inherit;
+  font-weight: 400;
+}

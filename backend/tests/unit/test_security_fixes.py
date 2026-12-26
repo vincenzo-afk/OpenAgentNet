@@ -293,15 +293,15 @@ def test_operator_routes_are_out_of_reach_of_ordinary_agents():
     """Every route that is not public asks for a scope, and operator ones ask for one agents never hold."""
     from fastapi.routing import APIRoute
 
-    public_writes = {"/v1/agents/register", "/v1/auth/refresh", "/v1/auth/token", "/v1/trust/disputes/{dispute_id}/resolve",
+    public_writes = {"/v1/auth/refresh", "/v1/auth/token", "/v1/trust/disputes/{dispute_id}/resolve",
                      "/v1/federation/registries/{registry_id}/sync", "/v1/catalogue/events/click", "/v1/catalogue/submissions",
                      "/v1/catalogue/claims", "/v1/catalogue/claims/{claim_id}/verify",
-                     "/v1/profiles", "/v1/profiles/{handle}/report",
+                     "/v1/profiles/{handle}/report",
                      "/v1/security/check"}  # looks at a text and keeps nothing
     open_writes = set()
 
     def guarded(dependant) -> bool:
-        return any(getattr(d.call, "__name__", "") in ("_check", "get_current_subject", "_me") or guarded(d)
+        return any(getattr(d.call, "__name__", "") in ("_check", "get_current_subject", "signed_in", "owner_of_new") or guarded(d)
                    for d in dependant.dependencies)
 
     def every(routes, prefix=""):
@@ -315,6 +315,6 @@ def test_operator_routes_are_out_of_reach_of_ordinary_agents():
     for prefix, route in every(app.routes):
         if isinstance(route, APIRoute) and route.methods & {"POST", "PUT", "PATCH", "DELETE"} and not guarded(route.dependant):
             path = prefix + route.path
-            if not path.startswith(("/v1/intel/submit/", "/v1/intel/account")):  # tokens of their own, or moderated
+            if not path.startswith("/v1/intel/submit/"):  # tokens of their own, or moderated
                 open_writes.add(path)
     assert open_writes == public_writes

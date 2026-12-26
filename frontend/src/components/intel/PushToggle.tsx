@@ -35,7 +35,7 @@ export function PushToggle({ publicKey }: { publicKey: string | null }) {
     return <p className="s-note">Notifications are blocked for this site in your browser settings.</p>;
 
   const post = (path: string, body: unknown) =>
-    authed("account", `/intel${path}`, { method: "POST", body: JSON.stringify(body) });
+    authed("profile", `/intel${path}`, { method: "POST", body: JSON.stringify(body) });
 
   async function enable() {
     setState("busy");

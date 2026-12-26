@@ -167,7 +167,11 @@ export interface Me {
 export async function whoAmI(): Promise<Me | null> {
   await moveOldSignIns();
   if (!signedIn("profile")) return null;
-  const p = await profileCall<Profile>("/me");
+  const p = await profileCall<Profile>("/me").catch((e: Error & { status?: number }) => {
+    if (e.status === 404 || e.status === 401) return null; // signed in without a profile, or not any more
+    throw e;
+  });
+  if (!p) return null;
   const own = await getOne<Keys>(p.handle, "keys", "me").catch(() => undefined);
   const state = !p.chat_key ? "off" : p.chat_key === own?.publicKey ? "on" : "elsewhere";
   if (state === "on") localStorage.setItem(WHO, p.handle);

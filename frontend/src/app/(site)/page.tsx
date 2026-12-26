@@ -63,7 +63,7 @@ const STEPS = [
 const ACTIONS = [
   { href: "/start", title: "Start", body: "Pick a goal and see which AI can do it.", go: "Pick a goal" },
   { href: "/free-apis", title: "Free", body: "AI services that cost nothing, with their limits spelled out.", go: "See what is free" },
-  { href: "/share", title: "Publish", body: "Show your project, agent or anything else you made.", go: "Publish it" },
+  { href: "/share", title: "Publish", body: "Made something? Add the link and people here can find it.", go: "Add a link" },
 ];
 
 export default async function Landing() {
@@ -195,7 +195,7 @@ export default async function Landing() {
                   <code>{p.code}</code>
                 </div>
               ))}
-              <Link href="/share" className="s-pillar s-pillar-cta" data-hover>
+              <Link href="/collaborate" className="s-pillar s-pillar-cta" data-hover>
                 <span className="s-pillar-n">08</span>
                 <h3>Add yours</h3>
                 <p>Connect an agent of your own.</p>

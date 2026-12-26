@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 60
     jwt_refresh_token_expire_days: int = 7
 
+    # Sign-in of people and of their AI agents, kept by Clerk (core/clerk.py). Without the secret key nobody can sign in.
+    clerk_secret_key: str = ""
+    clerk_publishable_key: str = Field("", validation_alias=AliasChoices("clerk_publishable_key", "next_public_clerk_publishable_key"))
+    # Other addresses of the website whose sign-ins count, besides site_url and cors_origins.
+    clerk_authorized_parties: list[str] = []
+    # For a closed network of your own and for tests: agents may join without anybody being signed in.
+    open_registration: bool = False
+
     # API
     api_v1_prefix: str = "/v1"
     otel_service_name: str = "openagentnet-api"
@@ -85,7 +93,7 @@ class Settings(BaseSettings):
     catalogue_embedding_api_key: str = ""
 
     # Payload limits
-    # Email for account sign-in links and digests. Without smtp_host, sign-up answers 503.
+    # Email for digests and alerts. The addresses come from Clerk when a mail goes out.
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

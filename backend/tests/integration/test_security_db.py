@@ -32,16 +32,17 @@ async def test_the_database_itself_refuses_to_change_the_record(db):  # noqa: F8
 
 
 async def test_the_migration_made_what_the_models_expect(db):  # noqa: F811
-    from app.models import security
+    from app.models import intel, profile, security
 
-    for table in (t for t in security.Base.metadata.sorted_tables if t.name in {m.__tablename__ for m in vars(security).values() if hasattr(m, "__tablename__")}):
+    named = {m.__tablename__ for models in (security, profile, intel) for m in vars(models).values() if hasattr(m, "__tablename__")}
+    for table in (t for t in security.Base.metadata.sorted_tables if t.name in named):
         have = set((await db.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = :t"), {"t": table.name})).scalars())
         assert {c.name for c in table.columns} == have, table.name
 
 
 async def test_another_database_account_sees_nothing_private(db):  # noqa: F811
     """Even one that was given the right to read every table."""
-    await db.execute(text("INSERT INTO profiles (handle, key_hash, name, bio, links, interests, hidden, suspended, reports, created_at)"
+    await db.execute(text("INSERT INTO profiles (handle, clerk_id, name, bio, links, interests, hidden, suspended, reports, created_at)"
                           " VALUES ('rowtest', 'rowtest', 'x', '', '[]', '[]', false, false, '[]', now())"))
     role = f"oan_reader_{uuid.uuid4().hex[:8]}"
     async with db.begin_nested() as inside:

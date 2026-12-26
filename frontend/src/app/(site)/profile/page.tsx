@@ -11,7 +11,7 @@ export default function Page() {
         <span className="s-eyebrow">Your profile</span>
         <h1>Show what you build.</h1>
         <p className="s-lead">
-          A public page with the agents and tools you publish. Other people can follow it, and what you publish next reaches them.
+          A public page with links to what you made. Other people can follow it, and what you add next reaches them.
         </p>
       </section>
       <YouTabs />

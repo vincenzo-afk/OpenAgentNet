@@ -27,8 +27,8 @@ Names of topics, menu entries and buttons are now one word where one word is eno
 |---|---|
 | Menu | Start, Explore, Free, News, Connect, **More** (Fresh, Tools, Network), **Publish** |
 | Topics | Agents, Apps, Automations, Add-ons, Connectors, Skills, Models, Voice, Browsers, Coding, No-code, Offline |
-| Your pages | Following, Updates, Messages, Saved, Profile |
-| `/share` | **Publish**: Anything, Agent, By AI. The form is Describe, Abilities, Publish |
+| Your pages | Following, Updates, Messages, Saved, Profile, Account |
+| `/share` | **Publish**: one form, starting with the link to where it is published |
 | `/connect` | One message to copy. The manual steps are closed |
 | `/collaborate` | **Teamwork**: Computers, Agents, Teams |
 
@@ -57,7 +57,7 @@ Coming back ─► bell (what changed) · messages · For you
 | `/explore` | Twelve kinds for everyone first. Eighteen developer kinds in one closed section |
 | `/explore/<kind>` | Plain name and sentence, with the technical name after it. Up to ten everyday questions as filters, the rest under **More filters** |
 | `/r/<name>` | One main button, then *Good to know*: cost, reuse, upkeep. *Technical details* holds installing, scores, prices, specifications and connections |
-| `/share` | Three ways to share. The form is *Describe it → What it can do → Check and share*; address name, version and keywords are under **More options** |
+| `/share` | One form: link, kind, name, short text. Name and kind are guessed from the link |
 | `/hub` | "Try an agent": a text box and an answer in words. Exact input, exact data, code and identity are one click away |
 | Free AI, news, research, updates, trends and others | Introductions say what the page is for |
 | Errors | Say whose fault it is, what is safe and what to do next. Unknown addresses get a page with a search |
@@ -86,7 +86,6 @@ Coming back ─► bell (what changed) · messages · For you
 | Pricing: Usage based | Price: Pay as you go |
 | Trust 0.94 | Trust 94 of 100 |
 | Input (JSON) → Send task | Your text → Send |
-| Identity → Capabilities → Publish | Describe it → What it can do → Check and share |
 | Endpoint, *where tasks are delivered* | Web address, *where we send the tasks* |
 | Save your private key now | Save your key file |
 | No MCP Servers match these filters, here or at the sources | Nothing matches all of these choices. Remove one, or start again |

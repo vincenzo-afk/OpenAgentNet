@@ -162,17 +162,12 @@ class Approval(Base):
 
 
 class SecurityAlert(Base):
-    """Where a person wants to hear about questions and incidents. Nobody else is ever shown the address."""
+    """That a person wants an email about questions and incidents. The address is with Clerk, not here."""
 
     __tablename__ = "security_alerts"
     handle: Mapped[str] = mapped_column(Text, ForeignKey("profiles.handle", ondelete="CASCADE"), primary_key=True)
-    email: Mapped[str] = mapped_column(Text, nullable=False)
     approvals: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     incidents: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    code_hash: Mapped[str | None] = mapped_column(Text)
-    tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    asked_at: Mapped[datetime | None] = mapped_column(Moment)
-    confirmed_at: Mapped[datetime | None] = mapped_column(Moment)
     sent_at: Mapped[datetime] = mapped_column(Moment, nullable=False)  # everything up to here was told
 
 

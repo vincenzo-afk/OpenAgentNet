@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { profileCall } from "@/components/profiles/MyProfile";
+import { ask } from "@/lib/ask";
 
 export function ReportProfile({ handle }: { handle: string }) {
   const [msg, setMsg] = useState("");
@@ -15,7 +15,7 @@ export function ReportProfile({ handle }: { handle: string }) {
         onSubmit={(e) => {
           e.preventDefault();
           const reason = String(new FormData(e.currentTarget).get("reason"));
-          profileCall(`/${handle}/report`, "POST", { reason }, "nobody").then(() => setSent(true), (err) => setMsg((err as Error).message));
+          ask(null, `/profiles/${handle}/report`, "POST", { reason }).then(() => setSent(true), (err) => setMsg((err as Error).message));
         }}
       >
         <label>

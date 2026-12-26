@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 
 from app.catalogue import ecosystem
 from app.catalogue.live_more import _ADULT, about_ai
@@ -110,6 +111,35 @@ def shelf(name: str, text: str | None, topics: list[str] | None) -> str | None:
     if (found := next((c for c, words in _SAYS if words.search(said)), known[1] if known else None)) or not about_ai(name, text):
         return found
     return None if _GAME.search(said) else "research" if _LEARNING.search(said) else "tools"
+
+
+# Keywords of packages about AI at large. Repositories about them come from a collection of its own.
+WIDE = ("machine-learning deep-learning computer-vision nlp natural-language-processing pytorch tensorflow keras jax neural-network neural-networks transformers "
+        "transformer huggingface object-detection image-classification image-segmentation reinforcement-learning recommender-system named-entity-recognition "
+        "sentiment-analysis text-classification diffusers scikit-learn xgboost onnx llama anthropic claude-ai gemini-api gpt-3 gpt4 bert word-embeddings "
+        "langchain-community langgraph llamaindex llama-index vercel-ai ai-sdk ai-sdk-provider pydantic-ai semantic-kernel litellm openrouter groq mistral "
+        "chatgpt-cli claude-agent-sdk opencode openclaw cursor windsurf cline ai-coding vscode-ai prompt prompts prompt-engineering tokenizer tiktoken tokens "
+        "embedding generative-models flux sora midjourney elevenlabs deepgram assemblyai").split()
+
+
+def wide() -> Iterator[tuple[str, str]]:
+    """(kind, word) of what is too broad for one category, so that every entry has to be sorted by itself."""
+    broad = [w for _, w in topics()]
+    small = {w for _, w in ecosystem.places()}
+    yield from (("repositories", w) for w in broad)
+    yield from (("packages", w) for w in dict.fromkeys([*broad, *WIDE]) if w not in small)
+
+
+def read(kind: str, data: Any) -> tuple[list[ecosystem.Row], int]:
+    """The entries of one answer about a broad word, each in the category it belongs in, and how many it held."""
+    found = data.get(kind) if isinstance(data, dict) else None
+    out = []
+    for x in found if isinstance(found, list) else []:
+        row = ecosystem.MAKERS[kind](x, "tools") if isinstance(x, dict) else None
+        if row and (where := shelf(row["name"], row["summary"], x.get("topics") or x.get("keywords_array"))):
+            # A package nothing more can be said about is something to build with, not an app.
+            out.append({**row, "kind": "sdks" if kind == "packages" and where == "tools" else where})
+    return out, len(found) if isinstance(found, list) else 0
 
 
 def topics() -> Iterator[tuple[str, str]]:

@@ -5,16 +5,14 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import ipaddress
 import re
-import secrets
 import unicodedata
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric import ec
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.catalogue.taxonomy import BY_SLUG
 
@@ -36,12 +34,6 @@ def _text(value: str) -> str:
     value = "".join(" " if c.isspace() else c for c in value if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Co", "Cs", "Cn")
                     or c == "\u200d")  # joins emoji
     return re.sub(r" {2,}", " ", value).strip()
-
-
-def _lines(value: str) -> str:
-    """Several lines of plain text, with at most one empty line between them."""
-    lines = [_text(line) for line in value.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _filled(value: str) -> str:
@@ -119,18 +111,21 @@ class ProfileNew(ProfileEdit):
 
 
 class Entry(BaseModel):
+    """What something is and where it was published. The thing itself, and long texts about it, stay there."""
+
+    model_config = ConfigDict(extra="forbid")
+
     kind: Annotated[str, Field(max_length=40), AfterValidator(_kind)] = "agents"
     name: Name
     summary: Annotated[str, Clean, Field(min_length=10, max_length=300), AfterValidator(_filled)]
-    details: Annotated[str, BeforeValidator(lambda v: _lines(v) if isinstance(v, str) else v), Field(max_length=8000)] = ""
     url: Url | None = None
     repo: Url | None = None
     tags: Annotated[list[Tag], Field(max_length=8), AfterValidator(_distinct)] = []
 
     @model_validator(mode="after")
-    def _something_to_see(self) -> Entry:
-        if not (self.url or self.repo or self.details):
-            raise ValueError("add a link, or write the details")
+    def _published_somewhere(self) -> Entry:
+        if not (self.url or self.repo):
+            raise ValueError("add the link where it is published")
         return self
 
 
@@ -164,11 +159,3 @@ class Sealed(BaseModel):
     salt: Annotated[str, Field(pattern=r"^[A-Za-z0-9_=-]{16,40}$")]
     iv: Annotated[str, Field(pattern=r"^[A-Za-z0-9_=-]{16}$")]
     box: Annotated[str, Field(min_length=24, max_length=24_000, pattern=r"^[A-Za-z0-9_=-]+$")]
-
-
-def new_key() -> str:
-    return "oanp_" + secrets.token_urlsafe(32)
-
-
-def key_hash(key: str) -> str:
-    return hashlib.sha256(key.encode()).hexdigest()

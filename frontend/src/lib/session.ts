@@ -1,14 +1,17 @@
 "use client";
 
+import { clerk, isPerson, personToken } from "@/lib/clerk";
+
 /**
- * Signing in and out. The secret itself lives in a cookie that scripts cannot read (see lib/serverSession.ts);
+ * Signing in and out. A person ("profile") signs in with Clerk, see lib/clerk.ts. For the others the secret itself lives in a cookie that scripts cannot read (see lib/serverSession.ts);
  * a page only knows whether there is one, from a second cookie that says so.
  */
-export type Kind = "hub" | "profile" | "account" | "publisher" | "moderator";
+export type Kind = "hub" | "profile" | "publisher" | "moderator";
 
 /** Null when signed out. For a publisher it is the listing they may edit. */
 export function signedIn(kind: Kind): string | null {
   if (typeof document === "undefined") return null;
+  if (kind === "profile") return isPerson() ? "1" : null;
   const found = document.cookie.split("; ").find((c) => c.startsWith(`oan_in_${kind}=`));
   return found ? decodeURIComponent(found.slice(found.indexOf("=") + 1)) || null : null;
 }
@@ -19,20 +22,23 @@ async function session(init: RequestInit, query = "") {
   if (!r?.ok) throw new Error(r?.status === 422 ? "This does not look like a sign-in." : "Could not reach OpenAgentNet. Try again in a moment.");
   changed();
 }
-export const signIn = (kind: Kind, token: string) => session({ method: "POST", body: JSON.stringify({ kind, token }) });
-export const signOut = (kind: Kind) => session({ method: "DELETE" }, `?kind=${kind}`);
+export const signIn = (kind: Exclude<Kind, "profile">, token: string) => session({ method: "POST", body: JSON.stringify({ kind, token }) });
+export const signOut = async (kind: Kind) => (kind === "profile" ? (await clerk()).signOut() : session({ method: "DELETE" }, `?kind=${kind}`));
 
 /** Call the API as whoever is signed in. `path` starts with a slash and is below /v1. */
-export function authed(as: Kind | Kind[], path: string, init: RequestInit = {}): Promise<Response> {
-  const headers: Record<string, string> = { "X-OAN": "1", "X-OAN-As": String(as) };
+export async function authed(as: Kind, path: string, init: RequestInit = {}): Promise<Response> {
+  const headers: Record<string, string> = { "X-OAN": "1", "X-OAN-As": as };
+  if (as === "profile") {
+    const pass = await personToken();
+    if (!pass) return Response.json({ detail: "Sign in first" }, { status: 401 });
+    headers["X-Clerk-Token"] = pass;
+  }
   if (init.body) headers["Content-Type"] = "application/json";
   return fetch(`/api/oan${path}`, { cache: "no-store", ...init, headers });
 }
 
-const OLD: [Kind, "localStorage" | "sessionStorage", string][] = [
+const OLD: [Exclude<Kind, "profile">, "localStorage" | "sessionStorage", string][] = [
   ["hub", "localStorage", "oan_token"],
-  ["profile", "localStorage", "oan.profile.v1"],
-  ["account", "localStorage", "oan.account.v1"],
   ["publisher", "sessionStorage", "oan_publisher_token"],
   ["moderator", "sessionStorage", "oan_moderator_token"],
 ];

@@ -1,4 +1,4 @@
-"""The whole server on a real database: people with keys, agents with tokens, requests over HTTP.
+"""The whole server on a real database: people signed in, agents with tokens, requests over HTTP.
 
 With PostgreSQL there (always in CI) every run gets a schema of its own, dropped afterwards. Without it, SQLite in
 memory stands in. Its one connection cannot hold two transactions, so what the security record saved on its own is
@@ -32,8 +32,8 @@ from app.models.agent import Agent
 from app.models.base import Base
 from app.models.profile import Profile
 from app.models.security import AgentSecurity, SecurityEvent
-from app.profiles import rules as profile_rules
 from app.security import events
+from tests.people import as_person, clerk_knows_everyone, user_id
 
 compiles(JSONB, "sqlite")(lambda *_, **__: "JSON")
 compiles(INET, "sqlite")(lambda *_, **__: "TEXT")
@@ -184,7 +184,7 @@ class Person:
 
     @property
     def headers(self) -> dict[str, str]:
-        return {"X-Profile-Key": f"key-{self.handle}"}
+        return as_person(self.handle)
 
     async def ask(self, method: str, path: str, body: Any = None, code: int | None = None) -> Any:
         return await self.net.ask(method, f"/security{path}", body, self.headers, code)
@@ -239,7 +239,7 @@ class Net:
 
     async def person(self, handle: str) -> Person:
         async with self.base.request() as db:
-            db.add(Profile(handle=handle, name=handle.title(), bio="", key_hash=profile_rules.key_hash(f"key-{handle}")))
+            db.add(Profile(handle=handle, name=handle.title(), bio="", clerk_id=user_id(handle)))
         return Person(handle, self)
 
     async def bot(self, name: str, owner: Person | None = None, workspace: str | None = None, access: str = "open", offers: tuple[str, ...] = ("sum",)) -> Bot:
@@ -263,6 +263,7 @@ class Net:
 @pytest.fixture
 async def net(monkeypatch: pytest.MonkeyPatch):
     base = await _database()
+    clerk_knows_everyone(monkeypatch)
 
     async def database():
         async with base.request() as db:

@@ -213,7 +213,7 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         yield likes, ("tools", "huggingface-spaces", likes, tidy(card.get("title") or short, 90) or short, ref, org,
                       tidy(card.get("short_description")) or f"App published by {org} on Hugging Face Spaces.", (tidy(card.get("license"), 40),))
     log("spaces done")
-    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 100 OR likes >= 1)"):
+    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 20 OR likes >= 1)"):
         if f"huggingface|{ref}".lower() in known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
@@ -222,7 +222,7 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         text = f"{what}{' model' if tag else ''}{f' made from {base}' if base else ''}{f', for {library}' if library else ''}."
         yield downloads or 0, ("models", "huggingface", downloads or 0, ref.partition("/")[2], ref, ref.partition("/")[0], tidy(text), (tidy(marks.get("license"), 40),))
     log("models done")
-    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 100 OR likes >= 1) AND NOT coalesce(disabled, false)"):
+    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 50 OR likes >= 1) AND NOT coalesce(disabled, false)"):
         if {f"huggingface-datasets|{ref}".lower(), f"huggingface|{ref}".lower()} & known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
@@ -330,6 +330,7 @@ def _ask(url: str) -> dict:
 
 def _projects(read: set[str]) -> Iterator[dict]:
     """The repositories, the best first, and packages of every word not read yet: 6,000 of each at most, by four at a time.
+    Of the broad words the newest 3,000 repositories, because the better known ones are in the GitHub index.
 
     A line {"word": …} follows the entries of each."""
     from concurrent.futures import ThreadPoolExecutor
@@ -337,15 +338,18 @@ def _projects(read: set[str]) -> Iterator[dict]:
     def word_(job: tuple[str, str, str]) -> list[dict]:
         kind, category, word = job
         out: list[dict] = []
-        for page in range(1, 61):
-            rows, n = ecosystem.read(kind, category, _ask(ecosystem.address(kind, word, page)))
+        newest = not category and kind == "repositories"
+        for page in range(1, 31 if newest else 61):
+            data = _ask(ecosystem.address(kind, word, page, newest=newest))
+            rows, n = ecosystem.read(kind, category, data) if category else shelving.read(kind, data)
             out += rows
             if n < ecosystem.PER_PAGE:
                 break
-        return [*out, {"word": f"{kind}:{word}"}]
+        return [*out, {"word": f"{kind}:{word}" if category else f"wide {kind}:{word}"}]
 
     with ThreadPoolExecutor(4) as four:
         jobs = [(kind, category, w) for kind in ecosystem.MAKERS for category, w in ecosystem.places() if f"{kind}:{w}" not in read]
+        jobs += [(kind, "", w) for kind, w in shelving.wide() if f"wide {kind}:{w}" not in read]
         for i, some in enumerate(four.map(word_, jobs)):  # in this order, so that the narrowest category gets an entry
             if i % 40 == 0:
                 log("words", i, "of", len(jobs))

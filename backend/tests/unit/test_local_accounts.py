@@ -1,4 +1,4 @@
-"""Email accounts in the local preview, through the real endpoints."""
+"""What people follow in the local preview, through the real endpoints."""
 
 from __future__ import annotations
 
@@ -12,79 +12,35 @@ from fastapi import FastAPI
 from app.intel import accounts
 from app.local.accounts import AccountFile, make_router
 from app.local.store import Row, Store, now
-
-HERE = {"host": "localhost:8000", "origin": "http://localhost:3124"}
+from tests.people import as_person, as_their_ai, clerk_knows_everyone, user_id
 
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    monkeypatch.setattr(accounts, "email_configured", lambda: False)
+    clerk_knows_everyone(monkeypatch)
     store = Store(tmp_path / "catalogue.json")
     app = FastAPI()
     app.include_router(make_router(AccountFile(tmp_path / "accounts.json"), lambda: store))
 
-    def client(ip="127.0.0.1", **headers):
-        return httpx.AsyncClient(transport=httpx.ASGITransport(app, client=(ip, 1)), base_url="http://localhost:8000/v1/intel",
-                                 headers={**HERE, **headers})
+    def client():
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://localhost:8000/v1/intel")
     client.store, client.path = store, tmp_path / "accounts.json"
     return client
 
 
-async def _join(c, email="Me@Example.com"):
-    r = await c.post("/submit/account-link", json={"email": email, "follows": {"resource": ["ollama"]}})
-    assert r.status_code == 202, r.text
-    return {"X-Account-Token": r.json()["token"]}
-
-
-async def test_sign_in_change_and_delete(world):
+async def test_follows_are_kept_for_whoever_is_signed_in(world):
+    ada, bob = as_person("ada"), as_person("bob")
     async with world() as c:
-        assert (await c.get("/account-options")).json() == {"email": False, "direct": True}
-        me = await _join(c)
-        got = (await c.get("/account", headers=me)).json()
-        assert got["email"] == "me@example.com" and got["follows"] == {"resource": ["ollama"]} and got["confirmed_at"]
-        got = (await c.put("/account", headers=me, json={"frequency": "daily", "notify": ["trends", "nonsense"]})).json()
-        assert got["frequency"] == "daily" and got["notify"] == ["trends"]
-        assert me["X-Account-Token"] not in world.path.read_text(encoding="utf-8")
-        assert (await c.delete("/account", headers=me)).status_code == 204
-        assert (await c.get("/account", headers=me)).status_code == 401
-        assert json.loads(world.path.read_text(encoding="utf-8")) == {}
-
-
-async def test_a_new_link_replaces_the_old_one_and_keeps_what_was_followed(world):
-    async with world() as c:
-        old = await _join(c)
-        new = await _join(c)
-        assert (await c.get("/account", headers=old)).status_code == 401
-        assert (await c.get("/account", headers=new)).json()["follows"] == {"resource": ["ollama"]}
         assert (await c.get("/account")).status_code == 401
-
-
-@pytest.mark.parametrize("ip,headers", [
-    ("192.168.1.9", {}),  # another computer
-    ("127.0.0.1", {"host": "evil.example:8000"}),  # a web page that points its own name at this computer
-    ("127.0.0.1", {"origin": "https://evil.example"}),
-    ("127.0.0.1", {"sec-fetch-site": "cross-site"}),
-])
-async def test_the_link_is_shown_only_on_this_computer(world, ip, headers):
-    async with world(ip, **headers) as c:
-        r = await c.post("/submit/account-link", json={"email": "a@b.co"})
-        assert r.status_code == 503 and "token" not in r.json()
-        assert (await c.get("/account-options")).json()["direct"] is False
-
-
-async def test_with_a_mail_server_the_link_is_only_emailed(world, monkeypatch):
-    sent = []
-
-    async def send(to, subject, body):
-        sent.append((to, body))
-
-    monkeypatch.setattr(accounts, "email_configured", lambda: True)
-    monkeypatch.setattr(accounts, "send_email", send)
-    async with world() as c:
-        r = await c.post("/submit/account-link", json={"email": "a@b.co"})
-        assert r.json()["status"] == "sent" and "token" not in r.json()
-        token = sent[0][1].split("#token=")[1].split()[0]
-        assert (await c.get("/account", headers={"X-Account-Token": token})).status_code == 200
+        assert (await c.get("/account", headers=ada)).json()["follows"] == {} and not world.path.exists()  # looking keeps nothing
+        got = (await c.put("/account", headers=ada, json={"follows": {"resource": ["ollama"]}, "frequency": "daily", "notify": ["trends", "nonsense"]})).json()
+        assert got["frequency"] == "daily" and got["notify"] == ["trends"] and "email" not in got
+        assert (await c.get("/account", headers=bob)).json()["follows"] == {}
+        kept = json.loads(world.path.read_text(encoding="utf-8"))
+        assert list(kept) == [user_id("ada")] and kept[user_id("ada")].keys() == {"follows", "frequency", "notify", "last_sent_at", "created_at"}
+        assert (await c.delete("/account", headers=as_their_ai("ada"))).status_code == 403
+        assert (await c.delete("/account", headers=ada)).status_code == 204
+        assert json.loads(world.path.read_text(encoding="utf-8")) == {}
 
 
 async def test_the_preview_lists_what_changed(world):
@@ -93,7 +49,8 @@ async def test_the_preview_lists_what_changed(world):
     for i, days in enumerate((1, 40)):
         store.releases[str(i)] = Row(slug="ollama", tag=f"v{i}", url="https://example.com", published_at=at - timedelta(days=days))
     async with world() as c:
-        d = (await c.get("/account/digest", headers=await _join(c))).json()
+        await c.put("/account", headers=as_person("ada"), json={"follows": {"resource": ["ollama"]}})
+        d = (await c.get("/account/digest", headers=as_person("ada"))).json()
     assert [r["tag"] for r in d["releases"]] == ["v0"]
 
 

@@ -9,6 +9,10 @@ export const metadata: Metadata = {
 
 const INSTALL = `pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"`;
 
+const JOIN = `export OAN_API_KEY=<your key>
+oan-agent join my-translator translate --about "Translates a text"
+oan-agent init agent.py translate`;
+
 const AGENT = `# agent.py
 from oan_mcp.worker import capability
 
@@ -122,12 +126,13 @@ export default function CollaboratePage() {
           <li>
             <span className="s-step-n">1</span>
             <div>
-              <h3>Publish</h3>
+              <h3>Join</h3>
               <p>
-                <Link href="/share" className="s-link">Publish an agent</Link>, choose <b>My computer</b>, save its key file, and install the
-                worker on each computer:
+                Install the worker, take a key from <Link href="/account#keys" className="s-link">your account</Link>, and let the agent join. It
+                stays on your computer; the network learns only its name and what it can do.
               </p>
               <Code value={INSTALL} />
+              <Code value={JOIN} />
             </div>
           </li>
           <li>
@@ -173,7 +178,7 @@ export default function CollaboratePage() {
           ))}
         </div>
         <p className="s-hint">
-          A key file gives full control of its agent. Put it on your own computers only, and give other people their own agent.
+          The key file made when an agent joins gives full control of that agent. Put it on your own computers only, and give other people their own agent.
         </p>
       </section>
     </div>

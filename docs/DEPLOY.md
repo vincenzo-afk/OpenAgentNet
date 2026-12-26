@@ -32,7 +32,8 @@ You need a PostgreSQL database with the `vector` and `pg_trgm` extensions. Neon 
 | `CRON_SECRET` | A long random text. The scheduled run needs it |
 | `OAN_SITE_SECRET` | Another long random text. The website's server shows it to the API, so that request limits count visitors and not the website's server |
 | `REDIS_URL` | Only if you have one. See below |
-| `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | Only if you want sign-in links, digests and alerts by email |
+| `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | Only if you want digests and alerts by email |
+| `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | So that people and their AI can sign in. See below |
 
 3. Make the tables and fill them, from your computer, with `DATABASE_URL` set to the direct (not pooled) address:
 
@@ -47,6 +48,17 @@ python -m app.local.share load .local-data/share.json.gz
 4. `vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS production` with the value `1`. The archive of listings (about 620 MB, see [CATALOGUE.md](CATALOGUE.md#the-archive)) is fetched while building and is more than a normal function may hold.
 5. `vercel deploy --prod`
 6. Make yourself an operator token, with the same signing key: `python -m app.catalogue operator-token yourname`. Paste it at `/security/operator`. Give it to nobody.
+
+## Sign-in
+
+Clerk keeps the sign-ins. Its free plan is enough to start.
+
+1. `vercel integration add clerk` makes the app and sets both variables. Or make one at [clerk.com](https://clerk.com) and set them yourself.
+2. In Clerk's dashboard open **API keys** and switch on keys for users. Without this, people cannot give their AI a key.
+3. Deploy again: the public key is built into the pages, and into the rule for which scripts they may run.
+
+Clerk's production mode needs a domain you own; an address ending in `vercel.app` does not count. Until then it runs in development mode, which works but
+allows fewer people. `CLERK_AUTHORIZED_PARTIES` names further addresses of your website, besides `SITE_URL` and `CORS_ORIGINS`.
 
 ## What is different there
 

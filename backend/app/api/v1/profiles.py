@@ -1,7 +1,7 @@
-"""Public profiles. Anyone can read them; the holder of a profile's key can change it.
+"""Public profiles. Anyone can read them; the person they belong to can change theirs, signed in with Clerk on the website
+or through an AI agent that holds one of their Clerk API keys.
 
-The key is made here, shown once and stored only as a hash. There is no email or password, so a lost
-key cannot be recovered.
+What is published here is where to find something: a link, a name and a few words. The thing itself stays where it is.
 """
 
 from __future__ import annotations
@@ -9,11 +9,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clerk import InPerson, SignedIn
 from app.core.config import get_settings
 from app.core.dependencies import get_current_subject, get_db_session, require_scope
 from app.core.identifiers import parse_agent_id
@@ -40,15 +41,10 @@ def _public(p: Doc) -> Doc:
     return {k: v for k, v in p.items() if k not in ("reports", "hidden", "suspended")}
 
 
-def _brief(e: Doc) -> Doc:
-    """An entry in a list: whether there is more to read, but not the text."""
-    return {**{k: v for k, v in e.items() if k != "details"}, "more": bool(e.get("details"))}
-
-
-async def _me(store: Store, x_profile_key: Annotated[str | None, Header(max_length=200)] = None) -> Doc:
-    me = await store.by_key(rules.key_hash(x_profile_key)) if x_profile_key else None
+async def _me(store: Store, caller: SignedIn) -> Doc:
+    me = await store.by_clerk(caller.id)
     if me is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This profile key is not valid")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You have no profile yet")
     if me.get("suspended"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This profile is suspended")
     return me
@@ -89,12 +85,12 @@ async def entries(store: Store, q: Annotated[str, Query(max_length=80)] = "", ki
     """What people published, newest first."""
     chosen = None if handles is None else [h for h in handles.lower().split(",") if h][:200]
     rows, total = await store.entries(handles=chosen, q=q, kind=kind, limit=24, offset=(page - 1) * 24)
-    return {"items": [_brief(e) for e in rows], "total": total, "page": page, "per_page": 24, "kinds": {**rules.KINDS, rules.NETWORK: "Network agent"}}
+    return {"items": rows, "total": total, "page": page, "per_page": 24, "kinds": {**rules.KINDS, rules.NETWORK: "Network agent"}}
 
 
 @router.get("/entries/{entry_id}")
 async def entry(entry_id: uuid.UUID, store: Store) -> Doc:
-    """One published thing with its full text."""
+    """One published thing."""
     e = await store.entry(str(entry_id))
     if e is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This is no longer published")
@@ -102,13 +98,13 @@ async def entry(entry_id: uuid.UUID, store: Store) -> Doc:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def create(body: rules.ProfileNew, store: Store) -> dict[str, Any]:
-    key = rules.new_key()
+async def create(body: rules.ProfileNew, caller: SignedIn, store: Store) -> dict[str, Any]:
+    """One profile for each person."""
     try:
-        made = await store.create(body.model_dump(), rules.key_hash(key))
+        made = await store.create(body.model_dump(), caller.id)
     except Refused as exc:
         raise _refuse(exc) from exc
-    return {"profile": await _mine(store, made), "key": key}
+    return await _mine(store, made)
 
 
 @router.get("/me")
@@ -122,19 +118,11 @@ async def edit(body: rules.ProfileEdit, me: Me, store: Store) -> dict[str, Any]:
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def remove(me: Me, store: Store) -> Response:
+async def remove(me: Me, _: InPerson, store: Store) -> Response:
     if me["hidden"]:  # otherwise the name could be taken again at once
         raise HTTPException(status.HTTP_403_FORBIDDEN, "A moderator hid this profile, so it cannot be deleted here")
     await store.remove(me["handle"])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/me/key")
-async def new_key(me: Me, store: Store) -> dict[str, str]:
-    """Replace the key, for when the old one was seen by someone else. The old one stops working at once."""
-    key = rules.new_key()
-    await store.update(me["handle"], {"key_hash": rules.key_hash(key)})
-    return {"key": key}
 
 
 @router.post("/me/entries", status_code=status.HTTP_201_CREATED)
@@ -206,13 +194,14 @@ async def report(handle: str, body: rules.Report, store: Store) -> dict[str, str
 
 @operator_router.post("/me/network-agent", status_code=status.HTTP_201_CREATED)
 async def link_agent(me: Me, store: Store, agent: Annotated[dict, Depends(get_current_subject)]) -> Doc:
-    """Show a network agent on the profile. It takes the agent's own token, so nobody can claim another's."""
+    """Show a network agent on the profile. It takes the agent's own token next to the
+    person's sign-in (which then goes in X-Clerk-Token), so nobody can claim another's."""
     agent_id = parse_agent_id(agent.get("agent_id"))
     if agent_id is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in as the agent first")
     try:
         made = await store.link_agent(me["handle"], agent_id)
-        await workspaces.claim(store.db, me["handle"], agent_id)  # the key and the agent's own sign-in together prove who owns it
+        await workspaces.claim(store.db, me["handle"], agent_id)  # the person's and the agent's own sign-in together prove who owns it
         return made
     except Refused as exc:
         raise _refuse(exc) from exc
@@ -244,4 +233,4 @@ async def decide(handle: str, body: Decision, _: Moderator, store: Store) -> Doc
 async def one(handle: str, store: Store) -> dict[str, Any]:
     p = await _shown(store, handle)
     items, total = await store.entries(handles=[p["handle"]], limit=rules.MAX_ENTRIES)
-    return {**_public(p), "items": [_brief(e) for e in items], "total": total}
+    return {**_public(p), "items": items, "total": total}

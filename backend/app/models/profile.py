@@ -12,11 +12,11 @@ from app.models.base import Base
 
 
 class Profile(Base):
-    """A person's public page. No password or email: whoever holds the key (stored hashed) may change it."""
+    """A person's public page. Who may change it is known by Clerk's id alone; everything else about signing in stays with Clerk."""
 
     __tablename__ = "profiles"
     handle: Mapped[str] = mapped_column(Text, primary_key=True)  # lower case
-    key_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    clerk_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     bio: Mapped[str] = mapped_column(Text, nullable=False, default="")
     links: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
@@ -30,7 +30,7 @@ class Profile(Base):
 
 
 class ProfileEntry(Base):
-    """Something a person published on their page, or a network agent they proved to own."""
+    """Where to find something a person published elsewhere, or a network agent they proved to own."""
 
     __tablename__ = "profile_entries"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -38,7 +38,6 @@ class ProfileEntry(Base):
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
-    details: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     url: Mapped[str | None] = mapped_column(Text)
     repo: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)

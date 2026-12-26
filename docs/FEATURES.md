@@ -197,9 +197,11 @@ A Kustomize-compatible deployment bundle provisions the backend, PostgreSQL, Red
 
 **FR-CLI-001: oan CLI** — The command-line client supports discovery, routing, task operations, agent version history/diffs, streams, and proof verification with JSON output. `task send` accepts `--contract-id` for negotiated task execution.
 
-**FR-PUB-001: Publish Anything** — A profile shows projects, apps, websites, prompts, articles, videos and more, each with a page of its own, from a form, the API or an AI app.
+**FR-PUB-001: Publish Links** — A profile shows links to projects, apps, websites, prompts, articles, videos and more that are published elsewhere, each with a page of its own, from a form, the API or an AI app. Only the link and a short text are stored.
 
-**FR-PUB-002: Publishing by AI** — `oan-mcp` creates or opens a profile and publishes, changes, removes and browses entries. Keys stay on the computer.
+**FR-PUB-002: Publishing by AI** — `oan-mcp` creates a profile and adds, changes, removes and browses links, signed in with a key its person made.
+
+**FR-AUTH-001: One Sign-in for People and AI** — Clerk signs people in on the website and their AI with API keys. The sign-in data is kept by Clerk alone.
 
 **FR-WRK-001: Many Computers, Many Agents** — One key on several computers shares one agent's work; one worker runs several agents; `share` splits jobs between agents with a second try elsewhere; teams keep agents under one id.
 
