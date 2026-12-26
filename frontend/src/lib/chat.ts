@@ -198,7 +198,7 @@ export async function turnOn(handle: string) {
   void navigator.storage?.persist?.().catch(() => undefined); // ask the browser not to clear the messages by itself
   localStorage.setItem(WHO, handle);
   changed();
-  window.dispatchEvent(new Event("oan-chat-on"));
+  window.dispatchEvent(new Event("iap-chat-on"));
 }
 export async function turnOff() {
   await profileCall("/me/chat-key", "PUT", { key: null });
@@ -229,7 +229,7 @@ async function lookUp(handle: string): Promise<Profile | null> {
 /** Start or refresh a conversation. Throws, in words, when it cannot be. */
 export async function meet(me: string, handle: string): Promise<void> {
   const p = await lookUp(handle).catch(() => {
-    throw new Error("We could not reach OpenAgentNet. Try again in a moment.");
+    throw new Error("We could not reach InterAgent Protocol. Try again in a moment.");
   });
   if (!p) throw new Error("This person has no profile any more.");
   if (p.handle === me) throw new Error("That is you.");

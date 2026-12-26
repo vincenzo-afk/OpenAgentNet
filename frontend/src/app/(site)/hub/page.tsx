@@ -37,11 +37,11 @@ function useToken() {
     const sync = () => setTok(signedIn("hub"));
     void moveOldSignIns().then(sync);
     sync();
-    window.addEventListener("oan-session", sync);
+    window.addEventListener("iap-session", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("storage", sync);
     return () => {
-      window.removeEventListener("oan-session", sync);
+      window.removeEventListener("iap-session", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("storage", sync);
     };
@@ -290,25 +290,25 @@ function AgentDrawer({
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/hub?agent=${agentId}` : "";
 
   const snippets: Record<Tab, string> = {
-    ai: `Using the OpenAgentNet MCP server, send a "${capability}" task to agent ${agentId} with this input: <your input>. Then wait for the result and show it to me.`,
+    ai: `Using the InterAgent Protocol MCP server, send a "${capability}" task to agent ${agentId} with this input: <your input>. Then wait for the result and show it to me.`,
     cli: `pip install -e cli
-export OAN_TOKEN=<your-token>
-oan --base-url ${API_BASE_URL} task send \\
+export IAP_TOKEN=<your-token>
+iap --base-url ${API_BASE_URL} task send \\
   ${agentId} ${capability} '{"text": "Hello"}'`,
-    python: `from openagentnet import OpenAgentNetClient
+    python: `from interagentprotocol import InterAgentProtocolClient
 
-client = OpenAgentNetClient("${API_BASE_URL}", token=TOKEN)
+client = InterAgentProtocolClient("${API_BASE_URL}", token=TOKEN)
 task = client.send_task("${agentId}", "${capability}", {"text": "Hello"})
 print(client.get_task(task["task_id"]))`,
-    typescript: `import { OpenAgentNetClient } from "@openagentnet/client";
+    typescript: `import { InterAgentProtocolClient } from "@interagentprotocol/client";
 
-const client = new OpenAgentNetClient({
+const client = new InterAgentProtocolClient({
   baseUrl: "${API_BASE_URL}",
-  token: process.env.OAN_TOKEN,
+  token: process.env.IAP_TOKEN,
 });
 const task = await client.sendTask("${agentId}", "${capability}", { text: "Hello" });`,
     curl: `curl -X POST ${API_BASE_URL}/tasks \\
-  -H "Authorization: Bearer $OAN_TOKEN" \\
+  -H "Authorization: Bearer $IAP_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"executor_id": "${agentId}",
        "capability_slug": "${capability}",
@@ -395,7 +395,7 @@ const task = await client.sendTask("${agentId}", "${capability}", { text: "Hello
                   <pre>{snippets[tab]}</pre>
                 </div>
                 <p className="s-hint">Its identity on the network</p>
-                <p className="s-mono">{detail?.did || `did:oan:${agentId}`}</p>
+                <p className="s-mono">{detail?.did || `did:iap:${agentId}`}</p>
                 <CopyButton value={agentId} label="Copy its number (agent ID)" />
               </div>
             </details>

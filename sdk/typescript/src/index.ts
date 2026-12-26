@@ -1,18 +1,18 @@
 export type JsonObject = Record<string, unknown>;
 
-export interface OpenAgentNetClientOptions {
+export interface InterAgentProtocolClientOptions {
   baseUrl?: string;
   token?: string;
   fetchImpl?: typeof fetch;
 }
 
-export class OpenAgentNetError extends Error {
+export class InterAgentProtocolError extends Error {
   readonly statusCode: number;
   readonly detail: unknown;
 
   constructor(statusCode: number, detail: unknown) {
-    super(`OpenAgentNet request failed (${statusCode})`);
-    this.name = "OpenAgentNetError";
+    super(`InterAgent Protocol request failed (${statusCode})`);
+    this.name = "InterAgentProtocolError";
     this.statusCode = statusCode;
     this.detail = detail;
   }
@@ -43,12 +43,12 @@ export interface AgentVersion {
   created_at: string;
 }
 
-export class OpenAgentNetClient {
+export class InterAgentProtocolClient {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(options: OpenAgentNetClientOptions = {}) {
+  constructor(options: InterAgentProtocolClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? "http://localhost:8000/v1").replace(/\/$/, "");
     this.token = options.token;
     this.fetchImpl = options.fetchImpl ?? fetch;
@@ -67,7 +67,7 @@ export class OpenAgentNetClient {
       } catch {
         detail = await response.text();
       }
-      throw new OpenAgentNetError(response.status, detail);
+      throw new InterAgentProtocolError(response.status, detail);
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
@@ -123,7 +123,7 @@ export class OpenAgentNetClient {
     });
   }
 
-  // A refusal is an OpenAgentNetError with status 403; its detail has "code", "decision" and, when a person was asked, "approval_id".
+  // A refusal is an InterAgentProtocolError with status 403; its detail has "code", "decision" and, when a person was asked, "approval_id".
 
   /** Whether a text reads like orders to an AI or holds secrets, by fixed rules. Needs no sign-in. */
   checkText(text: string): Promise<JsonObject> {
@@ -264,8 +264,8 @@ export class OpenAgentNetClient {
     const response = await this.fetchImpl(`${this.baseUrl}/tasks/${encodeURIComponent(taskId)}/stream`, {
       headers,
     });
-    if (!response.ok) throw new OpenAgentNetError(response.status, await response.text());
-    if (!response.body) throw new Error("OpenAgentNet stream response has no body");
+    if (!response.ok) throw new InterAgentProtocolError(response.status, await response.text());
+    if (!response.body) throw new Error("InterAgent Protocol stream response has no body");
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();

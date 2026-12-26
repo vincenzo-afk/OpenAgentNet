@@ -15,8 +15,8 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Search> 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const d = await getBenchmark(slug, {});
-  if (!d) return { title: "Not found — OpenAgentNet" };
-  return { title: `${d.benchmark.name}: results and what it tests — OpenAgentNet`, description: d.benchmark.about, alternates: { canonical: `/benchmarks/${slug}` } };
+  if (!d) return { title: "Not found — InterAgent Protocol" };
+  return { title: `${d.benchmark.name}: results and what it tests — InterAgent Protocol`, description: d.benchmark.about, alternates: { canonical: `/benchmarks/${slug}` } };
 }
 
 const Out = ({ href, children }: { href: string | null; children: React.ReactNode }) =>

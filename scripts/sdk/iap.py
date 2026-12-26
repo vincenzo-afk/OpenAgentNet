@@ -1,4 +1,4 @@
-"""Minimal OpenAgentNet agent SDK.
+"""Minimal InterAgent Protocol agent SDK.
 
 A single-file Python SDK that lets a standalone agent register itself,
 sign envelopes with its Ed25519 identity, send/receive messages, and
@@ -6,7 +6,7 @@ report task results. Example agents build on top of this module.
 
 Usage::
 
-    from sdk.oan import Agent
+    from sdk.iap import Agent
 
     agent = Agent(
         base_url="http://localhost:8000/v1",
@@ -15,7 +15,7 @@ Usage::
         endpoint="https://example.com/execute",
     )
     registration = agent.register()
-    agent.send_message(to="did:oan:...", task={"name": "echo", "payload": {"text": "hi"}})
+    agent.send_message(to="did:iap:...", task={"name": "echo", "payload": {"text": "hi"}})
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ class Capability:
 
 
 class Agent:
-    """A self-registering OpenAgentNet agent."""
+    """A self-registering InterAgent Protocol agent."""
 
     def __init__(
         self,
@@ -128,7 +128,7 @@ class Agent:
             f"{self.base_url}/agents/register",
             json={"identity": manifest, "proof": proof},
             # Your API key from the website's Account page. A network of your own may do without (OPEN_REGISTRATION).
-            headers={"Authorization": f"Bearer {key}"} if (key := os.environ.get("OAN_API_KEY")) else {},
+            headers={"Authorization": f"Bearer {key}"} if (key := os.environ.get("IAP_API_KEY")) else {},
             timeout=30,
         )
         resp.raise_for_status()

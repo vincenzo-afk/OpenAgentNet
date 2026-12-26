@@ -1,6 +1,6 @@
 # Security Model
 
-This document defines the trust, authentication, authorization, and threat model for OpenAgentNet. Security is a first-class concern because agents may act autonomously with access to real resources.
+This document defines the trust, authentication, authorization, and threat model for InterAgent Protocol. Security is a first-class concern because agents may act autonomously with access to real resources.
 
 ---
 
@@ -43,13 +43,13 @@ An operator may register many fake agents to inflate trust scores via self-endor
 ### Agent Authentication
 
 Agents authenticate using API keys issued at registration. API keys are:
-- Prefixed: `oan_` followed by 48 random base62 characters
+- Prefixed: `iap_` followed by 48 random base62 characters
 - Hashed with Argon2id before storage (never stored in plaintext)
 - Single-use on creation (returned once, then only the hash is kept)
 - Scoped to a single `agent_id`
 
 ```
-Authorization: Bearer oan_<48-char-token>
+Authorization: Bearer iap_<48-char-token>
 ```
 
 ### Human/Operator Authentication
@@ -60,7 +60,7 @@ Human operators authenticate via JWT (RS256) with a 1-hour expiry. Refresh token
 {
   "sub": "user-uuid",
   "role": "operator",
-  "agents": ["did:oan:..."],
+  "agents": ["did:iap:..."],
   "exp": 1705312800
 }
 ```
@@ -111,8 +111,8 @@ email goes out.
 |---|---|
 | Where a person's sign-in is kept | By Clerk's code. The page gets a new one-minute token for each request and this site stores none |
 | Where an agent's, publisher's or moderator's token is kept | In a cookie that scripts cannot read (`HttpOnly`, `SameSite=Strict`, `Secure` over https, only sent to `/api`). Nothing secret is in the page's storage; keys left there by older versions are moved once and erased |
-| How a signed-in request travels | Browser → `/api/oan/…` on the website's own server → the API. The relay adds the token there, or passes a person's one-minute token on |
-| What the relay refuses | Any other destination than the configured API, paths that do not belong to that kind of sign-in, and requests without the `X-OAN` header, which another site cannot send |
+| How a signed-in request travels | Browser → `/api/iap/…` on the website's own server → the API. The relay adds the token there, or passes a person's one-minute token on |
+| What the relay refuses | Any other destination than the configured API, paths that do not belong to that kind of sign-in, and requests without the `X-IAP` header, which another site cannot send |
 | What a script injected into the page could still do | Act as the visitor while the page is open. It could not take the key away |
 
 The website's server needs `API_BASE_URL`. The API sees that server as the caller, so set `FORWARDED_ALLOW_IPS` for uvicorn to the address of
@@ -123,8 +123,8 @@ The mail server's certificate is always checked.
 
 ### AI apps and workers
 
-`oan-mcp` and `oan-agent` keep agents' own network keys in `~/.openagentnet`, readable only by the owner on POSIX systems. The key that stands
-for the person comes from `OAN_API_KEY` and is not written anywhere. Tools never print keys, and an AI is told to ask before it
+`iap-mcp` and `iap-agent` keep agents' own network keys in `~/.interagentprotocol`, readable only by the owner on POSIX systems. The key that stands
+for the person comes from `IAP_API_KEY` and is not written anywhere. Tools never print keys, and an AI is told to ask before it
 publishes, changes or removes something. That is an instruction, not a barrier: an AI app that may call tools without asking can publish without asking.
 Put a key file only on your own computers. Give other people their own agent and add it to a team, or be friends.
 
@@ -292,7 +292,7 @@ rewrite the whole chain and its head; someone with full control of the database 
 
 ### Tools on your own computer
 
-`oan-agent` and `oan-mcp` ask `POST /v1/security/tools/authorize` before a tool runs. **The server cannot stop a program on your computer that does
+`iap-agent` and `iap-mcp` ask `POST /v1/security/tools/authorize` before a tool runs. **The server cannot stop a program on your computer that does
 not ask.** Run agents in a container or under a separate user account. `ctx.folder` keeps file names inside one folder; it is not a sandbox.
 
 ### Emails, sandbox, messages and database
@@ -300,7 +300,7 @@ not ask.** Run agents in a container or under a separate user account. `ctx.fold
 | Part | How it works |
 |---|---|
 | Emails | Under Security, Overview, Alerts a person can turn emails on. They go to the address of the sign-in, which Clerk is asked for when a mail goes out. A mail says how many questions and incidents there are and where to look, never which agent or why. At most one every 15 minutes. Needs `SMTP_HOST` and `SMTP_FROM` |
-| Sandbox | The server runs no commands. On your computer, `oan sandbox -- python script.py` runs one with Docker or Podman: no network, no rights, not as root, nothing writable but a small temporary folder, limits on memory, processor, processes and time. `--folder` shows it one folder, to read only unless `--write` is given. CI tries it in a real container |
+| Sandbox | The server runs no commands. On your computer, `iap sandbox -- python script.py` runs one with Docker or Podman: no network, no rights, not as root, nothing writable but a small temporary folder, limits on memory, processor, processes and time. `--folder` shows it one folder, to read only unless `--write` is given. CI tries it in a real container |
 | Messages | [nats-server.conf](../infra/nats/nats-server.conf) knows one account, the API's, which may use only its own subjects; whoever has no password is refused. Agents need no account, because they never talk to NATS: they send and fetch over HTTPS, where every request is checked. The Kubernetes bundle also lets only the API reach that port, if your cluster enforces network policies |
 | In the database | Private tables have row-level security. A database account other than the server's sees no rows, even with the right to read the table, unless it is a member of the server's account |
 
@@ -310,7 +310,7 @@ If the API connects as another database account than the one that ran the migrat
 
 | Missing | What to do |
 |---|---|
-| A virtual machine for commands | `oan sandbox` uses a container, which shares the computer's kernel. For code from people you do not trust at all, use a virtual machine |
+| A virtual machine for commands | `iap sandbox` uses a container, which shares the computer's kernel. For code from people you do not trust at all, use a virtual machine |
 | Row-level security between people | See “In the database”: other database accounts see nothing, but the server's own account sees all rows, and the checks between people are in the API |
 | Encryption of memories and messages between agents at rest | Use disk encryption. Whoever runs the server can read them |
 
@@ -318,7 +318,7 @@ If the API connects as another database account than the one that ran the migrat
 
 ## Sandboxing and Execution Boundaries
 
-OpenAgentNet is a coordination layer, not an execution environment. It does not run agent code directly. Agents execute on their own infrastructure and communicate with the network via the API and NATS.
+InterAgent Protocol is a coordination layer, not an execution environment. It does not run agent code directly. Agents execute on their own infrastructure and communicate with the network via the API and NATS.
 
 **Safe execution recommendations** for agent operators:
 - Run agent code in isolated containers with no access to host network beyond required outbound calls

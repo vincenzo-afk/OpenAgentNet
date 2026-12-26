@@ -299,9 +299,9 @@ async def send_digests(db: AsyncSession, limit: int = 500) -> dict[str, int]:
             skipped += 1
             continue
         if to:
-            await send_email(to, "OpenAgentNet: what changed", body)
+            await send_email(to, "InterAgent Protocol: what changed", body)
         n = sum(1 for ln in body.splitlines() if ln.startswith("- "))
-        pushed += (await push.notify(db, row, "OpenAgentNet", f"{n} update{'s' if n != 1 else ''} in what you follow",
+        pushed += (await push.notify(db, row, "InterAgent Protocol", f"{n} update{'s' if n != 1 else ''} in what you follow",
                                      f"{site}/account"))["sent"]
         row.last_sent_at = now
         sent += 1

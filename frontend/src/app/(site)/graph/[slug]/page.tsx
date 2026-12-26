@@ -8,7 +8,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ depth?
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return { title: `Ecosystem graph: ${slug} — OpenAgentNet`, robots: { index: false } };
+  return { title: `Ecosystem graph: ${slug} — InterAgent Protocol`, robots: { index: false } };
 }
 
 const W = 720;

@@ -7,7 +7,7 @@ import { Endless } from "@/components/site/Endless";
 import { first, getEvents, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI hackathons and competitions — OpenAgentNet",
+  title: "AI hackathons and competitions — InterAgent Protocol",
   description: "Upcoming AI hackathons, ML competitions and developer challenges, with deadlines from the organisers.",
   alternates: { canonical: "/hackathons" },
 };

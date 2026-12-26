@@ -192,7 +192,7 @@ async def _count(who: str, bucket: str, limit: int, window: int, strict: bool) -
 def caller_address(request: Request) -> str | None:
     """Where the request comes from. The website's own server may say whom it asks for, if it knows the shared secret."""
     secret, headers = get_settings().oan_site_secret, request.headers
-    if secret and (visitor := headers.get("X-Oan-Visitor")) and hmac.compare_digest(headers.get("X-Oan-Site", "").encode(), secret.encode()):
+    if secret and (visitor := headers.get("X-Iap-Visitor")) and hmac.compare_digest(headers.get("X-Iap-Site", "").encode(), secret.encode()):
         return visitor[:64]
     if get_settings().serverless and (seen := headers.get("X-Vercel-Forwarded-For")):  # Vercel sets this itself; what a caller sends under this name is dropped
         return seen.split(",")[0].strip()[:64]

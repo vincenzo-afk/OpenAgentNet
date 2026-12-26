@@ -10,8 +10,8 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const c = await getCollection(slug);
-  if (!c) return { title: "Collection — OpenAgentNet", robots: { index: false } };
-  return { title: `${c.title} — OpenAgentNet`, description: c.summary, alternates: { canonical: `/collections/${slug}` } };
+  if (!c) return { title: "Collection — InterAgent Protocol", robots: { index: false } };
+  return { title: `${c.title} — InterAgent Protocol`, description: c.summary, alternates: { canonical: `/collections/${slug}` } };
 }
 
 export default async function CollectionPage({ params }: Props) {

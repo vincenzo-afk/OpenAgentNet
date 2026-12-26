@@ -202,7 +202,7 @@ class Bot:
 
     @property
     def token(self) -> str:
-        return create_access_token(f"did:oan:{self.id}", ["agent:all"], {"agent_id": str(self.id)})
+        return create_access_token(f"did:iap:{self.id}", ["agent:all"], {"agent_id": str(self.id)})
 
     async def ask(self, method: str, path: str, body: Any = None, code: int | None = None, headers: dict[str, str] | None = None) -> Any:
         return await self.net.ask(method, path, body, headers or self.headers, code)
@@ -245,7 +245,7 @@ class Net:
     async def bot(self, name: str, owner: Person | None = None, workspace: str | None = None, access: str = "open", offers: tuple[str, ...] = ("sum",)) -> Bot:
         agent_id = uuid.uuid4()
         async with self.base.request() as db:
-            db.add(Agent(id=agent_id, did=f"did:oan:{agent_id}", name=name, version="1", owner_id=uuid.uuid4(), owner_type="user", endpoint="inbox:",
+            db.add(Agent(id=agent_id, did=f"did:iap:{agent_id}", name=name, version="1", owner_id=uuid.uuid4(), owner_type="user", endpoint="inbox:",
                          public_key=f"k-{agent_id}", key_id="k", tags=[], capabilities=[{"name": n, "description": n, "input_schema": {}, "output_schema": {}} for n in offers]))
             await db.flush()
             if owner or workspace or access != "open":

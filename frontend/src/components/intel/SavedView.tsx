@@ -97,7 +97,7 @@ export function SavedView() {
           same file moves them to another browser.
         </p>
         <div className="s-toolbar">
-          <button type="button" className="s-btn s-btn-sm" onClick={() => saveFile("openagentnet-saved.json", t)}>
+          <button type="button" className="s-btn s-btn-sm" onClick={() => saveFile("interagentprotocol-saved.json", t)}>
             Download a file
           </button>
           <label className="s-btn s-btn-sm s-btn-ghost s-file">

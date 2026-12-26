@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "OpenAgentNet Dashboard",
-  description: "Agent registry and network dashboard for the OpenAgentNet protocol",
+  title: "InterAgent Protocol Dashboard",
+  description: "Agent registry and network dashboard for the InterAgent Protocol protocol",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

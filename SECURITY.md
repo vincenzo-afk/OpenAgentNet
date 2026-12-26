@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-OpenAgentNet is currently under active development. Security fixes are applied to the current development line represented by the default branch.
+InterAgent Protocol is currently under active development. Security fixes are applied to the current development line represented by the default branch.
 
 | Version | Supported |
 |---|---|
@@ -11,7 +11,7 @@ OpenAgentNet is currently under active development. Security fixes are applied t
 
 ## Reporting a Vulnerability
 
-We take the security of OpenAgentNet seriously. If you believe you have found a vulnerability, please report it privately rather than opening a public issue.
+We take the security of InterAgent Protocol seriously. If you believe you have found a vulnerability, please report it privately rather than opening a public issue.
 
 Send a description of the vulnerability, reproduction steps, affected components, and potential impact to **itsmebk2007@gmail.com**. Please avoid including live credentials, private keys, or other sensitive production data in the initial report.
 
@@ -19,7 +19,7 @@ Reports will be reviewed by the maintainer, and follow-up communication will be 
 
 ## Security Model
 
-OpenAgentNet relies on the following mechanisms:
+InterAgent Protocol relies on the following mechanisms:
 
 - Ed25519 for agent identity and message signing.
 - RS256-compatible JWT signing for API token issuance.

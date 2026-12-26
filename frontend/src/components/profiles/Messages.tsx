@@ -33,13 +33,13 @@ export function MessagesView() {
     }
     const again = () => void refresh().catch(fail);
     again();
-    window.addEventListener("oan-session", again);
+    window.addEventListener("iap-session", again);
     const stop = chat.onChange(() => {
       const handle = chat.receivingAs();
       if (handle) chat.peers(handle).then(setPeople, () => undefined);
     });
     return () => {
-      window.removeEventListener("oan-session", again);
+      window.removeEventListener("iap-session", again);
       stop();
     };
   }, [refresh]);

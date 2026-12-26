@@ -1,7 +1,7 @@
 {
-  "name": "@openagentnet/client",
+  "name": "@interagentprotocol/client",
   "version": "0.1.0",
-  "description": "TypeScript client for the OpenAgentNet protocol",
+  "description": "TypeScript client for the InterAgent Protocol protocol",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

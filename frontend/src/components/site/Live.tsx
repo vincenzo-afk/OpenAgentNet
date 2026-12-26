@@ -61,7 +61,7 @@ export function Signs() {
       const fresh = await check(readTracking());
       if (fresh.length) pop(fresh.length === 1 ? fresh[0].title : `${fresh.length} updates for you`, fresh.length === 1 ? fresh[0].why : fresh.slice(0, 3).map((u) => u.title).join("\n"), "/updates");
     };
-    if (navigator.locks) await navigator.locks.request("oan-updates", { ifAvailable: true }, async (l) => void (l && (await work())));
+    if (navigator.locks) await navigator.locks.request("iap-updates", { ifAvailable: true }, async (l) => void (l && (await work())));
     else await work();
   }, []);
   useEffect(() => {
@@ -86,10 +86,10 @@ export function Signs() {
       });
     };
     const wait = setTimeout(start, 1500);
-    window.addEventListener("oan-chat-on", start);
+    window.addEventListener("iap-chat-on", start);
     return () => {
       clearTimeout(wait);
-      window.removeEventListener("oan-chat-on", start);
+      window.removeEventListener("iap-chat-on", start);
       stop.abort();
     };
   }, []);

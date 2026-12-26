@@ -56,7 +56,7 @@ def configured() -> bool:
 async def _ask(method: str, path: str, **more: Any) -> httpx.Response:
     if not configured():
         raise Unavailable("Sign-in is not set up on this server yet")
-    headers = {"Authorization": f"Bearer {get_settings().clerk_secret_key}", "User-Agent": "OpenAgentNet-catalogue"}
+    headers = {"Authorization": f"Bearer {get_settings().clerk_secret_key}", "User-Agent": "InterAgentProtocol-catalogue"}
     try:
         async with httpx.AsyncClient(timeout=10) as http:
             r = await http.request(method, API + path, headers=headers, **more)

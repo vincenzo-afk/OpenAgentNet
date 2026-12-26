@@ -17,7 +17,7 @@ from app.security.rules import Facts
 @pytest.fixture(autouse=True)
 def no_archive(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
     """A computer that has fetched the archive tests the same as one that has not."""
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path_factory.getbasetemp() / "no-archive.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path_factory.getbasetemp() / "no-archive.db"))
     archive.reset()
 
 

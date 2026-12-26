@@ -4,7 +4,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { Flags } from "@/components/intel/Rows";
 import { compareReleases, day, first, type Search } from "@/lib/intel";
 
-export const metadata: Metadata = { title: "Compare releases — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Compare releases — InterAgent Protocol", robots: { index: false } };
 
 export default async function CompareReleases({ searchParams }: { searchParams: Promise<Search> }) {
   const p = await searchParams;

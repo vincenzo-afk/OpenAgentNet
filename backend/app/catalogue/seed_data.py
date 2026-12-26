@@ -2,7 +2,7 @@
 
 A small, hand-picked list so a fresh install is not empty. Every entry links to
 its official source and is marked ``unverified``: the listing records what the
-publisher states, nothing here has passed OpenAgentNet's verification checks.
+publisher states, nothing here has passed InterAgent Protocol's verification checks.
 Licences are the publisher's own identifiers; model licences are recorded as
 published and never upgraded to "open source" just because weights are public.
 Ingestion connectors (Hugging Face, MCP Registry) add and refresh the rest.
@@ -252,19 +252,19 @@ SEED: list[dict[str, Any]] = [
         "tags": ["browser", "playwright"],
     },
     {
-        "name": "OpenAgentNet MCP server",
+        "name": "InterAgent Protocol MCP server",
         "resource_type": "mcp-servers",
         "categories": ["mcp-servers"],
         "subcategories": ["Community"],
-        "summary": "Publish, discover and call OpenAgentNet network agents from any MCP client.",
-        "publisher": "OpenAgentNet",
-        # No repo_url: it shares the OpenAgentNet repository, which would make the two listings duplicates.
-        "website_url": GH + "vincenzo-afk/OpenAgentNet/tree/main/mcp-server",
-        "install": 'pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"',
+        "summary": "Publish, discover and call InterAgent Protocol network agents from any MCP client.",
+        "publisher": "InterAgent Protocol",
+        # No repo_url: it shares the InterAgent Protocol repository, which would make the two listings duplicates.
+        "website_url": GH + "vincenzo-afk/InterAgent-Protocol/tree/main/mcp-server",
+        "install": 'pip install "git+https://github.com/vincenzo-afk/InterAgent-Protocol#subdirectory=mcp-server"',
         "license": "apache-2.0",
         "pricing": "free",
         "attributes": {"transports": ["stdio"], "auth": "none", "install": ["pypi"], "languages": ["python"]},
-        "tags": ["agents", "openagentnet"],
+        "tags": ["agents", "interagentprotocol"],
     },
     # ---------------------------------------------------------- coding agents
     {
@@ -616,14 +616,14 @@ SEED: list[dict[str, Any]] = [
         "attributes": {"deployment": ["self-hosted", "cloud"], "source_available": True},
     },
     {
-        "name": "OpenAgentNet",
+        "name": "InterAgent Protocol",
         "resource_type": "orchestration",
         "categories": ["orchestration", "agents"],
         "subcategories": ["Agent protocols", "Distributed agents"],
         "summary": "Protocol and infrastructure for agents to register, discover each other, negotiate work and "
         "exchange signed tasks across computers.",
-        "publisher": "OpenAgentNet",
-        "repo_url": GH + "vincenzo-afk/OpenAgentNet",
+        "publisher": "InterAgent Protocol",
+        "repo_url": GH + "vincenzo-afk/InterAgent-Protocol",
         "license": "apache-2.0",
         "pricing": "free",
         "attributes": {"human_in_loop": True, "deployment": ["self-hosted"], "languages": ["python", "typescript"]},
@@ -774,6 +774,6 @@ RELATIONS: list[tuple[str, str, str, str]] = [
     ("ollama", "runs_model", "llama-3-1-8b-instruct", "https://ollama.com/library/llama3.1"),
     ("ollama", "runs_model", "phi-3-5-mini-instruct", "https://ollama.com/library/phi3.5"),
     ("ollama", "runs_model", "qwen2-5-coder-1-5b-instruct", "https://ollama.com/library/qwen2.5-coder"),
-    ("openagentnet-mcp-server", "integrates_with", "openagentnet", GH + "vincenzo-afk/OpenAgentNet"),
+    ("interagent-protocol-mcp-server", "integrates_with", "interagent-protocol", GH + "vincenzo-afk/InterAgent-Protocol"),
     ("unsloth", "fine_tunes", "llama-3-1-8b-instruct", "https://docs.unsloth.ai/"),
 ]

@@ -343,9 +343,9 @@ export async function FreeEntryPage({ hub, slug }: { hub: "api" | "compute"; slu
 
 export async function freeEntryMetadata(hub: "api" | "compute", slug: string) {
   const e = await getFreeEntry(slug);
-  if (!e || e.hub !== hub) return { title: "Not found — OpenAgentNet", robots: { index: false } };
+  if (!e || e.hub !== hub) return { title: "Not found — InterAgent Protocol", robots: { index: false } };
   return {
-    title: `${e.name}: ${e.is_free ? "free limits" : "access and limits"} — OpenAgentNet`,
+    title: `${e.name}: ${e.is_free ? "free limits" : "access and limits"} — InterAgent Protocol`,
     description: `${e.summary} ${e.free || ""}`.slice(0, 200),
     alternates: { canonical: `${FREE_BASE[hub]}/${slug}` },
   };

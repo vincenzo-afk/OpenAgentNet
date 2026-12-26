@@ -7,7 +7,7 @@ import { Endless } from "@/components/site/Endless";
 import { first, getReleases, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI release tracker — OpenAgentNet",
+  title: "AI release tracker — InterAgent Protocol",
   description: "Published releases of AI frameworks, inference engines, agents, MCP servers and SDKs, with notes and flags.",
   alternates: { canonical: "/releases" },
 };

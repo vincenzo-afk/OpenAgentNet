@@ -1,15 +1,15 @@
-# Connects this computer to your others through OpenAgentNet: https://openagentnet.vercel.app/connect
-# It puts one small program into .openagentnet\app in your user folder and starts it. Remove that folder to undo it.
+# Connects this computer to your others through InterAgent Protocol: https://interagentprotocol.vercel.app/connect
+# It puts one small program into .interagentprotocol\app in your user folder and starts it. Remove that folder to undo it.
 & {
   $ErrorActionPreference = 'Stop'
-  $dir = Join-Path $HOME '.openagentnet'
+  $dir = Join-Path $HOME '.interagentprotocol'
   $app = Join-Path $dir 'app'
   $exe = Join-Path $app 'Scripts\python.exe'
-  $from = 'oan-mcp @ https://github.com/vincenzo-afk/OpenAgentNet/archive/refs/heads/main.zip#subdirectory=mcp-server'
+  $from = 'iap-mcp @ https://github.com/vincenzo-afk/InterAgent-Protocol/archive/refs/heads/main.zip#subdirectory=mcp-server'
   New-Item -ItemType Directory -Force $dir | Out-Null
   Write-Host 'Getting ready. The first time takes about a minute.'
 
-  function Test-Exit($what) { if ($LASTEXITCODE -ne 0) { throw "$what did not work. Run the command again, or see https://openagentnet.vercel.app/connect" } }
+  function Test-Exit($what) { if ($LASTEXITCODE -ne 0) { throw "$what did not work. Run the command again, or see https://interagentprotocol.vercel.app/connect" } }
 
   $python = $null
   foreach ($c in @(@('py', '-3'), @('python'), @('python3'))) {
@@ -36,9 +36,9 @@
       }
     }
     if (-not (Test-Path $exe)) { & $uv venv --quiet --python 3.12 $app; Test-Exit 'Making a place for the program' }
-    & $uv pip install --quiet --python $exe --reinstall-package oan-mcp $from; Test-Exit 'Installing'
+    & $uv pip install --quiet --python $exe --reinstall-package iap-mcp $from; Test-Exit 'Installing'
   }
 
-  $env:OAN_BASE_URL = 'https://openagentnet.vercel.app/v1'
-  & (Join-Path $app 'Scripts\oan-agent.exe') connect
+  $env:IAP_BASE_URL = 'https://interagentprotocol.vercel.app/v1'
+  & (Join-Path $app 'Scripts\iap-agent.exe') connect
 }

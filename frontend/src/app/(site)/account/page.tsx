@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { YouTabs } from "@/components/intel/YouTabs";
 import { AccountView } from "@/components/intel/Account";
 
-export const metadata: Metadata = { title: "Account — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Account — InterAgent Protocol", robots: { index: false } };
 
 export default function AccountPage() {
   return (

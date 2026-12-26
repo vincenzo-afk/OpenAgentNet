@@ -339,7 +339,7 @@ async def test_ingest_isolates_bad_records_and_stops_on_rate_limit(monkeypatch):
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls["n"] += 1
-        assert request.headers["user-agent"].startswith("OpenAgentNet-Catalogue")
+        assert request.headers["user-agent"].startswith("InterAgentProtocol-Catalogue")
         if calls["n"] == 1:
             return httpx.Response(200, json=[{"id": "a/ok", "pipeline_tag": "text-generation"}, {"id": "bad"}])
         return httpx.Response(429, headers={"retry-after": "60"})
@@ -355,7 +355,7 @@ async def test_ingest_isolates_bad_records_and_stops_on_rate_limit(monkeypatch):
     monkeypatch.setattr("app.catalogue.connectors.asyncio.sleep", no_wait)
     monkeypatch.setattr(service, "upsert", fake_upsert)
     client = httpx.AsyncClient(
-        transport=httpx.MockTransport(handler), headers={"User-Agent": "OpenAgentNet-Catalogue/test"}
+        transport=httpx.MockTransport(handler), headers={"User-Agent": "InterAgentProtocol-Catalogue/test"}
     )
     connector = HuggingFaceModels(client, delay=0, pipeline_tags=["text-generation", "translation"])
     stats = await ingest(_NestedDB(), connector, limit=10)

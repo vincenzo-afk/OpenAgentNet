@@ -8,8 +8,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from oan import sandbox
-from openagentnet import OpenAgentNetClient, OpenAgentNetError
+from iap import sandbox
+from interagentprotocol import InterAgentProtocolClient, InterAgentProtocolError
 
 
 def _json(value: Any) -> str:
@@ -24,9 +24,9 @@ def _payload(value: str) -> dict[str, Any]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="oan", description="OpenAgentNet command-line client")
-    parser.add_argument("--base-url", default=os.getenv("OAN_BASE_URL", "http://localhost:8000/v1"))
-    parser.add_argument("--token", default=os.getenv("OAN_TOKEN"))
+    parser = argparse.ArgumentParser(prog="iap", description="InterAgent Protocol command-line client")
+    parser.add_argument("--base-url", default=os.getenv("IAP_BASE_URL", "http://localhost:8000/v1"))
+    parser.add_argument("--token", default=os.getenv("IAP_TOKEN"))
     commands = parser.add_subparsers(dest="command", required=True)
 
     discover = commands.add_parser("discover", help="find registered agents")
@@ -131,7 +131,7 @@ def run(args: argparse.Namespace) -> int:
     if args.command == "sandbox":
         return sandbox.run(args.argv, seconds=args.seconds, image=args.image, folder=args.folder, write=args.write, network=args.network,
                            memory=args.memory, cpus=args.cpus)
-    with OpenAgentNetClient(args.base_url, token=args.token) as client:
+    with InterAgentProtocolClient(args.base_url, token=args.token) as client:
         if args.command == "discover":
             print(_json(client.discover(
                 args.capability,
@@ -221,8 +221,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return run(args)
-    except (OpenAgentNetError, ValueError, json.JSONDecodeError) as exc:
-        print(f"oan: {exc}", file=sys.stderr)
+    except (InterAgentProtocolError, ValueError, json.JSONDecodeError) as exc:
+        print(f"iap: {exc}", file=sys.stderr)
         return 1
 
 

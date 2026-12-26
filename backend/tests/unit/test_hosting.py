@@ -71,8 +71,8 @@ def test_counts_start_again_and_do_not_pile_up(monkeypatch):
     ({}, True, "9.9.9.9"),
     ({"X-Vercel-Forwarded-For": "1.2.3.4"}, True, "1.2.3.4"),
     ({"X-Vercel-Forwarded-For": "1.2.3.4"}, False, "9.9.9.9"),  # elsewhere anyone could write it
-    ({"X-Oan-Visitor": "5.5.5.5", "X-Oan-Site": "right"}, True, "5.5.5.5"),
-    ({"X-Oan-Visitor": "5.5.5.5", "X-Oan-Site": "wrong"}, False, "9.9.9.9"),
+    ({"X-Iap-Visitor": "5.5.5.5", "X-Iap-Site": "right"}, True, "5.5.5.5"),
+    ({"X-Iap-Visitor": "5.5.5.5", "X-Iap-Site": "wrong"}, False, "9.9.9.9"),
 ])
 def test_who_is_calling(monkeypatch, headers, serverless, expected):
     monkeypatch.setattr(rate_limit, "get_settings", lambda: SimpleNamespace(oan_site_secret="right", serverless=serverless))

@@ -97,7 +97,7 @@ class TestCanonicalJson:
 class TestApiKey:
     def test_generate_api_key(self):
         key = generate_api_key()
-        assert key.startswith("oan_")
+        assert key.startswith("iap_")
         assert len(key) > 10
 
     def test_hash_api_key(self):

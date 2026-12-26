@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit model-vs-DB schema mismatches (created while completing OpenAgentNet)."""
+"""Audit model-vs-DB schema mismatches (created while completing InterAgent Protocol)."""
 from __future__ import annotations
 
 import asyncio
@@ -9,7 +9,7 @@ import asyncpg
 from app.models import Base
 from app.models import *  # noqa: ensure models registered  # type: ignore
 
-URL = "postgresql://openagentnet:openagentnet@localhost:5432/openagentnet"
+URL = "postgresql://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol"
 
 
 async def main() -> None:

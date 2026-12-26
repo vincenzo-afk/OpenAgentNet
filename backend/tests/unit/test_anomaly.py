@@ -43,7 +43,7 @@ async def test_anomaly_tracker_flags_subject_at_threshold(monkeypatch) -> None:
     assert await anomaly.observe_anomaly("agent-1", "schema_violation", threshold=2) is False
     assert await anomaly.observe_anomaly("agent-1", "schema_violation", threshold=2) is True
     assert await anomaly.is_anomaly_flagged("agent-1") is True
-    assert redis.expiries["oan:anomaly:flag:agent-1"] == anomaly.FLAG_TTL_SECONDS
+    assert redis.expiries["iap:anomaly:flag:agent-1"] == anomaly.FLAG_TTL_SECONDS
 
 
 @pytest.mark.asyncio

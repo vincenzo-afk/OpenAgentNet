@@ -28,7 +28,7 @@ from app.arena.identity import hf_id, maker
 
 log = logging.getLogger(__name__)
 Record = dict[str, Any]
-AGENT = {"User-Agent": "OpenAgentNet-catalogue"}
+AGENT = {"User-Agent": "InterAgentProtocol-catalogue"}
 MAX_BYTES = 60_000_000
 
 

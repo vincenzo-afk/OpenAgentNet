@@ -1,11 +1,11 @@
-# Contributing to OpenAgentNet
+# Contributing to InterAgent Protocol
 
-Thank you for your interest in OpenAgentNet! This document covers how to set up
+Thank you for your interest in InterAgent Protocol! This document covers how to set up
 a development environment, run the tests, and get your changes merged.
 
 ## Development environment
 
-OpenAgentNet requires three infrastructure services plus the application:
+InterAgent Protocol requires three infrastructure services plus the application:
 
 | Service | Version | Purpose |
 |---|---|---|
@@ -80,7 +80,7 @@ PYTHONPATH=. python ../scripts/audit_schema.py   # expects ALL MATCH
   `app/schemas/` (Pydantic), `app/core/` (infra glue).
 - Resolve external agent identifiers with `app/core/identifiers.parse_agent_id`
   rather than raw `uuid.UUID(...)` casts — agents may present a UUID, a base58
-  key fingerprint, or a `did:oan:` identifier.
+  key fingerprint, or a `did:iap:` identifier.
 - Message envelopes are deduplicated by SHA-256 of the canonical JSON; do not
   re-implement hashing elsewhere.
 - Type-annotate new code and keep Pydantic v2 schemas (use `ConfigDict`, not

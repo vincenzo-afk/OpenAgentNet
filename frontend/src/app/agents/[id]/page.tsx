@@ -19,7 +19,7 @@ export default async function AgentDetailPage({
         <header className="site-header">
           <h1>
             <Link href="/dashboard" style={{ color: "var(--muted)", textDecoration: "none" }}>
-              OpenAgentNet
+              InterAgent Protocol
             </Link>
           </h1>
         </header>
@@ -45,7 +45,7 @@ export default async function AgentDetailPage({
       <header className="site-header">
         <h1>
           <Link href="/dashboard" style={{ color: "var(--muted)", textDecoration: "none" }}>
-            OpenAgentNet
+            InterAgent Protocol
           </Link>
           <span style={{ color: "var(--muted)" }}> / </span>
           <span>{agent.display_name || agent.name}</span>

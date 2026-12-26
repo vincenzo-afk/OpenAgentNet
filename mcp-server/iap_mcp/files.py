@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 MAX_BYTES = 5_000_000
-PROTECTED = re.compile(r"^(\.env(\..*)?|\.git|\.ssh|\.aws|\.gnupg|\.kube|\.docker|\.netrc|\.npmrc|\.pypirc|\.openagentnet|id_(rsa|dsa|ecdsa|ed25519)(\..*)?|"
+PROTECTED = re.compile(r"^(\.env(\..*)?|\.git|\.ssh|\.aws|\.gnupg|\.kube|\.docker|\.netrc|\.npmrc|\.pypirc|\.interagentprotocol|\.openagentnet|id_(rsa|dsa|ecdsa|ed25519)(\..*)?|"
                        r"credentials(\..*)?|secrets?(\..*)?|.*\.(pem|key|pfx|p12|jks|keystore|kdbx))$", re.I)
 DEVICES = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$", re.I)
 

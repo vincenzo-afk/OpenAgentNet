@@ -12,7 +12,7 @@ export async function ask<T>(as: Kind | null, path: string, method = "GET", body
   try {
     r = as ? await authed(as, path, init) : await fetch(API_BASE_URL + path, { ...init, headers: init.body ? { "Content-Type": "application/json" } : {} });
   } catch {
-    throw new Error("Could not reach OpenAgentNet. Try again in a moment.");
+    throw new Error("Could not reach InterAgent Protocol. Try again in a moment.");
   }
   if (r.status === 204) return undefined as T;
   if (r.ok) return readJson<T>(r);

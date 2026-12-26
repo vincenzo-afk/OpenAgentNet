@@ -41,7 +41,16 @@ const nextConfig = {
   // step. Keep it everywhere else (Linux, CI, containers); on Windows use `next start`.
   output: process.platform === "win32" && !process.env.NEXT_STANDALONE ? undefined : "standalone",
   poweredByHeader: false,
-  redirects: async () => [{ source: "/people", destination: "/published", permanent: true }],
+  redirects: async () => [
+    // The address from before the project was renamed. What a browser kept there (saved lists, messages) stays reachable.
+    {
+      source: "/:path((?!api/|_next/|saved|chat|sw\\.js).*)",
+      has: [{ type: "host", value: "openagentnet.vercel.app" }],
+      destination: "https://interagentprotocol.vercel.app/:path",
+      permanent: false,
+    },
+    { source: "/people", destination: "/published", permanent: true },
+  ],
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
   env: {
     // Backend base URL (defaults to the local dev stack).

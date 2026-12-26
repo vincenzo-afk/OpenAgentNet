@@ -1,6 +1,6 @@
 # Engineering Plan
 
-This document describes how OpenAgentNet will be built: team conventions, technical decisions, and the execution sequence.
+This document describes how InterAgent Protocol will be built: team conventions, technical decisions, and the execution sequence.
 
 ---
 

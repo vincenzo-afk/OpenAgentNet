@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { YouTabs } from "@/components/intel/YouTabs";
 import { MyProfile } from "@/components/profiles/MyProfile";
 
-export const metadata: Metadata = { title: "Your profile — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Your profile — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

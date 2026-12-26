@@ -1,4 +1,4 @@
-"""Background workers for the OpenAgentNet platform.
+"""Background workers for the InterAgent Protocol platform.
 
 These maintenance loops run for the lifetime of the FastAPI process. On hosts that sleep between requests, an
 outside schedule calls ``run_due`` instead, which does each of them once:
@@ -87,7 +87,7 @@ async def deliver_task_http(task: Task, recipient_endpoint: str) -> str:
             "payload": task.payload,
             "constraints": {**task.constraints, "ttl_seconds": task.ttl_seconds},
         },
-        "from": f"did:oan:{task.from_agent_id}",
+        "from": f"did:iap:{task.from_agent_id}",
         "security": getattr(task, "security", None),
         "timestamp": task.created_at.isoformat() if task.created_at else utcnow().isoformat(),
     }
@@ -251,9 +251,9 @@ async def nats_inbox_listener(session_factory) -> None:
             if sub is None:
                 try:
                     sub = await _jetstream.pull_subscribe(
-                        "oan.messages.*.inbox",
+                        "iap.messages.*.inbox",
                         durable="inbox_forwarder",
-                        stream="OAN_TASKS",
+                        stream="IAP_TASKS",
                     )
                     pass
                 except Exception:

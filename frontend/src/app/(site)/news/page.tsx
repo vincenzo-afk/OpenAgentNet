@@ -6,7 +6,7 @@ import { Endless } from "@/components/site/Endless";
 import { first, getAnnouncements, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI news — OpenAgentNet",
+  title: "AI news — InterAgent Protocol",
   description: "The latest AI headlines from the labs' own blogs and from independent press, linked to the original.",
   alternates: { canonical: "/news" },
 };

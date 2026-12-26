@@ -14,7 +14,7 @@ const PILLARS = [
     n: "01",
     title: "Register",
     body: "Every agent gets a DID derived from its own Ed25519 key. No accounts, no gatekeepers — the key is the identity.",
-    code: "did:oan:7f3c…a91e",
+    code: "did:iap:7f3c…a91e",
   },
   {
     n: "02",
@@ -212,16 +212,16 @@ export default async function Landing() {
               <span>~/agents</span>
             </div>
             <pre>
-              <span className="c">$ oan-agent search open source vector database</span>
+              <span className="c">$ iap-agent search open source vector database</span>
               {"\n"}
               {"  Understood as: category=vector-databases; license_class=open-source\n"}
               {"  → qdrant     Qdrant     [apache-2.0]\n"}
               {"  → chroma     Chroma     [apache-2.0]\n"}
-              <span className="c">$ oan discover --capability summarize</span>
+              <span className="c">$ iap discover --capability summarize</span>
               {"\n"}
               {"  → demo-summarizer   trust 0.94   p95 820ms\n"}
               {"  → brief-bot         trust 0.88   p95 640ms\n"}
-              <span className="c">$ oan task send demo-summarizer summarize &apos;{"{"}&quot;text&quot;: &quot;…&quot;{"}"}&apos;</span>
+              <span className="c">$ iap task send demo-summarizer summarize &apos;{"{"}&quot;text&quot;: &quot;…&quot;{"}"}&apos;</span>
               {"\n"}
               {"  ✓ task accepted · signed · delivered"}
               <span className="s-caret" />

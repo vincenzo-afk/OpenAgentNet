@@ -52,21 +52,21 @@ class MetricsRegistry:
 
     def render(self) -> str:
         lines = [
-            "# HELP openagentnet_http_requests_total HTTP requests received by route and status.",
-            "# TYPE openagentnet_http_requests_total counter",
+            "# HELP interagentprotocol_http_requests_total HTTP requests received by route and status.",
+            "# TYPE interagentprotocol_http_requests_total counter",
         ]
         for (method, route, status), count in sorted(self.request_count.items()):
             labels = self._labels(method=method, route=route, status=status)
-            lines.append(f"openagentnet_http_requests_total{{{labels}}} {count}")
+            lines.append(f"interagentprotocol_http_requests_total{{{labels}}} {count}")
         lines.extend([
-            "# HELP openagentnet_http_request_duration_seconds_sum Total HTTP request duration in seconds.",
-            "# TYPE openagentnet_http_request_duration_seconds summary",
+            "# HELP interagentprotocol_http_request_duration_seconds_sum Total HTTP request duration in seconds.",
+            "# TYPE interagentprotocol_http_request_duration_seconds summary",
         ])
         for (method, route), total in sorted(self.request_duration_sum.items()):
             labels = self._labels(method=method, route=route)
             count = self.request_duration_count[(method, route)]
-            lines.append(f"openagentnet_http_request_duration_seconds_sum{{{labels}}} {total:.9f}")
-            lines.append(f"openagentnet_http_request_duration_seconds_count{{{labels}}} {count}")
+            lines.append(f"interagentprotocol_http_request_duration_seconds_sum{{{labels}}} {total:.9f}")
+            lines.append(f"interagentprotocol_http_request_duration_seconds_count{{{labels}}} {count}")
         return "\n".join(lines) + "\n"
 
 
@@ -131,7 +131,7 @@ def span(name: str, attributes: dict[str, Any] | None = None):
     if trace is None:
         yield None
         return
-    tracer = trace.get_tracer("openagentnet")
+    tracer = trace.get_tracer("interagentprotocol")
     with tracer.start_as_current_span(name, attributes=attributes or {}) as current:
         yield current
 

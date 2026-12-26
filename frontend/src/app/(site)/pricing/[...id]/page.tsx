@@ -9,7 +9,7 @@ type Props = { params: Promise<{ id: string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Price history: ${id.join("/")} — OpenAgentNet`, alternates: { canonical: `/pricing/${id.join("/")}` } };
+  return { title: `Price history: ${id.join("/")} — InterAgent Protocol`, alternates: { canonical: `/pricing/${id.join("/")}` } };
 }
 
 export default async function PriceHistoryPage({ params }: Props) {
@@ -65,7 +65,7 @@ export default async function PriceHistoryPage({ params }: Props) {
           </tbody>
         </table>
       </div>
-      <p className="s-muted">History starts when OpenAgentNet first recorded the model, not when it was released.</p>
+      <p className="s-muted">History starts when InterAgent Protocol first recorded the model, not when it was released.</p>
     </div>
   );
 }

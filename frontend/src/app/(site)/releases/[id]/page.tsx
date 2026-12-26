@@ -10,8 +10,8 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await getRelease((await params).id);
-  if (!r?.resource) return { title: "Release — OpenAgentNet", robots: { index: false } };
-  return { title: `${r.resource.name} ${r.tag} — release notes — OpenAgentNet`, robots: { index: false } };
+  if (!r?.resource) return { title: "Release — InterAgent Protocol", robots: { index: false } };
+  return { title: `${r.resource.name} ${r.tag} — release notes — InterAgent Protocol`, robots: { index: false } };
 }
 
 export default async function ReleasePage({ params }: Props) {
@@ -30,7 +30,7 @@ export default async function ReleasePage({ params }: Props) {
         </h1>
         <p className="s-lead">
           Published {day(r.published_at)}
-          {r.previous_tag ? ` · previous release ${r.previous_tag}` : ""} · seen by OpenAgentNet {day(r.discovered_at)}
+          {r.previous_tag ? ` · previous release ${r.previous_tag}` : ""} · seen by InterAgent Protocol {day(r.discovered_at)}
         </p>
         <Flags flags={r.flags} />
         <div className="s-toolbar">

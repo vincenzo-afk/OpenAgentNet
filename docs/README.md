@@ -1,15 +1,15 @@
-# OpenAgentNet
+# InterAgent Protocol
 
 **The protocol and infrastructure layer for AI agent networks.**
 
-OpenAgentNet is an open infrastructure standard that enables AI agents to discover each other, verify capabilities, delegate tasks, exchange context, and cooperate on goals—securely and at scale.
+InterAgent Protocol is an open infrastructure standard that enables AI agents to discover each other, verify capabilities, delegate tasks, exchange context, and cooperate on goals—securely and at scale.
 
 ```
 Today:    Human → Website → API
 Future:   Agent → Agent → Agent
 ```
 
-> Think of OpenAgentNet as the internet for AI agents: a common protocol and infrastructure layer that lets any agent find, verify, and work with any other agent—regardless of who built them.
+> Think of InterAgent Protocol as the internet for AI agents: a common protocol and infrastructure layer that lets any agent find, verify, and work with any other agent—regardless of who built them.
 
 ---
 
@@ -33,7 +33,7 @@ Future:   Agent → Agent → Agent
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                        OpenAgentNet                          │
+│                        InterAgent Protocol                          │
 │                                                              │
 │  ┌─────────────┐   ┌──────────────┐   ┌─────────────────┐  │
 │  │   Registry  │   │  Discovery   │   │   Messaging      │  │
@@ -68,8 +68,8 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system design.
 ### Local Development
 
 ```bash
-git clone https://github.com/openagentnet/openagentnet.git
-cd openagentnet
+git clone https://github.com/vincenzo-afk/InterAgent-Protocol.git
+cd InterAgent-Protocol
 cp .env.example .env
 
 # Start infrastructure
@@ -132,7 +132,7 @@ curl -X POST http://localhost:8000/v1/messages/send \
 ## Project Structure
 
 ```
-openagentnet/
+interagentprotocol/
 ├── backend/              # FastAPI backend
 │   ├── app/
 │   │   ├── api/v1/      # Route handlers

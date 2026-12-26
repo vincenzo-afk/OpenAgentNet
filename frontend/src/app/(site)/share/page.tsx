@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Share } from "@/components/profiles/Share";
 
 export const metadata: Metadata = {
-  title: "Publish — OpenAgentNet",
+  title: "Publish — InterAgent Protocol",
   description: "Add a link to an AI project, agent, app, model or article you published, so people here can find it.",
   alternates: { canonical: "/share" },
 };

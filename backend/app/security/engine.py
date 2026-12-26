@@ -23,7 +23,7 @@ from app.security import content, dlp, events
 from app.security.policy import effective, platform_policy
 from app.security.rules import STOPPED, TOOLS, Decision, Facts, NotAllowed, Verdict, alive, deny, inside, may_call, may_carry, may_reach, may_use
 
-COMPUTER_JOBS = frozenset({"hello", "do-task"})  # what `oan-agent connect` answers
+COMPUTER_JOBS = frozenset({"hello", "do-task"})  # what `iap-agent connect` answers
 IS_COMPUTER = Agent.tags.any("computer") & (AgentSecurity.access == "approved")
 ASK_DAYS, YES_HOURS, MAX_PENDING = 7, 24, 20
 

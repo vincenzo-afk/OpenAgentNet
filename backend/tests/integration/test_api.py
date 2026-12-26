@@ -30,7 +30,7 @@ class TestHealthEndpoint:
         response = await client.get("/")
         assert response.status_code == 200
         data = response.json()
-        assert data["name"] == "OpenAgentNet"
+        assert data["name"] == "InterAgent Protocol"
         assert data["version"] == "0.1.0"
 
     @pytest.mark.asyncio
@@ -38,7 +38,7 @@ class TestHealthEndpoint:
         response = await client.get("/metrics", headers={"X-Request-ID": "integration-test-id"})
         assert response.status_code == 200
         assert response.headers["X-Request-ID"] == "integration-test-id"
-        assert "openagentnet_http_requests_total" in response.text
+        assert "interagentprotocol_http_requests_total" in response.text
 
     @pytest.mark.asyncio
     async def test_request_id_is_generated(self, client: AsyncClient):

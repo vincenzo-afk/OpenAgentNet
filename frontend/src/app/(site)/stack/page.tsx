@@ -5,7 +5,7 @@ import { Unavailable } from "@/components/catalogue/Unavailable";
 import { getStack, type Params } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
-  title: "Build an AI stack — OpenAgentNet",
+  title: "Build an AI stack — InterAgent Protocol",
   description:
     "Pick a goal, such as RAG, a coding setup or a voice agent, and get a model, runtime, tools and guardrails for each layer.",
   alternates: { canonical: "/stack" },

@@ -231,7 +231,7 @@ function WithProfile({ children }: { children: ReactNode }) {
   if (me === undefined) return <p className="s-muted">Loading…</p>;
   return me ? <>{children}</> : <CreateProfile done={(p) => {
     setMe(p);
-    window.dispatchEvent(new Event("oan-session")); // pages that wait for a profile look again
+    window.dispatchEvent(new Event("iap-session")); // pages that wait for a profile look again
   }} />;
 }
 

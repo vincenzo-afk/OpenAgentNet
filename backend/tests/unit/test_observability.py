@@ -23,9 +23,9 @@ def test_metrics_registry_renders_prometheus_counters() -> None:
     registry = MetricsRegistry()
     registry.observe_request("GET", "/health", 200, 0.125)
     output = registry.render()
-    assert "openagentnet_http_requests_total" in output
+    assert "interagentprotocol_http_requests_total" in output
     assert 'method="GET"' in output
-    assert "openagentnet_http_request_duration_seconds_sum" in output
+    assert "interagentprotocol_http_request_duration_seconds_sum" in output
 
 
 def test_configure_tracing_installs_sdk_provider() -> None:

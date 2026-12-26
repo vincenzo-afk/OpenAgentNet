@@ -25,7 +25,7 @@ NETWORK = "network-agent"  # not something a person can pick: it needs proof
 HANDLE = re.compile(r"[a-z0-9](?:-?[a-z0-9]){2,29}")
 # Names that would look like the site speaking, and words the site uses in its own addresses.
 RESERVED = frozenset("about account entries queue admin administrator agent agents api chat help me messages mod moderation moderator new official "
-                     "openagentnet people profile profiles root security settings staff support system team".split())
+                     "interagentprotocol iap openagentnet people profile profiles root security settings staff support system team".split())
 
 
 def _text(value: str) -> str:
@@ -72,7 +72,7 @@ def handle(value: str) -> str:
     value = value.strip().lower().removeprefix("@")
     if not HANDLE.fullmatch(value):
         raise ValueError("use 3 to 30 letters, numbers and single hyphens")
-    if value in RESERVED or "openagentnet" in value.replace("-", ""):
+    if value in RESERVED or re.search("interagentprotocol|openagentnet", value.replace("-", "")):
         raise ValueError("this name is reserved")
     return value
 

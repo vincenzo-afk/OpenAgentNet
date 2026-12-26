@@ -44,7 +44,7 @@ async def test_another_database_account_sees_nothing_private(db):  # noqa: F811
     """Even one that was given the right to read every table."""
     await db.execute(text("INSERT INTO profiles (handle, clerk_id, name, bio, links, interests, hidden, suspended, reports, created_at)"
                           " VALUES ('rowtest', 'rowtest', 'x', '', '[]', '[]', false, false, '[]', now())"))
-    role = f"oan_reader_{uuid.uuid4().hex[:8]}"
+    role = f"iap_reader_{uuid.uuid4().hex[:8]}"
     async with db.begin_nested() as inside:
         for statement in (f"CREATE ROLE {role}", f"GRANT USAGE ON SCHEMA public TO {role}", f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {role}", f"SET LOCAL ROLE {role}"):
             await db.execute(text(statement))

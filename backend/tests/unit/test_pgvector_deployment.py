@@ -10,12 +10,12 @@ def test_compose_postgres_image_includes_pgvector():
 
 
 def test_kubernetes_postgres_image_includes_pgvector():
-    manifest = (REPO_ROOT / "infra/k8s/openagentnet.yaml").read_text()
+    manifest = (REPO_ROOT / "infra/k8s/interagentprotocol.yaml").read_text()
     assert "image: pgvector/pgvector:pg16" in manifest
 
 
 def test_kubernetes_backend_has_scaling_and_disruption_controls():
-    manifest = (REPO_ROOT / "infra/k8s/openagentnet.yaml").read_text()
+    manifest = (REPO_ROOT / "infra/k8s/interagentprotocol.yaml").read_text()
     assert "kind: HorizontalPodAutoscaler" in manifest
     assert "minReplicas: 3" in manifest
     assert "maxReplicas: 20" in manifest

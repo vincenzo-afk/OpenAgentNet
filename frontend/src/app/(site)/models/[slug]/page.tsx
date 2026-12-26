@@ -12,9 +12,9 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = await getModel((await params).slug);
-  if (!m) return { title: "Not found — OpenAgentNet" };
+  if (!m) return { title: "Not found — InterAgent Protocol" };
   return {
-    title: `${m.name}: test results — OpenAgentNet`,
+    title: `${m.name}: test results — InterAgent Protocol`,
     description: `How ${m.name}${m.maker ? ` by ${m.maker}` : ""} does in ${m.tracks} published tests, with the source of every number.`,
     alternates: { canonical: `/models/${m.slug}` },
     robots: m.paper ? { index: false, follow: true } : undefined, // a method from one paper: too little for a search result

@@ -86,7 +86,7 @@ def verify_api_key(raw_key: str, key_hash: str) -> bool:
 
 
 def generate_api_key() -> str:
-    """Generate API key: oan_ + 48 base62 characters (SECURITY.md requirement)."""
+    """Generate API key: iap_ + 48 base62 characters (SECURITY.md requirement)."""
     alphabet = string.ascii_letters + string.digits  # base62
     random_part = "".join(secrets.choice(alphabet) for _ in range(48))
-    return "oan_" + random_part
+    return "iap_" + random_part

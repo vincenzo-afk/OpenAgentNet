@@ -6,12 +6,12 @@ matching Python function and reports the outcome. Inside a handler,
 ``ctx.ask(...)`` sends a sub-task to any other agent on the network (for
 example one running on a friend's laptop) and waits for its answer.
 
-    oan-agent init agent.py summarize          # write a starter file
-    oan-agent run agent.py --key agent.json    # bring the agent online
-    oan-agent ask <agent-id> summarize '{"text": "..."}'
+    iap-agent init agent.py summarize          # write a starter file
+    iap-agent run agent.py --key agent.json    # bring the agent online
+    iap-agent ask <agent-id> summarize '{"text": "..."}'
 
 Many computers and many agents work together the same way. ``ctx.share(...)`` splits a list of jobs between
-several agents and passes a job on when one of them fails; ``oan-agent run a.py b.py`` runs several agents on
+several agents and passes a job on when one of them fails; ``iap-agent run a.py b.py`` runs several agents on
 one computer; and the same key file on several computers makes them share one agent's work, because the
 network hands every task out once.
 
@@ -173,7 +173,7 @@ class Client:
 
         if not jobs:
             return []
-        with ThreadPoolExecutor(max_workers=min(len(jobs), MAX_PARALLEL), thread_name_prefix="oan-ask") as pool:
+        with ThreadPoolExecutor(max_workers=min(len(jobs), MAX_PARALLEL), thread_name_prefix="iap-ask") as pool:
             return list(pool.map(one, jobs))
 
     def share(self, agent_ids: list[str], capability_name: str, payloads: list[dict[str, Any]], timeout: float = 600) -> list[Any]:
@@ -227,7 +227,7 @@ class Client:
                             alive.discard(agent_id)
                     todo.put(i)
 
-        with ThreadPoolExecutor(max_workers=len(agent_ids), thread_name_prefix="oan-share") as pool:
+        with ThreadPoolExecutor(max_workers=len(agent_ids), thread_name_prefix="iap-share") as pool:
             for f in [pool.submit(work, a) for a in agent_ids]:
                 f.result()
         if missing := [i for i in range(len(payloads)) if i not in done]:
@@ -326,7 +326,7 @@ class TaskContext:
         return self.client.allow_tool(name, arguments, self.task_id, wait)
 
     def folder(self, root: str | Path) -> Folder:
-        """A folder whose files a task may name. See :class:`oan_mcp.files.Folder`."""
+        """A folder whose files a task may name. See :class:`iap_mcp.files.Folder`."""
         return Folder(root)
 
     def ask(self, agent_id: str, capability_name: str, payload: dict[str, Any] | None = None, timeout: float = 600,
@@ -412,7 +412,7 @@ def serve(
     stop = stop or threading.Event()
     slots = threading.Semaphore(concurrency)
     backoff = 1.0
-    with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="oan-task") as pool:
+    with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="iap-task") as pool:
         while not stop.is_set():
             # Wait for one free slot, then take any others that are free too.
             if not slots.acquire(timeout=1):
@@ -441,13 +441,13 @@ def serve(
 # CLI                                                                         #
 # --------------------------------------------------------------------------- #
 
-TEMPLATE = '''"""{name}: an OpenAgentNet agent that runs on this computer.
+TEMPLATE = '''"""{name}: an InterAgent Protocol agent that runs on this computer.
 
-Start it with:  oan-agent run {file}
+Start it with:  iap-agent run {file}
 Each function below answers one capability. Return any JSON value.
 """
 
-from oan_mcp.worker import Decline, capability
+from iap_mcp.worker import Decline, capability
 {handlers}
 
 # Collaborate with an agent on another computer: inside any handler,
@@ -472,7 +472,7 @@ def {fn}(payload, ctx):
 
 def load_handlers(path: Path) -> dict[str, Handler]:
     _REGISTRY.clear()
-    spec = importlib.util.spec_from_file_location(f"oan_agent_{path.stem}", path)
+    spec = importlib.util.spec_from_file_location(f"iap_agent_{path.stem}", path)
     if spec is None or spec.loader is None:
         raise SystemExit(f"Cannot load {path}")
     module = importlib.util.module_from_spec(spec)
@@ -490,25 +490,25 @@ def resolve_agent(key: str | None, as_agent: str | None) -> StoredAgent:
         agent = StoredAgent(**{k: data.get(k, "") for k in StoredAgent.__dataclass_fields__})
         if not agent.private_key_pem:
             raise SystemExit(f"{key} has no private key")
-        store.save(agent)  # so `oan-mcp` and later runs find it without --key
+        store.save(agent)  # so `iap-mcp` and later runs find it without --key
         return agent
     agent = store.find(as_agent)
     if agent is None:
         raise SystemExit(
-            "No agent key found. Connect one first with `oan-agent join <name> <capability>`, "
+            "No agent key found. Connect one first with `iap-agent join <name> <capability>`, "
             "or pass --key <key file of an agent you have>."
         )
     return agent
 
 
 def _cmd_join(args: argparse.Namespace) -> None:
-    owner = os.environ.get("OAN_API_KEY", "").strip()
+    owner = os.environ.get("IAP_API_KEY", "").strip()
     if not owner:
-        raise SystemExit("Set OAN_API_KEY first. Make the key on the website, under Account.")
+        raise SystemExit("Set IAP_API_KEY first. Make the key on the website, under Account.")
     slug, caps = slugify(args.name), args.capabilities or ["echo"]
     if len(slug) < 2 or not all(SLUG.match(c) for c in caps):
         raise SystemExit("Use lowercase letters, digits and dashes for capabilities, and a name of at least two letters")
-    base = (os.environ.get("OAN_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+    base = (os.environ.get("IAP_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
     key = Ed25519PrivateKey.generate()
     manifest = build_manifest(key, name=slug, display_name=args.name, description=args.about or args.name, endpoint="inbox:",
                               capabilities=[{"name": c, "description": c.replace("-", " ").capitalize()} for c in caps])
@@ -519,7 +519,7 @@ def _cmd_join(args: argparse.Namespace) -> None:
     path = KeyStore().save(StoredAgent(agent_id=made["agent_id"], did=made["did"], name=slug, display_name=args.name, base_url=base,
                                        private_key_pem=private_key_pem(key), token=made["api_token"], created_at=datetime.now(UTC).isoformat()))
     print(f"{args.name} is connected ({made['agent_id']}).\nIts key is in {path}. Copy that file to run it on another computer, and keep it private.\n"
-          f"Next: oan-agent init agent.py {' '.join(caps)}, then oan-agent run agent.py --as {slug}")
+          f"Next: iap-agent init agent.py {' '.join(caps)}, then iap-agent run agent.py --as {slug}")
 
 
 def _cmd_init(args: argparse.Namespace) -> None:
@@ -529,7 +529,7 @@ def _cmd_init(args: argparse.Namespace) -> None:
     caps = args.capabilities or ["echo"]
     handlers = "".join(HANDLER.format(cap=c, fn=c.replace("-", "_")) for c in caps)
     path.write_text(TEMPLATE.format(name=path.stem, file=path.name, handlers=handlers), encoding="utf-8")
-    print(f"Wrote {path} with: {', '.join(caps)}. Edit it, then: oan-agent run {path}")
+    print(f"Wrote {path} with: {', '.join(caps)}. Edit it, then: iap-agent run {path}")
 
 
 def _pairs(files: list[str], as_agent: str | None, key: str | None) -> list[tuple[str, str | None]]:
@@ -553,7 +553,7 @@ def _cmd_run(args: argparse.Namespace) -> None:
             raise SystemExit(f"No saved agent called '{who}' for {file}. Write {file}=<agent name> to pick one.") from None
         if any(c.agent.agent_id == agent.agent_id for c, _ in ready):
             raise SystemExit(f"{agent.name} is listed twice. Give each file its own agent.")
-        client = Client(agent, os.environ.get("OAN_BASE_URL"))
+        client = Client(agent, os.environ.get("IAP_BASE_URL"))
         ready.append((client, load_handlers(Path(file))))
         client.token()  # fail fast on a wrong key or unreachable network
     stop = threading.Event()
@@ -580,7 +580,7 @@ def _cmd_run(args: argparse.Namespace) -> None:
 
 
 def _cmd_ask(args: argparse.Namespace) -> None:
-    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("OAN_BASE_URL"))
+    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("IAP_BASE_URL"))
     try:
         payload = json.loads(args.payload) if args.payload else {}
     except json.JSONDecodeError:
@@ -594,7 +594,7 @@ def _cmd_ask(args: argparse.Namespace) -> None:
 
 
 def _cmd_share(args: argparse.Namespace) -> None:
-    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("OAN_BASE_URL"))
+    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("IAP_BASE_URL"))
     jobs = json.loads(Path(args.jobs).read_text(encoding="utf-8"))
     if not isinstance(jobs, list) or not jobs:
         raise SystemExit(f"{args.jobs} must hold a JSON list of jobs")
@@ -607,7 +607,7 @@ def _cmd_share(args: argparse.Namespace) -> None:
 
 
 def _cmd_team(args: argparse.Namespace) -> None:
-    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("OAN_BASE_URL"))
+    client = Client(resolve_agent(args.key, args.as_agent), os.environ.get("IAP_BASE_URL"))
     if args.action == "create":
         team = client.call("POST", "/teams", json={"name": args.name, "member_agent_ids": args.agents})
     elif args.action == "show":
@@ -625,7 +625,7 @@ def _cmd_team(args: argparse.Namespace) -> None:
 
 
 def _cmd_search(args: argparse.Namespace) -> None:
-    base = (os.environ.get("OAN_BASE_URL") or "http://localhost:8000/v1").rstrip("/")
+    base = (os.environ.get("IAP_BASE_URL") or "http://localhost:8000/v1").rstrip("/")
     params: dict[str, Any] = {"q": " ".join(args.query), "per_page": args.limit}
     if args.category:
         params["category"] = args.category
@@ -650,7 +650,7 @@ def _cmd_search(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="oan-agent", description="Run and talk to OpenAgentNet agents.")
+    parser = argparse.ArgumentParser(prog="iap-agent", description="Run and talk to InterAgent Protocol agents.")
     sub = parser.add_subparsers(dest="command", required=True)
     add_commands(sub)
 
@@ -660,7 +660,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=_cmd_init)
 
-    p = sub.add_parser("join", help="connect a new agent to the network (needs OAN_API_KEY)")
+    p = sub.add_parser("join", help="connect a new agent to the network (needs IAP_API_KEY)")
     p.add_argument("name")
     p.add_argument("capabilities", nargs="*", help="what it can do, for example: summarize translate")
     p.add_argument("--about", help="one sentence about the agent")

@@ -1,4 +1,4 @@
-# OpenAgentNet — State for Phase-2..7 completion plan (user follow-up request)
+# InterAgent Protocol — State for Phase-2..7 completion plan (user follow-up request)
 
 User request: "continue and fix the entire project which all the features left off fix all them" — i.e. complete the remaining roadmap phases (Phase 2 Trust & Reputation, Phase 3 Negotiation, Phase 4 Orchestration, Phase 5 Shared Memory, Phase 6 Marketplace depth; Phase 7 distributed execution/federation is out-of-scope/too large — propose as future).
 
@@ -6,9 +6,9 @@ User request: "continue and fix the entire project which all the features left o
 Phase 1 done: registry, discovery, messaging w/ NATS JetStream + HTTP fallback, tasks, trust baseline, negotiations (basic), workflows (basic), memory (basic), marketplace (basic), heartbeat, e2e_test.py ALL PASSING, 24 pytest pass, schema audit ALL MATCH, frontend Next.js dashboard (agents, detail, marketplace, messages pages), CI workflow, CONTRIBUTING, LICENSE, README, roadmap Phase 1 marked complete.
 
 ## Environment (working in sandbox)
-- Repo: /home/ubuntu/OpenAgentNet (git@main, origin vincenzo-afk/OpenAgentNet)
+- Repo: /home/ubuntu/OpenAgentNet (git@main, origin vincenzo-afk/InterAgent-Protocol)
 - Backend runs: uvicorn app.main:app on :8000, log /tmp/backend.log, cd backend, PYTHONPATH=/home/ubuntu/OpenAgentNet/backend
-- DB: postgresql://openagentnet:openagentnet@localhost:5432/openagentnet (sudo -u postgres psql)
+- DB: postgresql://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol (sudo -u postgres psql)
 - Redis :6379, NATS jetstream store /tmp/natsdata on :4222
 - JWT keys: backend/keys/jwt_private.pem (RSA, openssl genrsa 2048); generate via backend/scripts/generate-keys.sh
 - E2E script: /home/ubuntu/OpenAgentNet/e2e_test.py (ALL CHECKS PASSED)
@@ -112,16 +112,16 @@ Plan: /home/ubuntu/plan.md (approved). Working top-down: P2 -> P3 -> P4 -> P5 ->
 - schemas/negotiation.py: added round_number to NegotiationResponseSchema, NegotiationRoundDetail, NegotiationListResponse.
 - scripts/check_phase3.py ALL PASSING (creates 2 fresh agents itself — do NOT reuse demo_token, which belongs to stale agent 6a040e9b).
 - e2e_test.py updated negotiation section: e2e agent proposes to latest demo-summarizer using demo_token for target auth; counter->decline-wrong-side(400)->accept->get detail+rounds->list. demo_token loaded from /tmp/demo_token.txt (fallback '') at module top.
-- NATS: OAN_EVENTS stream shows 32 msgs incl negotiation_* events (fetch on JetStreamContext works; my earlier 'no attribute fetch' error was a usage bug).
+- NATS: IAP_EVENTS stream shows 32 msgs incl negotiation_* events (fetch on JetStreamContext works; my earlier 'no attribute fetch' error was a usage bug).
 - TODO: commit+push Phase 3; then Phase 4.
 
 ## ENV REMINDERS (all phases)
 - Server: cd /home/ubuntu/OpenAgentNet/backend && nohup env OPERATOR_SECRET=ops-secret uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 & ; kill $(pgrep -f "uvicorn app.main:app --port 8000")
-- Migrations: cd backend && DATABASE_URL=postgresql://openagentnet:openagentnet@localhost:5432/openagentnet alembic upgrade head
+- Migrations: cd backend && DATABASE_URL=postgresql://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol alembic upgrade head
 - pytest 24 tests; e2e: python3 e2e_test.py; redis-cli FLUSHDB between runs; PYTHONPATH=. for scripts.
 - Git: git -c user.name="vincenzo-afk" -c user.email="itsmebk2007@gmail.com" commit/push origin main.
 - Demo agents go 'inactive' (heartbeat worker); discover only returns active agents.
-- parse_agent_id handles uuid.UUID + str + did:oan: prefix.
+- parse_agent_id handles uuid.UUID + str + did:iap: prefix.
 - Route order: literal routes BEFORE /{param} catch-alls (e2e fixed in trust.py; negotiations.py already ordered correctly).
 
 ## PHASE 3 — COMPLETE & PUSHED (commit 9c974e6, revert of pnpm-workspace in bb0e628)
@@ -154,7 +154,7 @@ Plan: /home/ubuntu/plan.md (approved). Working top-down: P2 -> P3 -> P4 -> P5 ->
 
 ## P4 state update 2
 - Commit-before-dispatch fix applied; workflows STILL stay pending. So the _run_workflow task is not the issue OR it fails immediately. Next: instrument with logger to see what happens. Run: check backend log for any orchestration log lines. Suspect: _run_workflow imports `from app.models.task import Task` at module end — OK. Suspect 2: the task dies with exception swallowed by asyncio create_task default? create_task exceptions ARE logged to loop ("Task exception was never retrieved" printed to stderr/log). Check log for "Task exception" or "never retrieved".
-- NATS fetch error in check script: 'JetStreamContext' object has no attribute 'fetch'. nats-py old API: use js.pull/subscribe or js.fetch requires... In nats-py, JetStream.fetch(stream=..., batch=...) DOES exist in recent versions. Error says no attribute — maybe `await js.stream_info` worked but `fetch` isn't exposed: use `js.pull(...)`? Actually correct: `await js.fetch(batch=n, stream="OAN_EVENTS")` is valid in nats-py >= 2.x. Maybe our installed version older. Alternative: subscribe with wildcard `oan.events.workflow.>` via nc.subscribe (core NATS — events are published to subject directly AND to stream; core subscribe on live stream works). USE: await nc.subscribe("oan.events.workflow.>", cb=...) with time.sleep(1) then count. Simpler + reliable.
+- NATS fetch error in check script: 'JetStreamContext' object has no attribute 'fetch'. nats-py old API: use js.pull/subscribe or js.fetch requires... In nats-py, JetStream.fetch(stream=..., batch=...) DOES exist in recent versions. Error says no attribute — maybe `await js.stream_info` worked but `fetch` isn't exposed: use `js.pull(...)`? Actually correct: `await js.fetch(batch=n, stream="IAP_EVENTS")` is valid in nats-py >= 2.x. Maybe our installed version older. Alternative: subscribe with wildcard `iap.events.workflow.>` via nc.subscribe (core NATS — events are published to subject directly AND to stream; core subscribe on live stream works). USE: await nc.subscribe("iap.events.workflow.>", cb=...) with time.sleep(1) then count. Simpler + reliable.
 - Workflow dispatch still failing: verify with curl after restart — POST workflow then GET after 10s check status.
 
 ## P4 state update 3
@@ -170,7 +170,7 @@ Dispatch tasks DO enter (_run_workflow prints DISPATCH_ENTRY) but then nothing e
 NEW THEORY: `asyncio.create_task` was called inside a sync-ish spot? No, handler is async.
 NEXT DEBUG IDEA: the task may be running but its prints go to the log... they don't appear. So the loop stops executing that task entirely → task cancelled by FastAPI? Uvicorn/Starlette may cancel remaining tasks on lifespan shutdown — but server stays up.
 IMPORTANT CLUE: earlier run log showed `Task exception was never retrieved ... TypeError("'async_generator' object is not iterable")` at line 242 (deps loop `all(await ... for ...)` was the actual bug — fixed). BUT current runs show NO Task exception messages despite nothing happening. Wait — maybe 'Dispatch aborted' logger.info + print exist only in the if-block; print 'DISPATCH_ENTRY' is unconditional and appears. After it: `session_factory = get_session_factory()` sync; `async with session_factory() as session:` → async; then execute. If execute HUNG, other awaits would work (GET served) because hang is in asyncpg connection checkout? Pool size 20. Check pg_stat_activity from postgres for idle/active connections in state 'idle in transaction' piling up — if tasks are all waiting on connections that were never released (a previous task leaked a connection and transaction lock?) Actually asyncpg has statement cache issues with SQLAlchemy? Known: asyncpg + SQLAlchemy 2 + `expire_on_commit=False` fine.
-ACTION: check `sudo -u postgres psql -c "SELECT state, wait_event_type, wait_event FROM pg_stat_activity WHERE datname='openagentnet';"` — look for lock waits on workflows table (maybe an uncommitted txn from dispatch holding row locks — but tasks print entry then hang at SELECT which needs no lock... UNLESS the session.execute triggers an implicit BEGIN and some other txn holds AccessShareLock? Unlikely).
+ACTION: check `sudo -u postgres psql -c "SELECT state, wait_event_type, wait_event FROM pg_stat_activity WHERE datname='interagentprotocol';"` — look for lock waits on workflows table (maybe an uncommitted txn from dispatch holding row locks — but tasks print entry then hang at SELECT which needs no lock... UNLESS the session.execute triggers an implicit BEGIN and some other txn holds AccessShareLock? Unlikely).
 Also consider: maybe the task IS running but print goes to log (shows) and then `workflow.status != "pending"` early-return... but we'd see status change. The abort logger line never appears.
 ALTERNATIVE: the `async with session_factory() as session:` block — if get_session_factory's async_sessionmaker fails inside task (no loop-bound engine?), it would raise → Task exception logged. None logged.
 => Try adding prints after EACH line to pinpoint the exact hanging await.
@@ -223,7 +223,7 @@ STILL TODO:
 - also note: worker workflow_dispatch_worker in app/core/workers.py runs OrchestrationService()._run_workflow — with the atomic claim this is now safe.
 - After check passes: run pytest from repo root (python3 -m pytest), e2e_test.py (redis flush first), frontend build (pnpm build), commit+push P4.
 - P4 remaining items: optional workflows frontend page; ROADMAP update; notes.
-- Env: repo /home/ubuntu/OpenAgentNet, server: cd backend && nohup env OPERATOR_SECRET=ops-secret uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 &, kill via pgrep -f uvicorn. Redis: redis-cli FLUSHDB. DB: postgresql://openagentnet:openagentnet@localhost:5432/openagentnet, alembic in backend dir. Git push: git -c user.name="vincenzo-afk" -c user.email="itsmebk2007@gmail.com" commit -am "..." && git push origin main
+- Env: repo /home/ubuntu/OpenAgentNet, server: cd backend && nohup env OPERATOR_SECRET=ops-secret uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 &, kill via pgrep -f uvicorn. Redis: redis-cli FLUSHDB. DB: postgresql://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol, alembic in backend dir. Git push: git -c user.name="vincenzo-afk" -c user.email="itsmebk2007@gmail.com" commit -am "..." && git push origin main
 - check_phase4.py now passes: heartbeat, DAG validation, NATS events (50!), list. Needs dispatch completes + no-host failed after fixes.
 
 ## P4 state update 8 — engine silently dies; switching to thread-isolated dispatch

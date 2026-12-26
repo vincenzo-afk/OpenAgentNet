@@ -3,7 +3,7 @@ import { FreeHubPage } from "@/components/intel/FreeHub";
 import type { Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "Free GPUs, notebooks and compute — OpenAgentNet",
+  title: "Free GPUs, notebooks and compute — InterAgent Protocol",
   description: "Free Colab-like notebooks, GPUs, CPUs, student and research programmes, with published quotas. Checked on official pages.",
   alternates: { canonical: "/free-compute" },
 };

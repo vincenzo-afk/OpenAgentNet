@@ -150,7 +150,7 @@ export async function sendTask(
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify({
-      executor_id: toDid.replace("did:oan:", ""),
+      executor_id: toDid.replace("did:iap:", ""),
       capability_slug: capability,
       payload,
       ttl_seconds: 300,

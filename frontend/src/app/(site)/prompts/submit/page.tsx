@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SubmitForm } from "@/components/intel/PromptTools";
 import { first, getPrompt, type Search } from "@/lib/intel";
 
-export const metadata: Metadata = { title: "Submit a prompt — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Submit a prompt — InterAgent Protocol", robots: { index: false } };
 
 const CATEGORIES: [string, string][] = [
   ["general", "General-purpose"], ["system", "System prompts"], ["coding", "Coding"], ["debugging", "Debugging"],

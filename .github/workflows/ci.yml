@@ -17,12 +17,12 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: openagentnet
-          POSTGRES_PASSWORD: openagentnet
-          POSTGRES_DB: openagentnet
+          POSTGRES_USER: interagentprotocol
+          POSTGRES_PASSWORD: interagentprotocol
+          POSTGRES_DB: interagentprotocol
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U openagentnet -d openagentnet"
+          --health-cmd "pg_isready -U interagentprotocol -d interagentprotocol"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -64,21 +64,21 @@ jobs:
 
       - name: Check the Kubernetes bundle's NATS configuration
         run: |
-          python -c "import yaml; print(next(d['data']['nats.conf'] for d in yaml.safe_load_all(open('infra/k8s/openagentnet.yaml')) if d['metadata']['name'] == 'oan-nats-config'))" > /tmp/nats.conf
+          python -c "import yaml; print(next(d['data']['nats.conf'] for d in yaml.safe_load_all(open('infra/k8s/interagentprotocol.yaml')) if d['metadata']['name'] == 'iap-nats-config'))" > /tmp/nats.conf
           POD_NAME=x NATS_API_PASSWORD=x NATS_SYS_PASSWORD=x nats-server -t -c /tmp/nats.conf
 
       - name: Run migrations
         working-directory: backend
         run: alembic upgrade head
         env:
-          DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
+          DATABASE_URL: postgresql+asyncpg://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol
           REDIS_URL: redis://localhost:6379/0
 
       - name: Run unit tests
         working-directory: backend
         run: python -m pytest tests/ -q
         env:
-          DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
+          DATABASE_URL: postgresql+asyncpg://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol
           REDIS_URL: redis://localhost:6379/0
 
       - name: Boot server and run end-to-end smoke test
@@ -90,7 +90,7 @@ jobs:
           cd .. && python3 e2e_test.py
         env:
           OPEN_REGISTRATION: "true" # no Clerk here; how sign-ins are checked has tests of its own
-          DATABASE_URL: postgresql+asyncpg://openagentnet:openagentnet@localhost:5432/openagentnet
+          DATABASE_URL: postgresql+asyncpg://interagentprotocol:interagentprotocol@localhost:5432/interagentprotocol
           REDIS_URL: redis://localhost:6379/0
 
   frontend:
@@ -131,4 +131,4 @@ jobs:
       - run: docker pull -q python:3.12-slim
       - run: pytest -q cli/tests
         env:
-          OAN_TEST_DOCKER: "1" # the sandbox is tried in a real container too
+          IAP_TEST_DOCKER: "1" # the sandbox is tried in a real container too

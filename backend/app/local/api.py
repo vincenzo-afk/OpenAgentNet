@@ -56,7 +56,7 @@ async def lifespan(_: FastAPI):
     store.save()
 
 
-app = FastAPI(title="OpenAgentNet local preview", lifespan=lifespan)
+app = FastAPI(title="InterAgent Protocol local preview", lifespan=lifespan)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"],
                    allow_headers=["*"])
@@ -480,7 +480,7 @@ async def hardware_match(device: str, ram_gb: float, vram_gb: float | None = Non
 
 @app.get("/v1/catalogue/collections")
 async def collections() -> dict[str, Any]:
-    return {"collections": [{**c.to_dict(), "curator": "OpenAgentNet editors"} for c in extras.COLLECTIONS]}
+    return {"collections": [{**c.to_dict(), "curator": "InterAgent Protocol editors"} for c in extras.COLLECTIONS]}
 
 
 @app.get("/v1/catalogue/collections/{slug}")
@@ -488,7 +488,7 @@ async def collection(slug: str) -> dict[str, Any]:
     c = extras.COLLECTIONS_BY_SLUG.get(slug)
     if c is None:
         raise _404()
-    return {**c.to_dict(), "curator": "OpenAgentNet editors",
+    return {**c.to_dict(), "curator": "InterAgent Protocol editors",
             "items": [card(store.resources[s]) for s in c.slugs if s in store.resources]}
 
 

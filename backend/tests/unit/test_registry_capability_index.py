@@ -38,7 +38,7 @@ async def test_profile_update_preserves_persisted_trust_score(monkeypatch) -> No
     agent_id = uuid.uuid4()
     agent = SimpleNamespace(
         id=agent_id,
-        did=f"did:oan:{agent_id}",
+        did=f"did:iap:{agent_id}",
         name="agent",
         display_name="Agent",
         version="1.0.1",

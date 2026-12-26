@@ -3,12 +3,12 @@
 Design decisions (see docs/DESIGN.md):
 - Messaging transport: NATS JetStream with at-least-once delivery.
 - Subjects:
-  - `oan.messages.<agent_id>.inbox` — direct task delivery to an agent
-  - `oan.events.>`               — workflow/trust/lifecycle events
-  - `oan.agent.<agent_id>.announce` — heartbeat announcements
+  - `iap.messages.<agent_id>.inbox` — direct task delivery to an agent
+  - `iap.events.>`               — workflow/trust/lifecycle events
+  - `iap.agent.<agent_id>.announce` — heartbeat announcements
 - Streams:
-  - `OAN_TASKS`  -> `oan.messages.>`
-  - `OAN_EVENTS` -> `oan.events.>`
+  - `IAP_TASKS`  -> `iap.messages.>`
+  - `IAP_EVENTS` -> `iap.events.>`
 
 This module is intentionally resilient: every public operation degrades
 gracefully when NATS is unavailable so the platform can run with HTTP-only
@@ -36,14 +36,14 @@ class NatsUnavailableError(Exception):
 
 
 def _subject_for_agent(agent_id: str) -> str:
-    return f"oan.messages.{agent_id}.inbox"
+    return f"iap.messages.{agent_id}.inbox"
 
 
 def _subject_for_team(team_id: str) -> str:
-    return f"oan.messages.team.{team_id}"
+    return f"iap.messages.team.{team_id}"
 
 
-EVENT_SUBJECT = "oan.events.{category}"
+EVENT_SUBJECT = "iap.events.{category}"
 
 
 async def connect_nats() -> None:
@@ -126,7 +126,7 @@ async def publish_to_agent(agent_id: str, envelope: dict[str, Any]) -> bool:
     """
     if not is_nats_available():
         return False
-    await _ensure_stream("OAN_TASKS", "oan.messages.>")
+    await _ensure_stream("IAP_TASKS", "iap.messages.>")
     try:
         ack = await _jetstream.publish(
             _subject_for_agent(agent_id),
@@ -144,7 +144,7 @@ async def publish_to_team(team_id: str, envelope: dict[str, Any]) -> bool:
     """Publish a team broadcast to its stable team subject via JetStream."""
     if not is_nats_available():
         return False
-    await _ensure_stream("OAN_TASKS", "oan.messages.>")
+    await _ensure_stream("IAP_TASKS", "iap.messages.>")
     try:
         await _jetstream.publish(
             _subject_for_team(team_id),
@@ -161,7 +161,7 @@ async def publish_event(category: str, payload: dict[str, Any]) -> bool:
     """Publish a platform event (workflow status, trust changes, etc.)."""
     if not is_nats_available():
         return False
-    await _ensure_stream("OAN_EVENTS", "oan.events.>")
+    await _ensure_stream("IAP_EVENTS", "iap.events.>")
     subject = EVENT_SUBJECT.format(category=category)
     try:
         await _jetstream.publish(
@@ -179,7 +179,7 @@ async def publish_agent_announce(agent_id: str, payload: dict[str, Any]) -> bool
     """Publish an agent heartbeat/announce event (PROTOCOL.md section 10)."""
     if not is_nats_available():
         return False
-    subject = f"oan.agent.{agent_id}.announce"
+    subject = f"iap.agent.{agent_id}.announce"
     try:
         await _nats.publish(subject, json.dumps(payload, default=str).encode())
         return True
@@ -213,14 +213,14 @@ async def subscribe_agent_inbox(
             except Exception:
                 pass
 
-    subject = f"oan.messages.{agent_id}.inbox"
+    subject = f"iap.messages.{agent_id}.inbox"
     if wildcard or agent_id == "+":
-        subject = "oan.messages.*.inbox"
-    await _ensure_stream("OAN_TASKS", "oan.messages.>")
+        subject = "iap.messages.*.inbox"
+    await _ensure_stream("IAP_TASKS", "iap.messages.>")
     try:
         sub = await _jetstream.subscribe(
             subject,
-            stream="OAN_TASKS",
+            stream="IAP_TASKS",
             cb=_msg_handler,
             durable="inbox_listener" if (wildcard or agent_id == "+") else f"agent_{agent_id.replace('-', '_')}",
             manual_ack=True,

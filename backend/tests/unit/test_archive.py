@@ -19,7 +19,7 @@ def small(tmp_path, monkeypatch):
     ]
     file = tmp_path / "archive.db"
     assert archive.write(file, rows + rows[:1], {"built": "today"}) == {"agents": 1, "mcp-servers": 2, "skills": 40, "tools": 1}
-    monkeypatch.setenv("OAN_ARCHIVE", str(file))
+    monkeypatch.setenv("IAP_ARCHIVE", str(file))
     archive.reset()
     yield file
     archive.reset()
@@ -60,7 +60,7 @@ def test_entries_link_to_where_they_live(small):
 def test_plugins_link_to_their_own_repository_or_their_marketplace(tmp_path, monkeypatch):
     archive.write(tmp_path / "p.db", [("plugins", "plugins-atlas", 5, "lint", "o/market#lint", "Ann", "Checks your code.", ("ann/lint",)),
                                       ("plugins", "plugins-atlas", 0, "tidy", "o/market#tidy", "o", "Tidies your code.", ("",))], {})
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "p.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path / "p.db"))
     archive.reset()
     lint, tidy = archive.page("plugins", "", 0, 5)[1]
     assert lint["website_url"] == "https://github.com/ann/lint" and lint["source_url"] == "https://github.com/o/market"
@@ -72,7 +72,7 @@ def test_collections_with_pages_of_their_own_link_to_both(tmp_path, monkeypatch)
         ("agents", "allagents", 0, "Finder", "finder", "finder.dev", "Finds an office near you.", ("https://finder.dev/", None, None, "usage-based")),
         ("rag", "github-index", 40, "pocket", "ann/pocket", "ann", "Retrieval in one file.", (None, "https://github.com/ann/pocket", "mit", None)),
         ("tools", "tooldirectory", 0, "Scribe", "scribe", "scribe.ai", "Writes your notes.", ("https://scribe.ai/", None, None, "paid"))], {})
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "c.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path / "c.db"))
     archive.reset()
     agent, repo, tool = (archive.page(k, "", 0, 1)[1][0] for k in ("agents", "rag", "tools"))
     assert (agent["website_url"], agent["source_url"], agent["pricing"]) == ("https://finder.dev/", "https://allagents.app/agent/finder", "usage-based")
@@ -86,18 +86,18 @@ def test_the_local_api_leaves_out_what_it_holds(small):
 
 
 def test_without_the_file_nothing_changes(tmp_path, monkeypatch):
-    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "none.db"))
+    monkeypatch.setenv("IAP_ARCHIVE", str(tmp_path / "none.db"))
     archive.reset()
     assert archive.counts() == {} and archive.page("skills", "", 0, 5) == (0, []) and archive.get("a--000000000000") is None
 
 
-@pytest.mark.skipif("OAN_BUILT_ARCHIVE" not in os.environ, reason="only where the archive is built")
+@pytest.mark.skipif("IAP_BUILT_ARCHIVE" not in os.environ, reason="only where the archive is built")
 def test_the_built_archive_is_whole(monkeypatch):
-    monkeypatch.setenv("OAN_ARCHIVE", os.environ["OAN_BUILT_ARCHIVE"])
+    monkeypatch.setenv("IAP_ARCHIVE", os.environ["IAP_BUILT_ARCHIVE"])
     archive.reset()
     n = archive.counts()
     assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 300_000 and n["datasets"] > 150_000 and n["research"] > 10_000 and n["plugins"] > 30_000
-    assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 1_500_000_000
+    assert Path(os.environ["IAP_BUILT_ARCHIVE"]).stat().st_size < 1_500_000_000
     assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24
 
 
@@ -120,7 +120,7 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
     ]
     file = tmp_path / "archive.db"
     archive.write(file, rows, {"built": "today"})
-    monkeypatch.setenv("OAN_ARCHIVE", str(file))
+    monkeypatch.setenv("IAP_ARCHIVE", str(file))
     archive.reset()
     paper, other = archive.page("research", "", 0, 5)[1]
     assert (paper["website_url"], paper["repo_url"], paper["popularity"]) == ("https://arxiv.org/abs/2411.10010", "https://github.com/a/b", 7)

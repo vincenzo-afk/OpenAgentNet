@@ -37,7 +37,7 @@ const markName = (kind: string) => `oan_in_${kind}`;
  */
 export function refuse(req: NextRequest): NextResponse | null {
   const site = req.headers.get("sec-fetch-site");
-  if (req.headers.get("x-oan") === "1" && (!site || site === "same-origin")) return null;
+  if (req.headers.get("x-iap") === "1" && (!site || site === "same-origin")) return null;
   return NextResponse.json({ detail: "Not allowed from here" }, { status: 403 });
 }
 

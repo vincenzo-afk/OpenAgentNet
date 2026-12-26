@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from oan import sandbox
-from oan.main import build_parser, main
+from iap import sandbox
+from iap.main import build_parser, main
 
 
 def test_everything_is_closed_unless_it_is_opened(tmp_path) -> None:
@@ -33,7 +33,7 @@ def test_without_docker_nothing_runs(monkeypatch, capsys) -> None:
     assert "Nothing was run" in capsys.readouterr().err
 
 
-@pytest.mark.skipif(not os.environ.get("OAN_TEST_DOCKER"), reason="needs Docker")
+@pytest.mark.skipif(not os.environ.get("IAP_TEST_DOCKER"), reason="needs Docker")
 def test_in_a_real_container(tmp_path) -> None:
     (tmp_path / "seen.txt").write_text("x")
     tmp_path.chmod(0o755)

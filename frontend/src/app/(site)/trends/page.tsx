@@ -5,7 +5,7 @@ import { Browse, Chips } from "@/components/intel/Pager";
 import { day, first, getTrends, qs, type Mover, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI ecosystem trends — OpenAgentNet",
+  title: "AI ecosystem trends — InterAgent Protocol",
   description: "What is gaining or losing attention in AI, measured as change over a stated window, never lifetime totals.",
   alternates: { canonical: "/trends" },
 };
@@ -234,7 +234,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
 
       {t.platform_engagement.length > 0 && (
         <section className="s-res-section">
-          <h2>Opened most from search on OpenAgentNet</h2>
+          <h2>Opened most from search on InterAgent Protocol</h2>
           <p className="s-muted">Anonymous clicks on this site only. Says nothing about use elsewhere.</p>
           <ul className="s-feed s-rows">
             {t.platform_engagement.map((r) => (

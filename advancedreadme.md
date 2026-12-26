@@ -1,6 +1,6 @@
-# Additional OpenAgentNet Modules — Research, Releases, Trends, Prompts, Datasets and Hackathons
+# Additional InterAgent Protocol Modules — Research, Releases, Trends, Prompts, Datasets and Hackathons
 
-Extend OpenAgentNet with the following modules. These should integrate with the existing Universal AI Discovery and Resource Intelligence Platform rather than operate as disconnected features.
+Extend InterAgent Protocol with the following modules. These should integrate with the existing Universal AI Discovery and Resource Intelligence Platform rather than operate as disconnected features.
 
 Each module should have its own dedicated pages, search capabilities, filters, structured data, source attribution, and relationships with the universal resource catalogue.
 
@@ -920,7 +920,7 @@ Keep original source URLs and timestamps. Store the difference between:
 - Original publication date.
 - Official release date.
 - Last updated date.
-- Date discovered by OpenAgentNet.
+- Date discovered by InterAgent Protocol.
 - Date last verified.
 
 These dates must never be treated as interchangeable.
@@ -987,7 +987,7 @@ Additional categories should remain discoverable through Explore rather than ove
 
 ## Final Objective
 
-OpenAgentNet should evolve beyond a conventional AI directory into a continuously updated AI ecosystem intelligence platform.
+InterAgent Protocol should evolve beyond a conventional AI directory into a continuously updated AI ecosystem intelligence platform.
 
 It should answer not only:
 

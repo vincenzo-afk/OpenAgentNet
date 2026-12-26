@@ -6,7 +6,7 @@ import { Browse, Chips, Pager, ResultsBar, SearchForm } from "@/components/intel
 import { day, first, getPrompts, pages, qs, type Search } from "@/lib/intel";
 
 export const metadata: Metadata = {
-  title: "AI prompt library — OpenAgentNet",
+  title: "AI prompt library — InterAgent Protocol",
   description: "Reusable prompts for coding, research, RAG, agents and structured output, with versions and fill-in variables.",
   alternates: { canonical: "/prompts" },
 };

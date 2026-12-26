@@ -1,7 +1,7 @@
 """Local agent identities: Ed25519 keys, manifest signing and the on-disk keystore.
 
 Private keys are generated and stored on the user's machine only
-(``~/.openagentnet/agents/<agent_id>.json`` by default, override with ``OAN_HOME``).
+(``~/.interagentprotocol/agents/<agent_id>.json`` by default, override with ``IAP_HOME``).
 They are never sent to the network.
 """
 
@@ -11,6 +11,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -30,8 +31,13 @@ def slugify(value: str) -> str:
     return slug[:100]
 
 
-def oan_home() -> Path:
-    return Path(os.environ.get("OAN_HOME") or Path.home() / ".openagentnet")
+def iap_home() -> Path:
+    if os.environ.get("IAP_HOME"):
+        return Path(os.environ["IAP_HOME"])
+    home, old = Path.home() / ".interagentprotocol", Path.home() / ".openagentnet" / "agents"
+    if old.is_dir() and not (home / "agents").exists():  # keys from before the project was renamed
+        shutil.copytree(old, home / "agents")
+    return home
 
 
 def public_key_string(key: Ed25519PrivateKey) -> str:
@@ -97,7 +103,7 @@ def build_manifest(
         "permissions_required": [],
         "permissions_offered": [],
         "tags": list(tags or []),
-        "metadata": {"shared_via": "oan-mcp"},
+        "metadata": {"shared_via": "iap-mcp"},
     }
 
 
@@ -166,7 +172,7 @@ def _write_private(path: Path, data: dict[str, Any]) -> None:
 
 class KeyStore:
     def __init__(self, root: Path | None = None):
-        self.root = (root or oan_home()) / "agents"
+        self.root = (root or iap_home()) / "agents"
 
     def _path(self, agent_id: str) -> Path:
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", agent_id):
@@ -184,7 +190,9 @@ class KeyStore:
         agents = []
         for path in self.root.glob("*.json"):
             try:
-                agents.append(StoredAgent(**json.loads(path.read_text(encoding="utf-8"))))
+                agent = StoredAgent(**json.loads(path.read_text(encoding="utf-8")))
+                agent.base_url = agent.base_url.replace("//openagentnet.vercel.app", "//interagentprotocol.vercel.app")
+                agents.append(agent)
             except (ValueError, TypeError):
                 continue
         return sorted(agents, key=lambda a: a.created_at, reverse=True)

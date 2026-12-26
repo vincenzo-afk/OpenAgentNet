@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { YouTabs } from "@/components/intel/YouTabs";
 import { MeshView } from "@/components/profiles/Mesh";
 
-export const metadata: Metadata = { title: "Mesh — OpenAgentNet", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Mesh — InterAgent Protocol", robots: { index: false }, referrer: "no-referrer" };
 
 export default function Page() {
   return (

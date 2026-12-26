@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OpenAgentNetClient, OpenAgentNetError } from "../dist/index.js";
+import { InterAgentProtocolClient, InterAgentProtocolError } from "../dist/index.js";
 
 function response(body, init = {}) {
   return new Response(body, init);
@@ -8,7 +8,7 @@ function response(body, init = {}) {
 
 test("sends bearer auth and task JSON", async () => {
   let request;
-  const client = new OpenAgentNetClient({
+  const client = new InterAgentProtocolClient({
     baseUrl: "https://example.test/v1",
     token: "secret",
     fetchImpl: async (input, init) => {
@@ -25,7 +25,7 @@ test("sends bearer auth and task JSON", async () => {
 
 test("sends team task broadcasts with the team destination", async () => {
   let request;
-  const client = new OpenAgentNetClient({
+  const client = new InterAgentProtocolClient({
     baseUrl: "https://example.test/v1",
     fetchImpl: async (input, init) => {
       request = { input: String(input), init };
@@ -41,7 +41,7 @@ test("sends team task broadcasts with the team destination", async () => {
 });
 
 test("decodes server-sent task chunks", async () => {
-  const client = new OpenAgentNetClient({
+  const client = new InterAgentProtocolClient({
     fetchImpl: async () => response(
       'data: {"sequence":0,"chunk":{"text":"hi"}}\n\ndata: {"sequence":1,"is_final":true}\n\n',
       { status: 200, headers: { "content-type": "text/event-stream" } },
@@ -55,10 +55,10 @@ test("decodes server-sent task chunks", async () => {
   ]);
 });
 
-test("converts failed responses into OpenAgentNetError", async () => {
-  const client = new OpenAgentNetClient({ fetchImpl: async () => response(JSON.stringify({ detail: "missing" }), { status: 404 }) });
+test("converts failed responses into InterAgentProtocolError", async () => {
+  const client = new InterAgentProtocolClient({ fetchImpl: async () => response(JSON.stringify({ detail: "missing" }), { status: 404 }) });
   await assert.rejects(() => client.getTask("missing"), (error) => {
-    assert.ok(error instanceof OpenAgentNetError);
+    assert.ok(error instanceof InterAgentProtocolError);
     assert.equal(error.statusCode, 404);
     return true;
   });
@@ -66,7 +66,7 @@ test("converts failed responses into OpenAgentNetError", async () => {
 
 test("asks before a tool, lends access and takes it back", async () => {
   const seen = [];
-  const client = new OpenAgentNetClient({
+  const client = new InterAgentProtocolClient({
     baseUrl: "https://example.test/v1",
     fetchImpl: async (input, init) => {
       seen.push([init.method ?? "GET", new URL(input).pathname, init.body ? JSON.parse(init.body) : null]);
@@ -74,7 +74,7 @@ test("asks before a tool, lends access and takes it back", async () => {
       return init.method === "DELETE" ? new Response(null, { status: 204 }) : response("{}", { status: 201 });
     },
   });
-  await assert.rejects(client.authorizeTool("shell.run", { command: "ls" }), (e) => e instanceof OpenAgentNetError && e.detail.code === "tool-off");
+  await assert.rejects(client.authorizeTool("shell.run", { command: "ls" }), (e) => e instanceof InterAgentProtocolError && e.detail.code === "tool-off");
   await client.createDelegation("b", ["sum"], { hours: 2 });
   await client.revokeDelegation("d1");
   await client.sendTask("a", "sum", {}, { delegationId: "d1" });

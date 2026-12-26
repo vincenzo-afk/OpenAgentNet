@@ -10,9 +10,9 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPaper((await params).slug);
-  if (!p) return { title: "Paper — OpenAgentNet", robots: { index: false } };
+  if (!p) return { title: "Paper — InterAgent Protocol", robots: { index: false } };
   return {
-    title: `${p.title} — OpenAgentNet Research`,
+    title: `${p.title} — InterAgent Protocol Research`,
     description: p.abstract.slice(0, 200),
     alternates: { canonical: `/research/${p.slug}` },
   };
@@ -27,7 +27,7 @@ export default async function PaperPage({ params }: Props) {
   const facts: [string, React.ReactNode][] = [
     ["Submitted", day(p.published_at)],
     ["Latest version", day(p.source_updated_at)],
-    ["Added to OpenAgentNet", day(p.discovered_at)],
+    ["Added to InterAgent Protocol", day(p.discovered_at)],
     ["Type", p.paper_type === "journal" ? "Journal / conference" : "Preprint"],
     ["Access", "Open access (arXiv)"],
     ["Venue", p.venue ? <Link key="v" href={`/research?venue=${encodeURIComponent(p.venue)}`}>{p.venue}</Link> : "Not stated"],
@@ -100,7 +100,7 @@ export default async function PaperPage({ params }: Props) {
 
       <section className="s-res-section">
         <h2>Abstract</h2>
-        <p className="s-muted">The authors&apos; abstract, unchanged. OpenAgentNet does not generate paper summaries.</p>
+        <p className="s-muted">The authors&apos; abstract, unchanged. InterAgent Protocol does not generate paper summaries.</p>
         <p className="s-prose">{p.abstract}</p>
       </section>
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { YouTabs } from "@/components/intel/YouTabs";
 import { SavedView } from "@/components/intel/SavedView";
 
-export const metadata: Metadata = { title: "Saved — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "Saved — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

@@ -33,8 +33,8 @@ from app.catalogue.identity import fold, slugify, without_keys
 from app.catalogue.taxonomy import BY_SLUG
 
 log = logging.getLogger(__name__)
-RELEASE = "https://github.com/vincenzo-afk/OpenAgentNet/releases/download/archive/archive.db.gz"
-FRESH = "https://github.com/vincenzo-afk/OpenAgentNet/releases/download/fresh/fresh.db.gz"
+RELEASE = "https://github.com/vincenzo-afk/InterAgent-Protocol/releases/download/archive/archive.db.gz"
+FRESH = "https://github.com/vincenzo-afk/InterAgent-Protocol/releases/download/fresh/fresh.db.gz"
 CHECK_SECONDS = 600  # how often a running server asks for a newer one
 HUGGING_FACE = "https://huggingface.co/"
 
@@ -141,7 +141,7 @@ def write(target: Path, rows: Iterable[tuple[str, str, int, str, str, str | None
 
 # -------------------------------------------------------------------- reading --
 def path() -> Path:
-    return Path(os.environ.get("OAN_ARCHIVE") or Path(__file__).resolve().parents[2] / ".local-data" / "archive.db")
+    return Path(os.environ.get("IAP_ARCHIVE") or Path(__file__).resolve().parents[2] / ".local-data" / "archive.db")
 
 
 def _match(text: str) -> str | None:
@@ -418,7 +418,7 @@ def _download(url: str, target: Path, etag: str = "") -> str | None:
 
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_suffix(f".{os.getpid()}.part")
-    request = urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue", **({"If-None-Match": etag} if etag else {})})  # noqa: S310 - our own https address
+    request = urllib.request.Request(url, headers={"User-Agent": "InterAgentProtocol-catalogue", **({"If-None-Match": etag} if etag else {})})  # noqa: S310 - our own https address
     try:
         with urllib.request.urlopen(request, timeout=60) as answer, gzip.open(answer) as packed, part.open("wb") as out:  # noqa: S310  # nosec B310
             tag = answer.headers.get("ETag") or ""
@@ -447,7 +447,7 @@ def fetch() -> int:
 
 
 def _refresh() -> None:
-    folder = Path(tempfile.gettempdir()) / "oan"
+    folder = Path(tempfile.gettempdir()) / "iap"
     try:
         if (tag := _download(FRESH, target := folder / f"fresh-{os.getpid()}-{time.time_ns()}.db", _Open.etag)) is not None:
             old = _Open.fresh

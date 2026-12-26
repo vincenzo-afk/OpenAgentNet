@@ -129,7 +129,7 @@ async def test_a_token_is_worth_nothing_once_changed_ended_or_unsigned(net):
     await net.ask("GET", "/security/me", None, old, 200)
     await ada.ask("POST", f"/agents/{bot.id}/sign-out", code=204)
     await net.ask("GET", "/security/me", None, old, 401)  # with Redis gone
-    ghost = security.create_access_token("did:oan:x", ["agent:all"], {"agent_id": str(uuid.uuid4())})
+    ghost = security.create_access_token("did:iap:x", ["agent:all"], {"agent_id": str(uuid.uuid4())})
     await net.ask("GET", "/security/me", None, {"Authorization": f"Bearer {ghost}"}, 401)
     await net.ask("GET", "/security/platform", None, old, None)
     fresh = await net.bot("fresh")
@@ -155,7 +155,7 @@ async def test_odd_requests_are_refused_and_never_an_error(net):
         deep = [deep]
     bodies = [{}, [], "x", {"to": 5}, {"to": str(b.id), "task": []}, {"to": "", "task": {}}, {"to": "team:x", "task": {"name": "a"}}, {"to": str(b.id), "ttl_seconds": -1},
               {"to": str(b.id), "task": {"name": "n" * 5000}}, {"to": str(b.id), "task": {"name": None, "payload": None}}, {"to": str(b.id), "delegation_id": "\u0000"},
-              {"to": str(b.id), "task": {"name": "sum", "payload": {"d": deep}}}, {"to": "did:oan:' OR 1=1 --", "task": {"name": "sum"}}]
+              {"to": str(b.id), "task": {"name": "sum", "payload": {"d": deep}}}, {"to": "did:iap:' OR 1=1 --", "task": {"name": "sum"}}]
     for body in bodies:
         r = await net.http.post("/v1/messages", json=body, headers=a.headers)
         assert r.status_code < 500, (str(body)[:80], r.text[:200])

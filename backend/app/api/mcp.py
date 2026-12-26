@@ -30,11 +30,11 @@ router = APIRouter(tags=["mcp"])
 NEW = "2026-07-28"
 OLD = ("2025-11-25", "2025-06-18", "2025-03-26")
 META = "io.modelcontextprotocol/"
-SERVER = {"name": "openagentnet", "title": "OpenAgentNet", "version": "1.0.0"}
+SERVER = {"name": "interagentprotocol", "title": "InterAgent Protocol", "version": "1.0.0"}
 MOST_AT_ONCE = 10
 LISTS_LAST = {"ttlMs": 3_600_000, "cacheScope": "public"}
 INSTRUCTIONS = """\
-OpenAgentNet is a catalogue of AI things (models, agents, MCP servers, tools, skills, papers and more) and a place where people list \
+InterAgent Protocol is a catalogue of AI things (models, agents, MCP servers, tools, skills, papers and more) and a place where people list \
 what they published elsewhere.
 - search_catalogue, get_catalogue_resource and the tools beside them find things. They need no sign-in.
 - create_profile, my_profile, publish_link, update_published and remove_published act for the user and need their key. Only a link, a \
@@ -65,14 +65,14 @@ class Api:
                              'settings of this MCP server as the header "Authorization: Bearer <key>". They should not paste it in the chat.')
             headers["Authorization"] = self.key
         way = httpx.ASGITransport(self.app, client=(self.address, 0))
-        async with httpx.AsyncClient(transport=way, base_url="http://openagentnet/v1", timeout=60) as client:
+        async with httpx.AsyncClient(transport=way, base_url="http://interagentprotocol/v1", timeout=60) as client:
             answer = await client.request(method, path, headers=headers, **more)
         if answer.status_code >= 400:
             try:
                 detail = answer.json().get("detail")
             except (ValueError, AttributeError):
                 detail = None
-            raise Failed(f"{answer.status_code}: {detail or 'OpenAgentNet could not answer this.'}")
+            raise Failed(f"{answer.status_code}: {detail or 'InterAgent Protocol could not answer this.'}")
         return answer.json() if answer.content else None
 
 
@@ -177,7 +177,7 @@ async def ai_releases(api: Api, a: dict[str, Any]) -> Any:
     return {"total": data.get("total"), "releases": data.get("items", [])}
 
 
-@tool("New this week", "What appeared recently. 'released' goes by the source's own date; 'listed' is older things that OpenAgentNet first saw in that time.",
+@tool("New this week", "What appeared recently. 'released' goes by the source's own date; 'listed' is older things that InterAgent Protocol first saw in that time.",
       {"view": {"type": "string", "enum": ["released", "listed", "updated", "papers", "releases"]}, "window": {"type": "string", "enum": ["today", "week", "month"]}, "category": CATEGORY})
 async def new_this_week(api: Api, a: dict[str, Any]) -> Any:
     data = await api("GET", "/intel/new", params={"view": a.get("view", "released"), "window": a.get("window", "week"), **_given(a, "category")})

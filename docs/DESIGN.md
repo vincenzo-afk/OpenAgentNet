@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the significant design choices made in OpenAgentNet, the alternatives considered, and the rationale. Future contributors should read this before proposing architectural changes.
+This document records the significant design choices made in InterAgent Protocol, the alternatives considered, and the rationale. Future contributors should read this before proposing architectural changes.
 
 ---
 
@@ -57,7 +57,7 @@ This document records the significant design choices made in OpenAgentNet, the a
 RabbitMQ was also considered. NATS was preferred because:
 - Single binary with no external dependencies (simpler ops).
 - JetStream provides Kafka-like persistence with simpler configuration.
-- Subject wildcards (`oan.messages.>`) are more natural than RabbitMQ routing keys.
+- Subject wildcards (`iap.messages.>`) are more natural than RabbitMQ routing keys.
 - NATS Leaf Nodes support future federation across regions.
 
 Kafka was not chosen because it requires ZooKeeper/KRaft, broker replication config, and topic management — too much operational overhead for Phase 1.

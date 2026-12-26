@@ -3,7 +3,7 @@ import Link from "next/link";
 import { YouTabs } from "@/components/intel/YouTabs";
 import { ForYouView } from "@/components/intel/ForYou";
 
-export const metadata: Metadata = { title: "For you — OpenAgentNet", robots: { index: false } };
+export const metadata: Metadata = { title: "For you — InterAgent Protocol", robots: { index: false } };
 
 export default function Page() {
   return (

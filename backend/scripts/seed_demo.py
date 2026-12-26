@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed the OpenAgentNet database with demo agents and traffic.
+"""Seed the InterAgent Protocol database with demo agents and traffic.
 
 Creates two example agents (echo + summarizer) end-to-end through the public
 registration API, then generates a small amount of demo traffic (messages,
@@ -62,7 +62,7 @@ def make_key(name: str) -> ed25519.Ed25519PrivateKey:
     from cryptography.hazmat.primitives import hashes as _hashes
 
     digest = _hashes.Hash(_hashes.SHA512())
-    digest.update(f"openagentnet:seed:{name}".encode())
+    digest.update(f"interagentprotocol:seed:{name}".encode())
     seed = digest.finalize()[:32]
     return ed25519.Ed25519PrivateKey.from_private_bytes(seed)
 
@@ -79,7 +79,7 @@ def register(client: httpx.Client, name: str, capabilities: list[dict],
         "display_name": name.replace("-", " ").title(),
         "version": "1.0.0",
         "description": description,
-        "owner": {"id": str(uuid.uuid4()), "type": "user", "name": "openagentnet-demo"},
+        "owner": {"id": str(uuid.uuid4()), "type": "user", "name": "interagentprotocol-demo"},
         "capabilities": capabilities,
         "endpoint": endpoint,
         "health_endpoint": None,
@@ -105,7 +105,7 @@ def register(client: httpx.Client, name: str, capabilities: list[dict],
         from app.core.security import create_access_token
 
         agent_id = derive_agent_id(public_bytes)
-        did = f"did:oan:{agent_id}"
+        did = f"did:iap:{agent_id}"
         token = create_access_token(
             subject=did,
             scopes=["agent:all"],
@@ -179,7 +179,7 @@ def main() -> int:
                 "task": {
                     "name": "summarize",
                     "payload": {
-                        "text": "OpenAgentNet is an open protocol for AI agent networking. "
+                        "text": "InterAgent Protocol is an open protocol for AI agent networking. "
                                 "It defines identity, discovery, messaging, trust, and "
                                 "marketplace primitives so heterogeneous agents can cooperate.",
                     },

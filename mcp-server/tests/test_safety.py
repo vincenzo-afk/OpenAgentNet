@@ -11,11 +11,11 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from oan_mcp import server, worker
-from oan_mcp.files import Folder, NotInFolder
-from oan_mcp.identity import StoredAgent, private_key_pem
+from iap_mcp import server, worker
+from iap_mcp.files import Folder, NotInFolder
+from iap_mcp.identity import StoredAgent, private_key_pem
 
-BASE = "http://oan.test/v1"
+BASE = "http://iap.test/v1"
 
 
 def client(handler) -> worker.Client:
@@ -84,7 +84,7 @@ def test_lending_sends_only_what_was_said():
 
 @pytest.mark.parametrize("name", [
     "../x", "a/../../x", "..\\x", "/etc/passwd", "C:\\x", "C:x", "\\\\host\\x", "//host/x", "", " ", ".", "a\0b", "a\nb", "CON", "nul.txt", "a.txt:stream", "x. ", "...",
-    ".env", ".env.local", "sub/.git/config", ".ssh/id_rsa", "ID_RSA", "server.PEM", "a.key", "secrets.json", ".openagentnet/x",
+    ".env", ".env.local", "sub/.git/config", ".ssh/id_rsa", "ID_RSA", "server.PEM", "a.key", "secrets.json", ".interagentprotocol/x",
 ])
 def test_names_that_lead_out_or_to_keys(tmp_path, name):
     folder = Folder(tmp_path)
