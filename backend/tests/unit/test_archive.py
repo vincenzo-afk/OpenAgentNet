@@ -1,0 +1,86 @@
+"""The read-only archive that carries on where the database ends."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from app.catalogue import archive
+
+
+@pytest.fixture
+def small(tmp_path, monkeypatch):
+    rows = [
+        ("agents", archive.OWN, 90, "Own Agent", "github|o/own", "o", "Books trips for you.", ("https://own.dev", "https://github.com/o/own", "github", "o/own", "MIT", "free")),
+        ("mcp-servers", "mcptoplist", 12, "weather", "io.github.a/weather", "a", "MCP server listed on Glama.", ("a/weather",)),
+        ("mcp-servers", "mcptoplist", 0, "site", "com.b/site", "com.b", "MCP server listed on the official MCP Registry.", ("",)),
+        *(("skills", "gitskills", 50 - i, f"review-{i}", f"o/r/skills/review-{i}", "o", f"Reviews pull requests, part {i}.", ()) for i in range(40)),
+        ("tools", "huggingface-spaces", 3, "Résumé Helper", "x/cv", "x", "Writes your cv.", ("mit",)),
+    ]
+    file = tmp_path / "archive.db"
+    assert archive.write(file, rows + rows[:1], {"built": "today"}) == {"agents": 1, "mcp-servers": 2, "skills": 40, "tools": 1}
+    monkeypatch.setenv("OAN_ARCHIVE", str(file))
+    for f in (archive.spans, archive.counts, archive._all_spans, archive._found):
+        f.cache_clear()
+    yield file
+    archive._without_own = False
+    archive._local.__dict__.clear()
+    for f in (archive.spans, archive.counts, archive._all_spans, archive._found):
+        f.cache_clear()
+
+
+def test_pages_go_on_after_the_database(small):
+    def after(page, total, items):
+        return archive.extend({"page": page, "per_page": 10, "total": total, "pages": 9, "items": items}, "skills", "", sort="relevance", narrowed=False)
+
+    first = after(1, 7, [{}] * 7)
+    assert (first["total"], first["pages"], len(first["items"])) == (47, 5, 10)
+    assert [i["name"] for i in first["items"][7:]] == ["review-0", "review-1", "review-2"]
+    assert after(2, 7, [])["items"][0]["name"] == "review-3" and len(after(5, 7, [])["items"]) == 7
+    assert after(1, 25, [{}] * 10)["total"] == 65 and len(after(1, 25, [{}] * 10)["items"]) == 10
+    kept = {"page": 1, "per_page": 10, "total": 7, "pages": 1, "items": []}
+    assert archive.extend(dict(kept), "skills", "", sort="newest", narrowed=False) == kept
+    assert archive.extend(dict(kept), "skills", "", sort="relevance", narrowed=True) == kept
+
+
+def test_words_find_entries_of_every_kind(small):
+    assert archive.page(None, "resume", 0, 5)[1][0]["website_url"] == "https://huggingface.co/spaces/x/cv"
+    assert archive.page("skills", "reviewing pull request", 38, 5)[0] == 40 and len(archive.page("skills", "review", 38, 5)[1]) == 2
+    assert archive.page("agents", "review", 0, 5) == (0, []) and archive.page(None, "", 0, 5) == (0, [])
+    assert archive.page(None, '") OR "', 0, 5) == (0, [])
+
+
+def test_entries_link_to_where_they_live(small):
+    skill, server, site, mine = (archive.page(k, w, 0, 1)[1][0] for k, w in (("skills", ""), ("mcp-servers", "weather"), ("mcp-servers", "site"), ("agents", "")))
+    assert skill["website_url"] == "https://github.com/o/r/tree/HEAD/skills/review-0" and skill["repo_url"] == "https://github.com/o/r"
+    assert server["repo_url"] == "https://github.com/a/weather" and server["attributes"] == {"github_stars": 12}
+    assert site["website_url"] == "https://registry.modelcontextprotocol.io/?q=com.b/site" and "repo_url" not in site
+    assert (mine["source"], mine["source_id"], mine["license"]) == ("github", "o/own", "MIT")
+    full = archive.detail(skill["slug"])
+    assert full["name"] == "review-0" and full["sources"][0]["source_id"] == "o/r/skills/review-0" and len(full["alternatives"]) <= 6
+    assert archive.detail("nothing--000000000000") is None and archive.detail("plain-slug") is None
+
+
+def test_the_local_api_leaves_out_what_it_holds(small):
+    archive.leave_out_own()
+    assert archive.counts() == {"mcp-servers": 2, "skills": 40, "tools": 1} and archive.page("agents", "", 0, 5) == (0, [])
+
+
+def test_without_the_file_nothing_changes(tmp_path, monkeypatch):
+    monkeypatch.setenv("OAN_ARCHIVE", str(tmp_path / "none.db"))
+    for f in (archive.spans, archive.counts):
+        f.cache_clear()
+    archive._local.__dict__.clear()
+    assert archive.counts() == {} and archive.page("skills", "", 0, 5) == (0, []) and archive.get("a--000000000000") is None
+
+
+@pytest.mark.skipif("OAN_BUILT_ARCHIVE" not in os.environ, reason="only where the archive is built")
+def test_the_built_archive_is_whole(monkeypatch):
+    monkeypatch.setenv("OAN_ARCHIVE", os.environ["OAN_BUILT_ARCHIVE"])
+    for f in (archive.spans, archive.counts, archive._all_spans):
+        f.cache_clear()
+    archive._local.__dict__.clear()
+    n = archive.counts()
+    assert n["skills"] > 1_000_000 and n["mcp-servers"] > 100_000 and n["tools"] > 50_000 and n["models"] > 50_000 and n["datasets"] > 30_000
+    assert Path(os.environ["OAN_BUILT_ARCHIVE"]).stat().st_size < 900_000_000
+    assert archive.page("skills", "pull request", 0, 24)[0] > 1000 and len(list(archive.entries(archive.page("mcp-servers", "", 5000, 24)[1]))) == 24

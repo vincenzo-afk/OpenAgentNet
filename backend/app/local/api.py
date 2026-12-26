@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.api.v1.catalogue import parse_facet_params
 from app.api.v1.arena import get_board
@@ -29,7 +29,7 @@ from app.api.v1.profiles import router as profiles_router
 from app.api.v1.security import open_router as security_open_router
 from app.profiles.relay import MemoryRelay
 from app.api.v1.intel import _arxiv, community_news
-from app.catalogue import extras, facts, insights, live, security, service
+from app.catalogue import archive, extras, facts, insights, live, security, service
 from app.catalogue.connectors import SourceUnavailable
 from app.catalogue.identity import VERIFICATION_CHECKS, WORD, fold, publisher_slug
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
@@ -76,6 +76,7 @@ app.include_router(make_router(AccountFile(default_path().with_name("accounts.js
 relay = MemoryRelay()
 app.dependency_overrides[get_relay] = lambda: relay
 card = service.card
+archive.leave_out_own()
 
 
 BRIEF_SECONDS = 60
@@ -263,16 +264,16 @@ async def status() -> dict[str, Any]:
 @app.get("/v1/catalogue/categories")
 @_brief
 async def categories() -> dict[str, Any]:
-    n = _counts()
-    return {"categories": [{**c.to_dict(), "count": n[c.slug]} for c in CATEGORIES],
-            "total_resources": len(store.resources)}
+    n, more = _counts(), archive.counts()
+    return {"categories": [{**c.to_dict(), "count": n[c.slug] + more.get(c.slug, 0)} for c in CATEGORIES],
+            "total_resources": len(store.resources) + sum(more.values())}
 
 
 @app.get("/v1/catalogue/categories/{slug}")
 async def category(slug: str) -> dict[str, Any]:
     if slug not in BY_SLUG:
         raise _404()
-    return {**BY_SLUG[slug].to_dict(detail=True), "count": _counts()[slug]}
+    return {**BY_SLUG[slug].to_dict(detail=True), "count": _counts()[slug] + archive.counts().get(slug, 0)}
 
 
 @app.get("/v1/catalogue/resources")
@@ -320,28 +321,37 @@ async def search(request: Request, q: str = "", category: str | None = None, sub
               "semantic": False}
     if facets:
         result["facets"], result["subcategories"] = _facet_counts(parsed.category, [r for _, r in rows], near)
-    return result
+    return archive.go_on(result, subcategory, sort)
 
 
 @app.get("/v1/catalogue/live")
 async def live_batch(request: Request, q: str = "", category: str | None = None, subcategory: str | None = None,
-                     cursor: str = "") -> dict[str, Any]:
+                     cursor: str = "", stream: bool = False) -> Any:
     if category and category not in BY_SLUG:
         raise _404()
     filters, ranges = parse_facet_params(list(request.query_params.multi_items()), category)
+
+    async def save(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        items: dict[str, dict[str, Any]] = {}
+        for record in records:
+            try:
+                r = store.upsert(record)
+            except (ValueError, TypeError):
+                continue
+            if live.fits(r, subcategory, filters, ranges):
+                items[r.slug] = card(r)
+        return list(items.values())
+
     try:
+        if stream:
+            if cursor:
+                live.decode(cursor, live.feeds(category))
+            return StreamingResponse(live.lines(category, typed_words(q), cursor, save), media_type="application/x-ndjson")
         batch = await live.gather(category, typed_words(q), cursor)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    items: dict[str, dict[str, Any]] = {}
-    for record in batch.pop("records"):
-        try:
-            r = store.upsert(record)
-        except (ValueError, TypeError):
-            continue
-        if live.fits(r, subcategory, filters, ranges):
-            items[r.slug] = card(r)
-    return {**batch, "items": list(items.values())}
+    records = batch.pop("records")
+    return {**batch, "items": await save(records)}
 
 
 @app.get("/v1/catalogue/interpret")
@@ -366,6 +376,8 @@ async def suggest(q: str = "", limit: int = 8) -> dict[str, Any]:
 async def resource(slug: str) -> dict[str, Any]:
     r = store.resources.get(slug)
     if r is None:
+        if found := archive.detail(slug):
+            return found
         raise _404()
 
     def end(edge: dict[str, Any], side: str, direction: str) -> dict[str, Any]:

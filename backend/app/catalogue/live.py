@@ -16,7 +16,7 @@ import logging
 import re
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Container
+from collections.abc import AsyncIterator, Awaitable, Callable, Container
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -535,9 +535,9 @@ def about(record: dict[str, Any], q: str) -> bool:
     return sum(w in text for w in words) >= len(words) * 0.6
 
 
-async def gather(category: str | None, q: str = "", cursor: str = "",
-                 client: httpx.AsyncClient | None = None) -> dict[str, Any]:
-    """One live batch: ``records``, the next ``cursor`` (None when every source is finished), who answered."""
+async def arrivals(category: str | None, q: str = "", cursor: str = "",
+                   client: httpx.AsyncClient | None = None) -> AsyncIterator[tuple[str | None, Any]]:
+    """One live batch, source by source as they answer: (source, records), and at the end (None, where to go on)."""
     if category is not None and category not in BY_SLUG:
         raise ValueError("unknown category")
     q = " ".join(q.split())[:120]
@@ -550,38 +550,67 @@ async def gather(category: str | None, q: str = "", cursor: str = "",
     chosen = (ready[start:] + ready[:start])[:PER_ROUND]
     own = client is None
     client = client or httpx.AsyncClient(timeout=15, headers={"User-Agent": USER_AGENT})
+    failed: list[str] = []
+
+    async def one(key: str) -> tuple[str, Any]:
+        try:
+            return key, await _read(client, (category, key), known[key], q, at[key] or None)
+        except (RateLimited, SourceUnavailable) as exc:
+            return key, exc
+
+    reading = [asyncio.create_task(one(k)) for k in chosen]
     try:
-        pages = await asyncio.gather(*(_read(client, (category, k), known[k], q, at[k] or None) for k in chosen),
-                                     return_exceptions=True)
-    finally:
-        if own:
-            await client.aclose()
-    lists, sources, failed = [], [], []
-    for key, page in zip(chosen, pages, strict=True):
-        if isinstance(page, RateLimited):
-            continue  # same place next time
-        if isinstance(page, SourceUnavailable):
-            log.info("live: %s", page)
-            failed.append(known[key].source)
-            at.pop(key)
-        elif isinstance(page, BaseException):
-            raise page
-        else:
-            rows = [x for x in page[0] if about(x, q)]
-            lists.append(rows)
-            if rows:
-                sources.append(known[key].source)
+        for done in asyncio.as_completed(reading):
+            key, page = await done
+            if isinstance(page, RateLimited):
+                continue  # same place next time
+            if isinstance(page, SourceUnavailable):
+                log.info("live: %s", page)
+                failed.append(known[key].source)
+                at.pop(key)
+                continue
             if page[1] is None:
                 at.pop(key)
             else:
                 at[key] = page[1]
-    # One from each source in turn, so a batch is a mix instead of blocks.
-    records = [rows[i] for i in range(max(map(len, lists), default=0)) for rows in lists if i < len(rows)]
+            if rows := [x for x in page[0] if about(x, q)]:
+                yield known[key].source, rows
+    finally:
+        for task in reading:
+            task.cancel()
+        if own:
+            await client.aclose()
     now = time.monotonic()
     waits = [_blocked.get(known[k].host, 0) - now for k in at]
     wait = int(min(waits)) + 1 if waits and min(waits) > 0 else 0
-    return {"records": records, "cursor": encode({"at": at, "n": state["n"] + len(chosen)}) if at else None,
-            "sources": list(dict.fromkeys(sources)), "failed": failed, "retry_after": wait}
+    yield None, {"cursor": encode({"at": at, "n": state["n"] + len(chosen)}) if at else None, "failed": failed, "retry_after": wait}
+
+
+async def gather(category: str | None, q: str = "", cursor: str = "",
+                 client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+    """One live batch at once: ``records``, the next ``cursor`` (None when every source is finished), who answered."""
+    lists, sources, end = [], [], {}
+    async for source, found in arrivals(category, q, cursor, client):
+        if source is None:
+            end = found
+        else:
+            lists.append(found)
+            sources.append(source)
+    # One from each source in turn, so a batch is a mix instead of blocks.
+    records = [rows[i] for i in range(max(map(len, lists), default=0)) for rows in lists if i < len(rows)]
+    return {"records": records, "sources": list(dict.fromkeys(sources)), **end}
+
+
+async def lines(category: str | None, q: str, cursor: str, save: Callable[[list[dict[str, Any]]], Awaitable[list[dict[str, Any]]]],
+                at_once: int = 8) -> AsyncIterator[str]:
+    """A live batch as lines of JSON, a few saved listings at a time, so a page can show the first ones at once."""
+    async for source, found in arrivals(category, q, cursor):
+        if source is None:
+            yield json.dumps({"items": [], **found}) + "\n"
+            continue
+        for i in range(0, len(found), at_once):
+            if items := await save(found[i: i + at_once]):
+                yield json.dumps({"items": items, "sources": [source]}) + "\n"
 
 
 async def harvest(save: Callable[[list[dict[str, Any]]], Awaitable[int]], places: dict[str, str], rounds: int = 3,
