@@ -133,6 +133,9 @@ body:has(.s-root) {
   overflow: visible;
   animation: s-spin 24s linear infinite;
 }
+.s-logo .s-mark-node {
+  transform: scale(1.4); /* at this size they would be specks */
+}
 .s-mark-glow {
   animation: s-shine 4s ease-in-out infinite;
 }
