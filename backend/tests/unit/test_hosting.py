@@ -42,6 +42,7 @@ async def test_without_redis_every_process_still_counts(monkeypatch):
         monkeypatch.setattr(place, none)
     monkeypatch.setattr(rate_limit, "_here", {})
     limiter = rate_limit.RateLimitMiddleware.__new__(rate_limit.RateLimitMiddleware)
+    limit = rate_limit.WRITE_LIMIT_MAP["/v1/profiles"][0]
 
     async def ok(_):
         return rate_limit.Response("ok")
@@ -49,7 +50,7 @@ async def test_without_redis_every_process_still_counts(monkeypatch):
     def call(host):
         return limiter.dispatch(SimpleNamespace(url=SimpleNamespace(path="/v1/profiles"), method="POST", headers={}, client=SimpleNamespace(host=host)), ok)
 
-    assert [(await call("1.1.1.1")).status_code for _ in range(6)] == [200] * 5 + [429]
+    assert [(await call("1.1.1.1")).status_code for _ in range(limit + 1)] == [200] * limit + [429]
     assert (await call("2.2.2.2")).status_code == 200
 
 

@@ -7,9 +7,8 @@ import { MemberOnly } from "@/components/profiles/MyProfile";
 import { CopyButton } from "@/components/site/Effects";
 import { Loader } from "@/components/site/Loader";
 import * as chat from "@/lib/chat";
-import { API_BASE_URL } from "@/lib/hub";
 import { ago } from "@/lib/intel";
-import type { Profile } from "@/lib/profiles";
+import { usePeople } from "@/lib/people";
 
 const STATE = { waiting: "Waiting until they are here", delivered: "Delivered", received: "", stopped: "Not delivered" } as const;
 
@@ -148,28 +147,12 @@ export function MessagesView() {
 /** People to write to, by name, and your own address for those who are not here yet. */
 function Find({ me, known, to, go }: { me: string; known: string[]; to: string; go: (handle: string) => void }) {
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Profile[]>();
-  const [failed, setFailed] = useState(false);
+  const { q: plain, found, failed } = usePeople(q);
   const [link, setLink] = useState("");
   useEffect(() => setLink(`${window.location.origin}/chat?to=${me}`), [me]);
-  const plain = q.trim().toLowerCase().replace(/^@/, "");
-  useEffect(() => {
-    const stop = new AbortController();
-    const wait = setTimeout(() => {
-      fetch(`${API_BASE_URL}/profiles?q=${encodeURIComponent(plain)}`, { signal: stop.signal })
-        .then(async (r) => {
-          if (!r.ok) throw new Error();
-          setFound((await r.json()).items);
-          setFailed(false);
-        })
-        .catch(() => !stop.signal.aborted && setFailed(true));
-    }, plain ? 250 : 0);
-    return () => {
-      clearTimeout(wait);
-      stop.abort();
-    };
-  }, [plain]);
-  const others = found?.filter((p) => p.handle !== me && p.chat_key && (plain || !known.includes(p.handle)));
+  const fits = found?.filter((p) => p.handle !== me && (plain || !known.includes(p.handle)));
+  const others = fits?.filter((p) => p.chat_key);
+  const off = plain ? fits?.filter((p) => !p.chat_key) : [];
   return (
     <>
       <form
@@ -182,7 +165,7 @@ function Find({ me, known, to, go }: { me: string; known: string[]; to: string; 
       >
         <label>
           Write to
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={80} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing a name" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={80} />
         </label>
       </form>
       {others && others.length > 0 && (
@@ -200,10 +183,25 @@ function Find({ me, known, to, go }: { me: string; known: string[]; to: string; 
           </ul>
         </section>
       )}
+      {off && off.length > 0 && (
+        <section>
+          <h2>Messages off</h2>
+          <ul>
+            {off.map((p) => (
+              <li key={p.handle}>
+                <Link href={`/u/${p.handle}`}>
+                  <b>{p.name}</b>
+                  <small>@{p.handle}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {failed ? (
         <p className="s-note">The list of people did not load. Try again in a moment.</p>
       ) : (
-        others?.length === 0 && (plain || !known.length) && <p className="s-note">{plain ? "Nobody with this name has messages on." : "Nobody else has messages on yet."}</p>
+        fits && !others?.length && !off?.length && (plain || !known.length) && <p className="s-note">{plain ? "Nobody here has a name like this." : "Nobody else has messages on yet."}</p>
       )}
       <p className="s-note">
         You are @{me}. Send a friend this link and they can write to you. <CopyButton value={link} />
@@ -281,6 +279,9 @@ function Thread({ me, peer, fail }: { me: chat.Me; peer: chat.Peer; fail: (e: un
         </Link>
         <Link href={`/u/${handle}`}>
           <b>{peer.name}</b> <small>@{handle}</small>
+        </Link>
+        <Link href={`/friends?add=${handle}`} className="s-link">
+          Friend
         </Link>
         <details>
           <summary aria-label="More">•••</summary>

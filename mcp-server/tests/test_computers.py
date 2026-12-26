@@ -39,6 +39,36 @@ def test_the_browser_gives_the_pass_to_this_computer_only():
     assert got == "good" and seen["key"] == "ed25519:abc" and seen["name"] == "My <Mac>" and len(seen["state"]) >= 32
 
 
+def test_many_people_at_once_never_mix():
+    """Every program gets its own pass, also when a browser knocks at the door of another one first."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    people, doors, all_here = [f"person-{i}" for i in range(24)], {}, threading.Barrier(24)
+
+    def join(who):
+        def show(address):
+            said = {k: v[0] for k, v in parse_qs(urlsplit(address).fragment).items()}
+            doors[who] = said
+
+            def click():
+                all_here.wait(20)
+                other = doors[people[(people.index(who) + 1) % len(people)]]
+                wrong = httpx.get(f"http://127.0.0.1:{other['port']}/", params={"state": said["state"], "pass": who}, timeout=20)
+                assert wrong.status_code == 400
+                tried.append(who)
+                all_here.wait(20)
+                httpx.get(f"http://127.0.0.1:{said['port']}/", params={"state": said["state"], "pass": who}, timeout=20)
+
+            threading.Thread(target=click, daemon=True).start()
+
+        return computers.ask_in_browser("https://oan.test", f"key of {who}", who, wait=40, show=show, say=lambda _: None)
+
+    tried: list[str] = []
+    with ThreadPoolExecutor(24) as pool:
+        assert list(pool.map(join, people)) == people
+    assert sorted(tried) == sorted(people) and len({computers.code_of(d["key"]) for d in doors.values()}) == 24
+
+
 def test_nobody_clicks():
     with pytest.raises(SystemExit, match="Nobody clicked"):
         computers.ask_in_browser("https://oan.test", "k", "Mac", wait=0, show=lambda _: None, say=lambda _: None)
@@ -65,6 +95,37 @@ ME, MAC = "a" * 8, "b" * 8
 class Net:
     def call(self, *_a, **_k):
         return {"items": [{"agent_id": ME, "name": "PC", "this": True, "online": True, "can": []}, {"agent_id": MAC, "name": "Mac", "this": False, "online": True, "can": []}]}
+
+
+ANN = "c" * 8
+
+
+class WithFriend(Net):
+    friends = True
+
+    def call(self, *_a, **_k):
+        ann = {"agent_id": ANN, "name": "Mac", "owner": "ann", "owner_name": "Ann", "this": False, "online": True, "can": []}
+        return {**super().call(), "friends": [ann] if self.friends else []}
+
+
+def test_a_friend_is_asked_about_every_time(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(computers, "ai_apps", lambda: {"echo": ECHO})
+    desk, asked = _desk(tmp_path, ["a", "a", "y", "n"])
+    desk.client = WithFriend()
+    desk.do_task({"task": "mine"}, _from(MAC))  # "always" is for the owner's own computers
+    with pytest.raises(Decline, match="did not say yes"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    assert desk.do_task({"task": "x"}, _from(ANN))["answer"] == "did: x" and (tmp_path / "work/friends/ann").is_dir()
+    with pytest.raises(Decline, match="did not say yes"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    desk.do_task({"task": "mine"}, _from(MAC))
+    assert len(asked) == 4 and "always" not in asked[1] and "Mac of Ann (@ann) asks" in capsys.readouterr().out
+    desk.client.friends = False  # no longer friends: at once, without waiting for the next look
+    with pytest.raises(Decline, match="only for its owner and"):
+        desk.do_task({"task": "x"}, _from(ANN))
+    everyone = computers.everyone(WithFriend())
+    assert computers.pick(everyone, "ann")["agent_id"] == ANN and computers.pick(everyone, "@ann")["agent_id"] == ANN
+    assert computers.pick(everyone, "mac")["agent_id"] == MAC  # one's own first
 
 
 def _desk(tmp_path, answers, app="echo"):
@@ -96,7 +157,7 @@ def test_a_job_is_done_only_after_a_yes(monkeypatch, tmp_path, capsys):
 def test_strangers_and_empty_jobs_are_declined(tmp_path):
     desk, asked = _desk(tmp_path, [])
     for run in (desk.do_task, desk.hello):
-        with pytest.raises(Decline, match="only for its owner"):
+        with pytest.raises(Decline, match="only for its owner and"):
             run({"task": "x"}, _from("stranger"))
     with pytest.raises(Decline, match="Write the job"):
         desk.do_task({}, _from(MAC))

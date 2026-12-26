@@ -58,6 +58,14 @@ function Yes({ who }: { who: Asking }) {
   const [handle, setHandle] = useState("");
   const [state, setState] = useState<"" | "busy" | "done">("");
   const [error, setError] = useState("");
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    // The same six signs as in the window of the command (code_of in mcp-server/oan_mcp/computers.py).
+    void crypto.subtle.digest("SHA-256", new TextEncoder().encode(who.key)).then((d) => {
+      const all = Array.from(new Uint8Array(d).slice(0, 3), (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+      setCode(`${all.slice(0, 3)} ${all.slice(3)}`);
+    });
+  }, [who.key]);
   useEffect(() => {
     authed("profile", "/profiles/me").then(
       async (r) => (r.ok || r.status === 404 ? setPage(r.ok) : setError(await problem(r))),
@@ -97,7 +105,10 @@ function Yes({ who }: { who: Asking }) {
   return (
     <form className="s-empty" onSubmit={yes}>
       <h3>Connect {who.name}?</h3>
-      <p>Only your own computers can give it jobs, and it asks you there before each one. Say yes only if you just ran the command on this computer.</p>
+      <p>
+        The window of the command shows this code: <b className="s-mono">{code}</b>
+      </p>
+      <p>Only your own computers and those of friends you accept can give it jobs, and it asks you there first. Say yes only if the codes are the same.</p>
       {page === false && (
         <label className="s-ifield">
           Your page

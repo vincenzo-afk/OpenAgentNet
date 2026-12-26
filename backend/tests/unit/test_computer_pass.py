@@ -57,3 +57,21 @@ def test_old_and_other_tokens_are_no_pass():
     for wrong in ({"exp": datetime.now(UTC) - timedelta(seconds=1)}, {"exp": None}, {"aud": "else"}, {"aud": None}, {"sub": "agent"}):
         assert computers.read_pass(made(**wrong), KEY) is None
     assert computers.read_pass(create_access_token(user_id("ada")), KEY) is None and computers.read_pass("a.b.c", KEY) is None
+
+
+def test_a_class_joins_from_one_network_and_everybody_counts_alone():
+    from types import SimpleNamespace
+
+    from app.core.rate_limit import RateLimitMiddleware
+
+    s, limiter = get_settings(), RateLimitMiddleware(None)
+
+    def who(token, path="/v1/agents/register"):
+        return limiter._get_client_id(SimpleNamespace(url=SimpleNamespace(path=path), headers={"Authorization": f"Bearer {token}"}, client=SimpleNamespace(host="1.2.3.4")))
+
+    def given(name):
+        said = {"aud": computers.FOR, "sub": user_id(name), "key": KEY, "exp": datetime.now(UTC) + timedelta(minutes=1)}
+        return jwt.encode(said, s.jwt_private_key, algorithm=s.jwt_algorithm)
+
+    assert who(given("ada")) != who(given("bob")) and user_id("ada") in who(given("ada"))
+    assert who("made.up.pass") == who(given("ada"), "/v1/agents") == "1.2.3.4"

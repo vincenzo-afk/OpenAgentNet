@@ -54,7 +54,7 @@ const MORE: { title: string; links: [string, string, string][] }[] = [
   },
 ];
 
-const YOU = ["/following", "/updates", "/chat", "/saved", "/profile", "/account"];
+const YOU = ["/following", "/updates", "/chat", "/friends", "/saved", "/profile", "/account"];
 
 const FOOTER: { title: string; links: [string, string][] }[] = [
   {
@@ -113,6 +113,7 @@ const FOOTER: { title: string; links: [string, string][] }[] = [
       ["/following", "Following"],
       ["/updates", "Updates"],
       ["/chat", "Messages"],
+      ["/friends", "Friends"],
       ["/saved", "Saved"],
       ["/profile", "Profile"],
       ["/account", "Account"],

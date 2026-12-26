@@ -5803,3 +5803,47 @@ ul.s-tags { list-style: none; padding: 0; }
   font: inherit;
   font-weight: 400;
 }
+
+/* friends and their computers */
+.s-friends > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.5rem;
+}
+.s-friends > li > div:first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.s-friends .s-toolbar {
+  margin: 0;
+}
+.s-friends p {
+  margin: 0.3rem 0 0;
+}
+.s-friends small {
+  color: var(--g5);
+}
+.s-pc {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+.s-pc i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1px solid var(--g5);
+  border-radius: 50%;
+}
+.s-pc i.is-on {
+  border-color: var(--white);
+  background: var(--white);
+}
+.s-chat-thread > header > a.s-link {
+  margin-left: auto;
+}
+.s-chat-thread > header > a.s-link + details {
+  margin-left: 0;
+}

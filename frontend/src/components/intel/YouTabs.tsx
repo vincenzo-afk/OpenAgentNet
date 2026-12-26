@@ -7,6 +7,7 @@ const TABS = [
   ["/following", "Following"],
   ["/updates", "Updates"],
   ["/chat", "Messages"],
+  ["/friends", "Friends"],
   ["/saved", "Saved"],
   ["/profile", "Profile"],
   ["/account", "Account"],

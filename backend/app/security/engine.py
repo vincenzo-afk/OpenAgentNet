@@ -14,14 +14,17 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.agent import Agent
-from app.models.profile import Profile
+from app.models.profile import Friend, Profile
 from app.models.security import AccessGrant, AgentSecurity, Approval, Workspace
 from app.security import content, dlp, events
 from app.security.policy import effective, platform_policy
 from app.security.rules import STOPPED, TOOLS, Decision, Facts, NotAllowed, Verdict, alive, deny, inside, may_call, may_carry, may_reach, may_use
 
+COMPUTER_JOBS = frozenset({"hello", "do-task"})  # what `oan-agent connect` answers
+IS_COMPUTER = Agent.tags.any("computer") & (AgentSecurity.access == "approved")
 ASK_DAYS, YES_HOURS, MAX_PENDING = 7, 24, 20
 
 
@@ -73,7 +76,18 @@ async def granted(db: AsyncSession, caller: uuid.UUID, target: uuid.UUID, capabi
     rows = await db.execute(select(AccessGrant.capabilities).where(
         AccessGrant.agent_id == target, AccessGrant.grantee_id == caller, AccessGrant.revoked_at.is_(None),
         or_(AccessGrant.expires_at.is_(None), AccessGrant.expires_at > utcnow())))
-    return any(caps is None or capability is None or capability in caps for caps in rows.scalars())
+    return any(caps is None or capability is None or capability in caps for caps in rows.scalars()) or await befriended(db, caller, target, capability)
+
+
+async def befriended(db: AsyncSession, caller: uuid.UUID, target: uuid.UUID, capability: str | None) -> bool:
+    """Whether these are the computers of two friends, and the job is one that computers take. Nothing else of theirs opens."""
+    if capability not in COMPUTER_JOBS:
+        return False
+    a, b, theirs = aliased(AgentSecurity), aliased(AgentSecurity), aliased(Agent)
+    return (await db.execute(select(Friend.asker).join(a, a.owner_handle.in_((Friend.asker, Friend.other))).join(b, b.owner_handle.in_((Friend.asker, Friend.other)))
+                             .join(Agent, Agent.id == a.agent_id).join(theirs, theirs.id == b.agent_id)
+                             .where(Friend.accepted_at.is_not(None), a.agent_id == caller, b.agent_id == target, a.owner_handle != b.owner_handle, b.access == "approved",
+                                    Agent.tags.any("computer"), theirs.tags.any("computer")).limit(1))).first() is not None
 
 
 def digest(*parts: Any) -> str:

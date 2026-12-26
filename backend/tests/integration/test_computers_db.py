@@ -14,7 +14,7 @@ from app.core.dependencies import get_current_subject, get_db_session
 from app.main import app
 from app.security import engine
 from tests.integration.test_catalogue_filters import db  # noqa: F401 - the fixture
-from tests.people import as_person, clerk_knows_everyone
+from tests.people import as_person, as_their_ai, clerk_knows_everyone
 
 spec = importlib.util.spec_from_file_location("oan_identity", Path(__file__).parents[3] / "mcp-server/oan_mcp/identity.py")
 program = importlib.util.module_from_spec(spec)
@@ -49,6 +49,61 @@ async def test_two_computers_of_one_person(db, monkeypatch):  # noqa: F811
             a, b = (await engine.facts(db, [uuid.UUID(pc), uuid.UUID(mac)])).values()
             assert a.handle == b.handle == me and a.access == b.access == "approved"
             assert (await site.get(f"/public/agents/{mac}")).status_code == 404  # others do not see it
+    finally:
+        app.dependency_overrides.clear()
+        await close_connections()  # they belong to this test's loop
+
+
+async def test_friends_with_different_accounts(db, monkeypatch):  # noqa: F811
+    clerk_knows_everyone(monkeypatch)
+    end = uuid.uuid4().hex[:8]
+    ann, bob, eve = (f"{n}-{end}" for n in ("annika", "bob", "eve"))
+    app.dependency_overrides[get_db_session] = lambda: db
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://t/v1") as site:
+            theirs = {}
+            for who in (ann, bob, eve):
+                assert (await site.post("/profiles", json={"handle": who, "name": who.split("-")[0].title()}, headers=as_person(who))).status_code == 201
+                key = Ed25519PrivateKey.generate()
+                given = (await site.post("/computers/pass", json={"key": program.public_key_string(key)}, headers=as_person(who))).json()["pass"]
+                identity = program.build_manifest(key, name=f"{who}-pc", display_name="PC", description="A computer that does jobs.", endpoint="inbox:", tags=["computer"],
+                                                  capabilities=[{"name": n, "description": "Does a job"} for n in ("do-task", "other")])
+                r = await site.post("/agents/register", json={"identity": identity, "proof": program.registration_proof(key, identity)}, headers={"Authorization": f"Bearer {given}"})
+                assert r.status_code == 201, r.text
+                theirs[who] = uuid.UUID(r.json()["agent_id"])
+
+            async def reach(a, b, what="do-task"):
+                return await engine.may_contact(db, theirs[a], theirs[b], what)
+
+            async def seen(who):
+                return {f["handle"]: f for f in (await site.get("/friends", headers=as_person(who))).json()["items"]}
+
+            assert not await reach(ann, bob)
+            assert (await site.post(f"/friends/{bob}")).status_code == 401
+            assert (await site.post(f"/friends/{bob}", headers=as_their_ai(ann))).status_code == 403  # only in person
+            assert (await site.post(f"/friends/{ann}", headers=as_person(ann))).status_code == 409
+            assert (await site.post("/friends/nobody-at-all", headers=as_person(ann))).status_code == 404
+            for _ in range(2):  # asking twice is still only asking
+                assert (await site.post(f"/friends/{bob}", headers=as_person(ann))).json() == {"state": "asked"}
+            assert not await reach(ann, bob) and not await reach(bob, ann)
+            assert (await seen(ann))[bob]["state"] == "asked" and (await seen(ann))[bob]["computers"] == []
+            assert (await seen(bob))[ann]["state"] == "asks" and (await seen(bob))[ann]["computers"] == []
+
+            assert (await site.post(f"/friends/{ann}", headers=as_person(bob))).json() == {"state": "friends"}
+            assert await reach(ann, bob) and await reach(bob, ann) and not await reach(ann, bob, "other")
+            assert not await reach(eve, bob) and not await reach(ann, eve) and await seen(eve) == {}
+            assert [c["name"] for c in (await seen(ann))[bob]["computers"]] == ["PC"]
+            app.dependency_overrides[get_current_subject] = lambda: {"agent_id": str(theirs[ann])}
+            both = (await site.get("/computers")).json()
+            assert [c["agent_id"] for c in both["items"]] == [str(theirs[ann])]
+            assert [(c["owner"], c["agent_id"]) for c in both["friends"]] == [(bob, str(theirs[bob]))]
+
+            assert (await site.delete(f"/friends/{ann}", headers=as_person(bob))).status_code == 204  # either ends it
+            assert not await reach(ann, bob) and await seen(ann) == {} and (await site.get("/computers")).json()["friends"] == []
+
+            for typed in ("anni", "ANNIK", "anika", f"nika-{end}"):  # some letters, or a slip
+                assert ann in [p["handle"] for p in (await site.get("/profiles", params={"q": typed})).json()["items"]], typed
+            assert bob not in [p["handle"] for p in (await site.get("/profiles", params={"q": "anni"})).json()["items"]]
     finally:
         app.dependency_overrides.clear()
         await close_connections()  # they belong to this test's loop

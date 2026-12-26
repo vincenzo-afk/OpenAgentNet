@@ -10,10 +10,11 @@ import json
 import os
 import uuid
 from datetime import UTC, datetime
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +23,7 @@ from app.models.profile import Profile, ProfileEntry
 from app.profiles.rules import MAX_ENTRIES, MAX_REPORTS, NETWORK
 
 Doc = dict[str, Any]
+NEAR = 0.45  # how alike a name must be to show up for a misspelled one
 
 
 class Refused(Exception):
@@ -97,11 +99,15 @@ class SqlStore:
         return [self._p(r) for r in (await self.db.execute(q.limit(200))).scalars()]
 
     async def people(self, q: str, limit: int, offset: int) -> tuple[list[Doc], int]:
-        conds = [Profile.hidden.is_(False)]
-        for w in q.lower().split():
-            conds.append(or_(*(func.lower(c).contains(w, autoescape=True) for c in (Profile.handle, Profile.name, Profile.bio))))
+        conds, first, q = [Profile.hidden.is_(False)], [], " ".join(q.lower().split())
+        if q:
+            names = (func.lower(Profile.handle), func.lower(Profile.name))
+            fits = and_(*(or_(*(c.contains(w, autoescape=True) for c in (*names, func.lower(Profile.bio)))) for w in q.split()))
+            near = func.greatest(*(func.word_similarity(q, c) for c in names))
+            conds.append(or_(fits, near >= NEAR) if len(q) > 2 else fits)
+            first = [case((or_(*(c.startswith(q, autoescape=True) for c in names)), 0), (or_(*(c.contains(q, autoescape=True) for c in names)), 1), else_=2), near.desc()]
         n = (await self.db.execute(select(func.count()).select_from(Profile).where(*conds))).scalar_one()
-        rows = (await self.db.execute(select(Profile).where(*conds).order_by(Profile.created_at.desc(), Profile.handle)
+        rows = (await self.db.execute(select(Profile).where(*conds).order_by(*first, Profile.created_at.desc(), Profile.handle)
                                       .limit(limit).offset(offset))).scalars().all()
         shown = [r.handle for r in rows]
         counts = dict((await self.db.execute(self._visible(select(ProfileEntry.handle, func.count()))
@@ -244,10 +250,17 @@ class FileStore:
         return [self._p(p) for p in self.data["profiles"].values() if p["hidden"] or p["reports"]]
 
     async def people(self, q: str, limit: int, offset: int) -> tuple[list[Doc], int]:
-        words = q.lower().split()
-        found = [p for p in self.data["profiles"].values()
-                 if not p["hidden"] and all(any(w in p[k].lower() for k in ("handle", "name", "bio")) for w in words)]
+        q = " ".join(q.lower().split())
+
+        def near(p: Doc) -> float:
+            """How alike the start of a name and the typed letters are."""
+            return max(SequenceMatcher(None, q, w[:len(q)]).ratio() for k in ("handle", "name") for w in (p[k].lower(), *p[k].lower().split()))
+
+        found = [p for p in self.data["profiles"].values() if not p["hidden"]
+                 and (all(any(w in p[k].lower() for k in ("handle", "name", "bio")) for w in q.split()) or (len(q) > 2 and near(p) >= 0.7))]
         found.sort(key=lambda p: p["created_at"], reverse=True)
+        if q:
+            found.sort(key=lambda p: (min(0 if p[k].lower().startswith(q) else 1 if q in p[k].lower() else 2 for k in ("handle", "name")), -near(p)))
         return [{**self._p(p), "entries": sum(e["handle"] == p["handle"] for e in self.data["entries"])}
                 for p in found[offset:offset + limit]], len(found)
 

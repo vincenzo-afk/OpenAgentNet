@@ -36,6 +36,9 @@ export default async function ProfilePage({ params }: Props) {
         {p.bio && <p className="s-lead">{p.bio}</p>}
         <div className="s-toolbar">
           <FollowButton kind="person" value={p.handle} label={`Follow ${p.name}`} />
+          <Link href={`/friends?add=${p.handle}`} className="s-btn s-btn-sm s-btn-ghost">
+            Add friend
+          </Link>
           {p.chat_key && (
             <Link href={`/chat?to=${p.handle}`} className="s-btn s-btn-sm s-btn-ghost">
               Send a message

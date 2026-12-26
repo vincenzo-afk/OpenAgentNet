@@ -5,13 +5,14 @@
     oan-agent tell <computer> "..."   # give one of them a job
 
 ``connect`` makes a key that stays on this computer and opens the website. Whoever is signed in there says yes, and the page
-hands a pass back to this program on an address only this computer can reach. Only your own computers may send jobs, and
-before each one the person at this computer is asked. The AI app that is installed here does the work, with the
+hands a pass back to this program on an address only this computer can reach. Only your own computers and those of friends
+you said yes to on the website may send jobs, and before each one the person at this computer is asked. The AI app that is installed here does the work, with the
 permissions it has when nobody is there to answer it.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import re
@@ -80,11 +81,17 @@ class _Back(BaseHTTPRequestHandler):
         """The pass is in the address, so nothing is written down."""
 
 
+def code_of(public_key: str) -> str:
+    """Six signs of this computer's key. The page shows the same ones, so you see that it is about this computer."""
+    code = hashlib.sha256(public_key.encode()).hexdigest()[:6].upper()
+    return f"{code[:3]} {code[3:]}"
+
+
 def ask_in_browser(site: str, public_key: str, computer: str, *, wait: float = 900, show: Callable[[str], Any] = webbrowser.open, say: Callable[[str], None] = print) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Back)
     server.state, server.given, server.computer, server.timeout = secrets.token_urlsafe(24), None, computer, 1  # type: ignore[attr-defined]
     address = f"{site}/pair#" + urlencode({"port": server.server_port, "state": server.state, "key": public_key, "name": computer})  # type: ignore[attr-defined]
-    say(f"\nClick Connect on the page that opens in your browser.\nIf none opens, open this on this computer:\n\n  {address}\n")
+    say(f"\nClick Connect on the page that opens in your browser. It shows this code: {code_of(public_key)}\nIf none opens, open this on this computer:\n\n  {address}\n")
     try:
         show(address)
     except Exception:  # noqa: BLE001 - the address is on the screen as well
@@ -148,6 +155,16 @@ def run_job(command: list[str], job: str, folder: Path, timeout: float = 3000) -
     return done.stdout.strip()[:MOST_BACK]
 
 
+def everyone(client: Any) -> list[dict[str, Any]]:
+    """The owner's computers, then those of friends, which say whose they are."""
+    said = client.call("GET", "/computers")
+    return [*said["items"], *said.get("friends", [])]
+
+
+def called(c: dict[str, Any]) -> str:
+    return f"{c['name']} of {c['owner_name']} (@{c['owner']})" if c.get("owner") else c["name"]
+
+
 class Desk:
     """What this computer does with the jobs it gets."""
 
@@ -155,48 +172,51 @@ class Desk:
         self.client, self.app, self.always, self.read = client, app, always, read
         self.folder = folder or Path.home() / "OpenAgentNet"
         self.asking = threading.Lock()
-        self.names: dict[str, str] = {}
+        self.known: dict[str, dict[str, Any]] = {}
 
     def look(self) -> list[dict[str, Any]]:
-        items = self.client.call("GET", "/computers")["items"]
-        self.names = {c["agent_id"]: c["name"] for c in items}
+        items = everyone(self.client)
+        self.known = {c["agent_id"]: c for c in items}
         return items
 
-    def owner_only(self, ctx: Any) -> str:
-        """The network lets only the owner's own agents through. This looks once more."""
+    def known_only(self, ctx: Any) -> dict[str, Any]:
+        """The network lets only the owner's and friends' computers through. This looks once more, for a friend every time."""
         from .worker import Decline
 
-        if ctx.sender_id not in self.names:
+        if self.known.get(ctx.sender_id, {"owner": "?"}).get("owner"):
             self.look()
-        if ctx.sender_id not in self.names:
-            raise Decline("This computer works only for its owner.")
-        return self.names[ctx.sender_id]
+        if ctx.sender_id not in self.known:
+            raise Decline("This computer works only for its owner and the owner's friends.")
+        return self.known[ctx.sender_id]
 
     def hello(self, _payload: dict[str, Any], ctx: Any) -> dict[str, Any]:
-        self.owner_only(ctx)
+        self.known_only(ctx)
         mac = platform.mac_ver()[0]
         return {"computer": this_computer(), "system": f"macOS {mac}" if mac else f"{platform.system()} {platform.release()}", "ai_app": self.app}
 
     def do_task(self, payload: dict[str, Any], ctx: Any) -> dict[str, Any]:
         from .worker import Decline
 
-        sender, job = self.owner_only(ctx), str(payload.get("task") or payload.get("text") or "").strip()
+        sender, job = self.known_only(ctx), str(payload.get("task") or payload.get("text") or "").strip()
         if not job or len(job) > MOST_WORDS:
             raise Decline(f"Write the job in 'task', in 1 to {MOST_WORDS} characters.")
         if self.app is None:
             raise Decline("No AI app was found on this computer. Install Grok, Claude Code, Codex or Gemini there, then run the command again.")
         with self.asking:
-            print(f"\n{sender} asks:\n  " + CONTROL.sub("?", job).replace("\n", "\n  "), flush=True)
-            if not self.always:
+            friend = sender.get("owner")
+            print(f"\n{CONTROL.sub('?', called(sender))} asks:\n  " + CONTROL.sub("?", job).replace("\n", "\n  "), flush=True)
+            if friend or not self.always:
+                if friend:
+                    print(f"\nThis is from your friend, not from you. {self.app} can use what you can use on this computer, and its answer goes back to them.", flush=True)
                 try:
-                    said = self.read(f"Let {self.app} do this? [y]es, [a]lways until I stop, [n]o: ").strip().lower()
+                    said = self.read(f"Let {self.app} do this? {'[y]es' if friend else '[y]es, [a]lways until I stop'}, [n]o: ").strip().lower()
                 except EOFError:
                     said = ""
-                if said not in ("y", "yes", "a", "always"):
+                if said not in (("y", "yes") if friend else ("y", "yes", "a", "always")):
                     raise Decline("The person at that computer did not say yes.")
-                self.always = said.startswith("a")
+                self.always = self.always or said.startswith("a")
         print(f"{self.app} is working...", flush=True)
-        return {"answer": run_job(ai_apps()[self.app], job, self.folder), "computer": this_computer(), "ai_app": self.app}
+        return {"answer": run_job(ai_apps()[self.app], job, self.folder / "friends" / re.sub(r"[^a-z0-9-]", "", friend) if friend else self.folder), "computer": this_computer(), "ai_app": self.app}
 
 
 # Commands -----------------------------------------------------------------------------------------------------------
@@ -233,7 +253,8 @@ def connect(args: Any) -> None:
         raise SystemExit(f"{args.app} is not installed here. Found: {', '.join(apps) or 'none'}")
     desk = Desk(client, args.app or next(iter(apps), None))
     others = [c for c in desk.look() if not c["this"]]
-    print(f"\n{agent.display_name} is connected.\n  AI app: {desk.app or 'none found'}\n  Your others: {', '.join(c['name'] + ('' if c['online'] else ' (away)') for c in others) or 'none yet'}")
+    own, friends = [c for c in others if not c.get("owner")], [c for c in others if c.get("owner")]
+    print(f"\n{agent.display_name} is connected.\n  AI app: {desk.app or 'none found'}\n  Your others: {_list(own)}\n  Friends: {_list(friends)}")
     if args.once:
         return
     print("Waiting for jobs. Leave this window open; Ctrl+C stops it.", flush=True)
@@ -242,11 +263,11 @@ def connect(args: Any) -> None:
     def watch() -> None:
         while not stop.wait(45):
             try:
-                now = {c["agent_id"]: c["name"] for c in desk.look() if c["online"] and not c["this"]}
+                now = {c["agent_id"]: called(c) for c in desk.look() if c["online"] and not c["this"]}
             except Exception:  # noqa: BLE001 - the network may be away for a moment
                 continue
             for new in now.keys() - here:
-                print(f"{now[new]} is here too.", flush=True)
+                print(f"{CONTROL.sub('?', now[new])} is here too.", flush=True)
             here.clear()
             here.update(now)
 
@@ -263,24 +284,29 @@ def connect(args: Any) -> None:
         os._exit(0)  # a question may still be open on the screen
 
 
+def _list(some: list[dict[str, Any]]) -> str:
+    return CONTROL.sub("?", ", ".join(called(c) + ("" if c["online"] else " (away)") for c in some)) or "none yet"
+
+
 def show(_args: Any) -> None:
-    for c in _client(network()).call("GET", "/computers")["items"]:
-        print(f"{'*' if c['online'] else ' '} {c['name']}{' (this one)' if c['this'] else ''}  {c['agent_id']}  {', '.join(c['can'])}")
+    for c in everyone(_client(network())):
+        print(f"{'*' if c['online'] else ' '} {CONTROL.sub('?', called(c))}{' (this one)' if c['this'] else ''}  {c['agent_id']}  {', '.join(c['can'])}")
 
 
 def pick(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
     others = [c for c in items if not c["this"]]
     want = name.lower()
-    found = [c for c in others if want in (c["agent_id"], c["name"].lower())] or [c for c in others if want in c["name"].lower()]
+    exact = [c for c in others if want in (c["agent_id"], c["name"].lower())]
+    found = [c for c in exact if not c.get("owner")] or exact or [c for c in others if want.lstrip("@") in called(c).lower()]
     online = [c for c in found if c["online"]] or found
     if len(online) != 1:
-        raise SystemExit(f"{'Which one' if online else 'No computer like that'}? You have: {', '.join(c['name'] + ' ' + c['agent_id'] for c in others) or 'no other computers yet'}")
+        raise SystemExit(f"{'Which one' if online else 'No computer like that'}? You have: {', '.join(called(c) + ' ' + c['agent_id'] for c in others) or 'no other computers yet'}")
     return online[0]
 
 
 def tell(args: Any) -> None:
     client = _client(network())
-    to = pick(client.call("GET", "/computers")["items"], args.computer)
+    to = pick(everyone(client), args.computer)
     if not to["online"]:
         raise SystemExit(f"{to['name']} is away. Run the connect command there.")
     job = " ".join(args.job)
@@ -296,10 +322,10 @@ def add_commands(sub: Any) -> None:
     p.add_argument("--new", action="store_true", help="join again, for example for another person")
     p.add_argument("--once", action="store_true", help="join and stop, without waiting for jobs")
     p.set_defaults(fn=connect)
-    p = sub.add_parser("computers", help="show your computers")
+    p = sub.add_parser("computers", help="show your computers and those of your friends")
     p.set_defaults(fn=show)
-    p = sub.add_parser("tell", help="give a job to one of your computers")
-    p.add_argument("computer", help="its name, or part of it")
+    p = sub.add_parser("tell", help="give a job to one of your computers, or to a friend's")
+    p.add_argument("computer", help="its name, or part of it, or your friend's name")
     p.add_argument("job", nargs="*", help="what to do, in plain words. Without it the computer says hello")
     p.add_argument("--timeout", type=float, default=900)
     p.set_defaults(fn=tell)
