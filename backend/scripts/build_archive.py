@@ -17,6 +17,13 @@ Read here, each named with its listings and in docs/CATALOGUE.md:
   HostedMCP (MIT)                  MCP servers, skills and plugins with a line about each
   ALLAGENTS (CC BY 4.0)            agents that answer by A2A or sell by x402
   ToolDirectory.AI (CC BY 4.0)     AI products
+  arXiv (CC0, its metadata)        every paper filed under AI, language, vision, learning, neural computing or robotics
+  Papers with Code (CC BY-SA 4.0)  the code of papers, and papers with a task that are not on arXiv
+  Daily Papers (CC0)               how many people on Hugging Face liked a paper
+  AI Plugin Index (CC BY 4.0)      MCP servers, skills and plugins with a line about each
+  Reference Source (CC0)           which servers of the official MCP Registry answer
+  Present of AI (CC BY 4.0)        AI products and the companies behind them
+  United Compute (CC BY 4.0)       which cloud rents out which GPU
 """
 
 from __future__ import annotations
@@ -26,6 +33,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 from array import array
 from collections import Counter, defaultdict
 from collections.abc import Iterator
@@ -51,6 +59,16 @@ AGENTS = "https://huggingface.co/datasets/allagents/agent-directory/resolve/main
 TOOLS = "https://huggingface.co/datasets/ToolDirectory/ai-tools-and-ai-graveyard/resolve/main/data/ai-tools.json"
 MILLIONS = """SELECT owner_slug, repo_slug, github_url, name, substr(json_extract(metadata_json, '$.description'), 1, 400),
                   CAST(json_extract(metadata_json, '$.stars') AS INTEGER) FROM skills WHERE json_valid(metadata_json)"""
+ARXIV = "hf://datasets/labofsahil/arXiv-metadata-Dataset/arxiv-metadata.json"  # copied from arXiv's own file every week
+ARXIV_OLDER = "hf://datasets/librarian-bots/arxiv-metadata-snapshot/data/*.parquet"
+PAPERS = "hf://datasets/pwc-archive/papers-with-abstracts/data/*.parquet"
+PAPER_CODE = "hf://datasets/pwc-archive/links-between-paper-and-code/data/*.parquet"
+DAILY = "hf://datasets/hysts-bot-data/daily-papers"
+INDEX = "https://aipluginindex.com/data/listings.json"
+ANSWERS = "https://huggingface.co/datasets/referencesource/mcp-server-registry-health/resolve/main/data/endpoints.jsonl"
+COMPANIES = "hf://datasets/presentofai/ai-companies/data/ai-companies.csv"
+OFFERS = "hf://datasets/united-compute/gpu-prices/data/offers.parquet"
+ABOUT_AI = r"(^| )(cs\.(AI|CL|CV|LG|MA|NE|RO)|stat\.ML)( |$)"
 PER_REPOSITORY = 60  # a repository with thousands of entries is a copy machine or a flood
 Out = tuple[str, str, int, str, str, str | None, str, tuple[str | None, ...]]
 
@@ -73,6 +91,10 @@ def repository(url: object) -> str:
     return found[1].removesuffix(".git") if found else ""
 
 
+def host_of(url: object) -> str:
+    return str(url or "").lower().partition("://")[2].partition("/")[0].removeprefix("www.")
+
+
 class Known:
     """What our own entries and the database list already."""
 
@@ -82,6 +104,7 @@ class Known:
         self.skills: set[tuple[str, str]] = set()
         self.plugins: set[tuple[str, str]] = set()  # maker's account and name
         self.marks: set[int] = set()
+        self.sites: set[str] = set()  # pages of products, without what follows the host
 
     def mark(self, kind: str, source: str, ref: str, name: str, repo: str | None) -> bool:
         """Remember an entry. False when we had it, seen from what the half-hourly runs compare too."""
@@ -97,6 +120,7 @@ class Known:
         if repo:
             self.repos[r["kind"]].add(repo.lower())
             self.skills.add((repo.lower(), r["name"].lower()))
+        self.sites.add(host_of(r["site"]))
         if r["kind"] == "plugins":
             self.plugins.add(((r["id"].strip("@") if r["source"] == "claude-plugins" else repo).split("/")[0].lower(), r["name"].lower()))
         return self.mark(r["kind"], r["source"], r["id"], r["name"], r["repo"] or (f"https://github.com/{repo}" if repo else None))
@@ -213,7 +237,7 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         yield likes, ("tools", "huggingface-spaces", likes, tidy(card.get("title") or short, 90) or short, ref, org,
                       tidy(card.get("short_description")) or f"App published by {org} on Hugging Face Spaces.", (tidy(card.get("license"), 40),))
     log("spaces done")
-    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 20 OR likes >= 1)"):
+    for ref, downloads, tag, library, tags in rows(f"SELECT id, downloads, pipeline_tag, library_name, tags FROM '{HUB}models.parquet' WHERE (downloads >= 10 OR likes >= 1)"):
         if f"huggingface|{ref}".lower() in known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
@@ -222,7 +246,7 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         text = f"{what}{' model' if tag else ''}{f' made from {base}' if base else ''}{f', for {library}' if library else ''}."
         yield downloads or 0, ("models", "huggingface", downloads or 0, ref.partition("/")[2], ref, ref.partition("/")[0], tidy(text), (tidy(marks.get("license"), 40),))
     log("models done")
-    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 50 OR likes >= 1) AND NOT coalesce(disabled, false)"):
+    for ref, downloads, about, tags in rows(f"SELECT id, downloads, left(description, 500), tags FROM '{HUB}datasets.parquet' WHERE (downloads >= 50 OR likes >= 1 OR (downloads >= 20 AND length(description) > 60)) AND NOT coalesce(disabled, false)"):
         if {f"huggingface-datasets|{ref}".lower(), f"huggingface|{ref}".lower()} & known.ids or "/" not in ref:
             continue
         marks = dict(t.split(":", 1) for t in reversed(tags or []) if ":" in t)
@@ -238,7 +262,7 @@ def _lines(url: str) -> list[dict]:
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "OpenAgentNet-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
         data = answer.read()
     text = (gzip.decompress(data) if url.endswith(".gz") else data).decode("utf-8")
-    return json.loads(text)["tools"] if url.endswith(".json") else [json.loads(line) for line in text.split("\n") if line.strip()]
+    return next(v for v in json.loads(text).values() if isinstance(v, list)) if url.endswith(".json") else [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
 def hosted(known: Known) -> Iterator[tuple[float, Out]]:
@@ -293,8 +317,128 @@ def directories(known: Known) -> Iterator[tuple[float, Out]]:
     for r in _lines(TOOLS):
         site, text = str(r.get("visitURL") or ""), tidy(r.get("description"))
         if site.startswith("https://") and len(text) > 20:
+            known.sites.add(host_of(site))
             price = {"free": "free", "freemium": "freemium", "free trial": "freemium", "paid": "paid"}.get(str(r.get("pricingModel") or "").lower())
             yield 50 + 10 * (r.get("editorScore") or 0), ("tools", "tooldirectory", 0, tidy(r["name"], 90), r["url"].rpartition("/")[2], site.split("/")[2].removeprefix("www."), text, (site, None, None, price))
+
+
+def plugin_index(known: Known) -> Iterator[tuple[float, Out]]:
+    """Servers, skills and plugins of the AI Plugin Index that nobody else had, with the line its editors wrote."""
+    page, per = "https://aipluginindex.com/", Counter()
+    ours = set(known.repos["mcp-servers"])
+    for r in sorted(_lines(INDEX), key=lambda r: -(r.get("stars") or 0)):
+        kind = {"mcp": "mcp-servers", "skill": "skills", "plugin": "plugins"}.get(r["type"])
+        repo, name, text = repository(r.get("repository")), tidy(r["name"], 90), tidy(r.get("description"))
+        low, maker = repo.lower(), repo.split("/")[0]
+        if not kind or not repo or len(text) < 15 or not str(r["url"]).startswith(page):
+            continue
+        if kind == "mcp-servers":
+            if low in ours:
+                continue
+            known.repos[kind].add(low)
+        else:
+            had, one = (known.skills, (low, name.lower())) if kind == "skills" else (known.plugins, (maker.lower(), name.lower()))
+            if one in had:
+                continue
+            had.add(one)
+        per[kind, low] += 1
+        if per[kind, low] <= PER_REPOSITORY:
+            n, licence = r.get("stars") or 0, r.get("licence")
+            site = f"https://github.com/{repo}"
+            yield n / per[kind, low], (kind, "pluginindex", n, name, r["url"].removeprefix(page), maker, text, (site, site, None if licence == "NOASSERTION" else licence, "free" if kind != "mcp-servers" else None))
+
+
+def answering(known: Known) -> Iterator[tuple[float, Out]]:
+    """Servers of the official registry that answered when Reference Source last called, and that no other list has."""
+    per: Counter[str] = Counter()
+    for r in _lines(ANSWERS):
+        name, host, n = str(r["name"]), str(r["host"]), r.get("tools") or 0
+        if r["verdict"] not in ("healthy", "gated") or f"mcp-registry|{name}".lower() in known.ids:
+            continue
+        maker, _, short = name.rpartition("/")
+        per[host] += 1
+        if per[host] > PER_REPOSITORY or not known.mark("mcp-servers", "mcp-registry", name, name, None):
+            continue
+        how = f"answers with {n} tool{'s' if n != 1 else ''}" if r["verdict"] == "healthy" else "answers, and asks you to sign in"
+        yield n - 10**9, ("mcp-servers", "mcp-health", 0, tidy(short, 90), name, maker, f"MCP server at {host}. It {how} (called on {r['last_probe']}).", ())
+
+
+def companies(known: Known) -> Iterator[tuple[float, Out]]:
+    """AI products by the companies that make them. What the text says decides about the category, else it is a tool."""
+    products = {"agents", "browsers", "coding-agents", "compute", "evaluation", "low-code", "memory", "observability", "orchestration", "providers", "rag", "security",
+                "tooling", "ui", "vector-databases", "voice", "workflows"}
+    for ref, name, site, text, listed in rows(f"SELECT presentofai_url, name, website, one_liner, listing_type FROM read_csv('{COMPANIES}', header=true, all_varchar=true)"):
+        host, text = host_of(site), tidy(text).lstrip(",. ")
+        if not str(site).startswith("https://") or len(text) < 25 or host in known.sites:
+            continue
+        known.sites.add(host)
+        kind = shelving.shelf(name, text, [])
+        yield 10 * (listed == "spotlight"), (kind if kind in products else "tools", "presentofai", 0, tidy(name, 90), ref.removeprefix("https://presentofai.com/"), host, text, (site, None, None, None))
+
+
+def offers(known: Known) -> Iterator[tuple[float, Out]]:
+    """One entry for every GPU at every cloud. No prices: they change within the hour."""
+    for gpu, ref, vendor, memory, cloud, cloud_id, site, most, spot, here in rows(
+            f"SELECT gpu_name, gpu_id, any_value(vendor), max(vram_gb), provider_name, provider_id, any_value(provider_url), max(gpu_count), bool_or(pricing = 'spot'), bool_or(in_stock) "
+            f"FROM '{OFFERS}' WHERE fresh GROUP BY gpu_name, gpu_id, provider_name, provider_id ORDER BY ALL"):
+        if str(site).startswith("https://"):
+            text = f"Rent the {vendor} {gpu} {f'with {float(memory):g} GB ' if memory else ''}at {cloud}, {f'up to {most} in one machine' if most > 1 else 'one in a machine'}{', also as cheaper spot machines' if spot else ''}."
+            yield int(here), ("compute", "united-compute", 0, f"{gpu} at {cloud}", f"{cloud_id}/{ref}", cloud, text, (site, None, None, "usage-based"))
+
+
+def _plain(text: object) -> str:
+    """Without the TeX of accents, braces and mathematics: Bal\\'azs is Balázs."""
+    marks = {"`": "\u0300", "'": "\u0301", "^": "\u0302", "~": "\u0303", '"': "\u0308", "c": "\u0327", "v": "\u030c", "H": "\u030b", "u": "\u0306", "=": "\u0304", ".": "\u0307", "k": "\u0328"}
+    said = re.sub(r"\\([`'^~\"=.])\s*\{?\\?([A-Za-z])\}?|\\([cvHuk])\{([A-Za-z])\}", lambda m: unicodedata.normalize("NFC", (m[2] or m[4]) + marks[m[1] or m[3]]), str(text or ""))
+    said = re.sub(r"\\(?:text|math|emph|bf|it|rm|tt|sc)[a-z]*\b", "", said)
+    return re.sub(r"[{}$]", "", re.sub(r"\\([oOlL])\b\s?", lambda m: dict(zip("oOlL", "øØłŁ", strict=True))[m[1]], said)).replace("\\ss", "ß")
+
+
+def _maker(authors: object) -> str:
+    first, *others = re.split(r",\s*|\s+and\s+", re.sub(r"\s*\([^)]*\)?", "", tidy(_plain(authors), 400)))
+    return tidy(first, 60) + (" and others" if others else "")
+
+
+def papers(known: Known) -> Iterator[tuple[float, Out]]:
+    """Papers about AI: those people liked or built upon first, then the newest."""
+    code: dict[str, tuple[str, int]] = {}
+    for paper, repo, n in rows(f"SELECT paper_arxiv_id, first(repo_url ORDER BY is_official DESC, mentioned_in_paper DESC, repo_url), count(DISTINCT repo_url) FROM '{PAPER_CODE}' "
+                               "WHERE paper_arxiv_id IS NOT NULL AND repo_url LIKE 'https://%' GROUP BY 1"):
+        code[paper] = (repo, n)
+    liked: dict[str, int] = {}
+    for paper, repo, n in rows(f"SELECT p.arxiv_id, p.github, coalesce(s.upvotes, 0) FROM read_json('{DAILY}/data.json') p LEFT JOIN read_json('{DAILY}-stats/data.json') s USING (arxiv_id)"):
+        liked[paper] = n
+        if repository(repo):
+            code[paper] = (repo, code.get(paper, ("", 1))[1])
+    log("papers with code", len(code), "liked", len(liked))
+
+    def arxiv() -> Iterator[tuple]:
+        fields = "id, title, left(abstract, 500), authors, license"
+        try:
+            yield from rows(f"SELECT {fields} FROM read_json('{ARXIV}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', abstract: 'VARCHAR', authors: 'VARCHAR', "
+                            f"license: 'VARCHAR', categories: 'VARCHAR'}}) WHERE regexp_matches(categories, '{ABOUT_AI}')")
+        except duckdb.Error as exc:
+            log("arXiv's newest file cannot be read, so the older copy is", str(exc)[:200])
+            yield from rows(f"SELECT {fields} FROM '{ARXIV_OLDER}' WHERE regexp_matches(categories, '{ABOUT_AI}')")
+
+    seen: set[str] = set()
+    for ref, title, about, authors, licence in arxiv():
+        if ref in seen or not tidy(title):
+            continue
+        seen.add(ref)
+        month = int(ref[:2]) * 12 + int(ref[2:4]) if re.match(r"\d{4}\.", ref) else 0
+        repo, copies = code.get(ref, ("", 0))
+        cc = re.match(r"https?://creativecommons\.org/(?:licenses|publicdomain)/([a-z-]+)/([\d.]+)", licence or "")
+        yield (12 * liked.get(ref, 0) + 12 * min(copies, 200) + month,
+               ("research", "arxiv", liked.get(ref, 0), tidy(_plain(title), 200), ref, _maker(authors), tidy(_plain(about), 200),
+                (None, repo or None, f"CC {'0' if cc[1] == 'zero' else cc[1].upper()} {cc[2]}" if cc else None, "free")))
+    log("arXiv done", len(seen))
+    titles: set[str] = set()
+    for ref, title, about, authors, site in rows(f"SELECT paper_url, title, left(abstract, 500), authors, url_abs FROM '{PAPERS}' WHERE arxiv_id IS NULL AND len(tasks) > 0"):
+        name, text = tidy(_plain(title), 200), tidy(_plain(about), 200)
+        if len(name) > 8 and len(text) > 40 and str(site).startswith("https://") and name.lower() not in titles:
+            titles.add(name.lower())
+            yield 0, ("research", "paperswithcode", 0, name, ref.rpartition("/")[2], _maker(", ".join(authors or [])), text, (site, None, None, "free"))
 
 
 def github(known: Known) -> Iterator[tuple[float, Out]]:
@@ -410,7 +554,7 @@ def lately(file: Path, known: Known) -> tuple[list[tuple[float, Out]], str]:
 
 def remember(known: Known, row: Out) -> None:
     kind, source, _, name, ref, _, _, more = row
-    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else repository(more[1]) if source == "hostedmcp" else ""
+    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else repository(more[1]) if source in ("hostedmcp", "pluginindex") else ""
     known.mark(kind, "mcp-registry" if source == "mcptoplist" else source, ref, name, f"https://github.com/{repo}" if repo else None)
 
 
@@ -426,11 +570,11 @@ def main(export: Path, target: Path) -> None:
         if row[1] != archive.OWN:
             found[row[0]].append((rank, row))
     log("found lately", len(late), folded)
-    for part in (hosted, servers, hub, plugins, projects, github, directories, skills):
+    for part in (hosted, plugin_index, servers, answering, hub, plugins, projects, github, directories, companies, offers, papers, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))
-            if part not in (projects, github):
+            if part not in (projects, github, answering):
                 remember(known, row)
             n += 1
         log(part.__name__, n)
