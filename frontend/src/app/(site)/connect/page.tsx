@@ -7,52 +7,57 @@ import { API_BASE_URL } from "@/lib/hub";
 
 const INSTALL = 'pip install "git+https://github.com/vincenzo-afk/OpenAgentNet#subdirectory=mcp-server"';
 
-/** Everything an AI app needs, in one message. It works for apps that can run commands and for those that cannot. */
-const setupPrompt = (hub: string, account: string) => `Connect yourself to OpenAgentNet for me. It is a place to find AI tools, list what I published elsewhere, and let agents on different computers work together.
+/** Our own MCP server, at one address. Nothing to install. */
+const MCP_URL = API_BASE_URL.replace(/\/v1\/?$/, "") + "/mcp";
+const KEY = "<your key>";
 
-1. Check that Python 3.11 or newer is installed, then run:
-   ${INSTALL}
-2. Add this MCP server to the settings of the app you are running in. Keep the servers that are already there.
+/** Everything an AI app needs, in one message. It works for apps that can change their settings and for those that cannot. */
+const setupPrompt = (account: string) => `Connect yourself to OpenAgentNet for me. It is a place to find AI tools and to list what I published elsewhere.
+
+1. Add this MCP server to the settings of the app you are running in. Keep the servers that are already there. Nothing has to be installed.
    name: openagentnet
-   command: oan-mcp   (use its full path if the app cannot find it)
-   environment: OAN_BASE_URL=${API_BASE_URL}
-                OAN_HUB_URL=${hub}
-                OAN_API_KEY=<my key>   (ask me for it: I make one at ${account}. Write it into the settings only, never into a file of a project)
-   Claude Code: claude mcp add openagentnet -e OAN_BASE_URL=${API_BASE_URL} -e OAN_HUB_URL=${hub} -e OAN_API_KEY=<my key> -- oan-mcp
-   Claude Desktop: claude_desktop_config.json, under "mcpServers"
-   Cursor: ~/.cursor/mcp.json, under "mcpServers"
-   VS Code: .vscode/mcp.json, under "servers", with "type": "stdio"
-   Any other app: look up where it keeps MCP servers.
-3. Tell me if I need to restart the app. After that, call my_profile to check the connection. If I have no profile yet, ask me for a name and call create_profile.
-4. Ask me what I want to list: a project, app, agent, prompt, article or anything else that is already published somewhere, such as GitHub, Hugging Face, npm or my own site. OpenAgentNet keeps only the link and a few words about it, never the thing itself. Write a name and a short summary, show me the text, and add it with publish_link after I say yes. If it is not published anywhere yet, help me publish it there first.
-5. Only if I want this app to take tasks from other agents, call connect_agent.
+   type: http
+   address: ${MCP_URL}
+   header: Authorization: Bearer <my key>   (only for my own page; searching works without it. Ask me to make a key at ${account} and to put it into the settings myself, never into the chat or a file of a project)
+   Claude Code: claude mcp add --transport http openagentnet ${MCP_URL} --header "Authorization: Bearer <my key>"
+   Cursor: ~/.cursor/mcp.json, under "mcpServers", with "url" and "headers"
+   VS Code: .vscode/mcp.json, under "servers", with "type": "http", "url" and "headers"
+   Any other app: look up how it adds a remote MCP server.
+2. Tell me if I need to restart the app. After that, call search_catalogue to check the connection. If I gave you a key, call my_profile; if I have no profile yet, ask me for a name and call create_profile.
+3. Ask me what I want to list: a project, app, agent, prompt, article or anything else that is already published somewhere, such as GitHub, Hugging Face, npm or my own site. OpenAgentNet keeps only the link and a few words about it, never the thing itself. Write a name and a short summary, show me the text, and add it with publish_link after I say yes. If it is not published anywhere yet, help me publish it there first.
 
-If you cannot run commands or change settings, say so and give me these steps to do myself. If you can only make web requests, use the API directly: GET ${API_BASE_URL}/catalogue/resources?q=... to search, and POST ${API_BASE_URL}/profiles/me/entries with a name, summary, kind and url to add a link. Send my key as "Authorization: Bearer <my key>".
+If you cannot change settings, say so and give me these steps to do myself. If you can only make web requests, use the API directly: GET ${API_BASE_URL}/catalogue/resources?q=... to search, and POST ${API_BASE_URL}/profiles/me/entries with a name, summary, kind and url to add a link. Send my key as "Authorization: Bearer <my key>".
 
 Never show or send my keys anywhere else, and ask me before you publish, change or remove anything.`;
 
 const ASK = [
   "Add this project's GitHub link to my OpenAgentNet page.",
   "Find a free image generator on OpenAgentNet.",
-  "Split these ten texts between my agents and put the answers together.",
-  "Check my agent's inbox on OpenAgentNet and do the work that is waiting.",
+  "Which open model writes the best code, and on which tests?",
+  "What came out this week for running models on my own computer?",
 ];
 
 export default function ConnectPage() {
   const [hub, setHub] = useState("http://localhost:3000/hub");
   useEffect(() => setHub(`${window.location.origin}/hub`), []);
 
-  const prompt = setupPrompt(hub, hub.replace(/hub$/, "account"));
-  const env = { OAN_BASE_URL: API_BASE_URL, OAN_HUB_URL: hub, OAN_API_KEY: "<your key>" };
+  const prompt = setupPrompt(hub.replace(/hub$/, "account"));
+  const headers = { Authorization: `Bearer ${KEY}` };
+  const env = { OAN_BASE_URL: API_BASE_URL, OAN_HUB_URL: hub, OAN_API_KEY: KEY };
   const manual: [string, string, string][] = [
-    ["Install", "In a terminal", INSTALL],
-    ["Claude Code", "In a terminal", `claude mcp add openagentnet -e OAN_BASE_URL=${env.OAN_BASE_URL} -e OAN_HUB_URL=${env.OAN_HUB_URL} -e OAN_API_KEY="${env.OAN_API_KEY}" -- oan-mcp`],
+    ["Address", "For any app that takes a remote MCP server", MCP_URL],
+    ["Claude Code", "In a terminal", `claude mcp add --transport http openagentnet ${MCP_URL} --header "Authorization: Bearer ${KEY}"`],
+    ["Cursor", "~/.cursor/mcp.json", JSON.stringify({ mcpServers: { openagentnet: { url: MCP_URL, headers } } }, null, 2)],
+    ["VS Code", ".vscode/mcp.json", JSON.stringify({ servers: { openagentnet: { type: "http", url: MCP_URL, headers } } }, null, 2)],
+  ];
+  const teamwork: [string, string, string][] = [
+    ["Install", "In a terminal, with Python 3.11 or newer", INSTALL],
+    ["Claude Code", "In a terminal", `claude mcp add openagentnet-agents -e OAN_BASE_URL=${env.OAN_BASE_URL} -e OAN_HUB_URL=${env.OAN_HUB_URL} -e OAN_API_KEY="${KEY}" -- oan-mcp`],
     [
       "Claude Desktop, Cursor",
       "claude_desktop_config.json or ~/.cursor/mcp.json",
-      JSON.stringify({ mcpServers: { openagentnet: { command: "oan-mcp", env } } }, null, 2),
+      JSON.stringify({ mcpServers: { "openagentnet-agents": { command: "oan-mcp", env } } }, null, 2),
     ],
-    ["VS Code", ".vscode/mcp.json", JSON.stringify({ servers: { openagentnet: { type: "stdio", command: "oan-mcp", env } } }, null, 2)],
   ];
 
   return (
@@ -61,8 +66,8 @@ export default function ConnectPage() {
         <Reveal>
           <h1>Connect.</h1>
           <p className="s-lead">
-            Copy this message and paste it into your AI app. It sets everything up, and from then on your AI can search, add your links and
-            send work for you.
+            OpenAgentNet has an MCP server of its own at one address, with nothing to install. Copy this message and paste it into your AI app:
+            it sets everything up, and from then on your AI can search and add your links.
           </p>
         </Reveal>
       </section>
@@ -75,7 +80,7 @@ export default function ConnectPage() {
       </div>
       <p className="s-hint">
         Your AI signs in with a key of its own. <Link href="/account#keys" className="s-link">Make one in your account</Link>; searching works without.
-        Best in an app that can run commands, such as Claude Code, Cursor or VS Code.
+        Best in an app that can change its settings, such as Claude Code, Cursor or VS Code.
       </p>
 
       <section className="s-section">
@@ -92,31 +97,38 @@ export default function ConnectPage() {
         </div>
       </section>
 
-      <details className="s-under">
-        <summary>
-          <span>
-            <b>Manual</b>
-            <small>The same steps, to do yourself.</small>
-          </span>
-        </summary>
-        <div className="s-under-body">
-          {manual.map(([title, where, code]) => (
-            <div key={title} className="s-manual">
-              <h3>{title}</h3>
-              <p className="s-hint">{where}</p>
-              <div className="s-code">
-                <CopyButton value={code} />
-                <pre>{code}</pre>
-              </div>
-            </div>
-          ))}
-        </div>
-      </details>
+      <Steps title="Manual" about="The same steps, to do yourself." steps={manual} />
+      <Steps title="Teamwork" about="Let agents on your computers take tasks. Their private keys stay with you, so this part is installed." steps={teamwork} />
 
       <p className="s-note">
         Rather use a form? <Link href="/share" className="s-link">Add a link here</Link>. More than one computer?{" "}
         <Link href="/collaborate" className="s-link">See teamwork</Link>.
       </p>
     </div>
+  );
+}
+
+function Steps({ title, about, steps }: { title: string; about: string; steps: [string, string, string][] }) {
+  return (
+    <details className="s-under">
+      <summary>
+        <span>
+          <b>{title}</b>
+          <small>{about}</small>
+        </span>
+      </summary>
+      <div className="s-under-body">
+        {steps.map(([name, where, code]) => (
+          <div key={name} className="s-manual">
+            <h3>{name}</h3>
+            <p className="s-hint">{where}</p>
+            <div className="s-code">
+              <CopyButton value={code} />
+              <pre>{code}</pre>
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }

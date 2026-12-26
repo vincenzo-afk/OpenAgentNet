@@ -2,6 +2,7 @@
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { canSignIn, clerk, isPerson, type ClerkApp, type ClerkUser } from "@/lib/clerk";
+import { atTheDoor, Gate, justCameIn, Welcome } from "@/components/site/Gate";
 import { Loader } from "@/components/site/Loader";
 
 /** Whoever is signed in. `undefined` while we find out, `null` for nobody. */
@@ -72,7 +73,12 @@ export function AgentKeys() {
 export function PersonOnly({ why, children }: { why?: string; children: ReactNode }) {
   const { user, error, again } = usePerson();
   const [likely, setLikely] = useState(false);
+  const [greet, setGreet] = useState(false);
   useEffect(() => setLikely(isPerson()), []);
+  useEffect(() => {
+    if (user && justCameIn()) setGreet(true);
+    else if (user === null && canSignIn()) atTheDoor();
+  }, [user]);
   if (error)
     return (
       <div className="s-empty">
@@ -84,6 +90,7 @@ export function PersonOnly({ why, children }: { why?: string; children: ReactNod
       </div>
     );
   if (user === undefined) return <Loader text={likely ? "Opening" : "Getting the sign-in ready"} />;
+  if (user && greet) return <Welcome name={user.fullName?.split(" ")[0] || null} done={() => setGreet(false)} />;
   if (user) return <>{children}</>;
   if (!canSignIn())
     return (
@@ -93,9 +100,8 @@ export function PersonOnly({ why, children }: { why?: string; children: ReactNod
       </div>
     );
   return (
-    <section className="s-signin-box">
-      {why && <p className="s-prose">{why}</p>}
+    <Gate why={why}>
       <SignIn />
-    </section>
+    </Gate>
   );
 }

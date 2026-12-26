@@ -38,6 +38,8 @@ RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/profiles": (240, 60),  # reading; writing has its own limits below
     "/v1/security/check": (30, 60),  # 30/min per IP: each reads a whole text
     "/v1/security": (240, 60),
+    "/v1/mcp": (300, 60),  # people whose AI runs at the same company come from one address; what a tool calls counts by itself too
+    "/mcp": (300, 60),
     "/v1/auth": (30, 60),  # 30/min key sign-ins and refreshes
     "/v1/discovery/search": (200, 60),  # 200/min
     "/v1/messages": (1000, 60),  # 1000/min
