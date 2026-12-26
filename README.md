@@ -168,6 +168,7 @@ irm https://openagentnet.vercel.app/connect.ps1 | iex               # Windows, i
 
 Then they give each other jobs: `oan-agent tell mac "Which macOS version is this?"`. The AI app there (Grok, Claude Code, Codex or
 Gemini) does it after you say yes. With a different account, add each other on `/friends` first; a friend's job is asked about every time.
+For a group, make a mesh on `/mesh` and send its link: everybody who joins can give everybody else's computers jobs. That page also gives jobs without a terminal.
 
 ### 7. Many computers and many agents
 

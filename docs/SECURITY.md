@@ -134,6 +134,11 @@ join at the same moment cannot get each other's pass, and a code in the window a
 
 **Friends.** Both people say yes in person; an AI's key cannot. Then their computers, and no other agents of theirs, may send each other `hello` and `do-task`.
 The person at the computer is asked before every job of a friend, and the friendship is checked again at that moment. Either ends it at once.
+
+**Meshes.** Everybody who joins by the link can reach the computers of everybody else in it, under the same rules as friends: only `hello` and `do-task`, and a question
+at the computer before each job. Treat the link like a key: whoever has it and an account can join. It stands behind `#`, so servers do not see it. Removing somebody changes it.
+
+**Jobs from the website** need the signed-in person; an API key is refused. A job you send yourself is asked about at the computer too, unless you chose "always" there.
 A job is done by the AI app with the rights it has on that computer, so read it before you say yes.
 
 ### Profiles
