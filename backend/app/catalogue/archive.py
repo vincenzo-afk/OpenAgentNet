@@ -31,7 +31,7 @@ HUGGING_FACE = "https://huggingface.co/"
 # How an entry of each collection is linked. OWN rows carry their addresses themselves.
 OWN = "own"
 TREE = "https://github.com/{0}/{1}/tree/HEAD/{2}"
-SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets")
+SOURCES = (OWN, "gitskills", "skills-2m", "mcptoplist", "huggingface-spaces", "huggingface", "huggingface-datasets", "plugins-atlas")
 KINDS = tuple(sorted(BY_SLUG))
 SEP = "\x1f"
 # Shared beginnings and endings: short texts hardly shrink without a common vocabulary.
@@ -216,6 +216,11 @@ def _record(row: tuple[int, int, int, int, bytes]) -> dict[str, Any]:
             rec |= {"repo_url": f"https://github.com/{more[0]}", "website_url": f"https://github.com/{more[0]}"}
         else:
             rec["website_url"] = f"https://registry.modelcontextprotocol.io/?q={ref}"
+    elif source == "plugins-atlas":  # "owner/marketplace#plugin", and the plugin's own repository when it is another one
+        shelf = f"https://github.com/{ref.partition('#')[0]}"
+        link = f"https://github.com/{more[0]}" if more and more[0] else shelf
+        rec |= {"website_url": link, "repo_url": link, "source_url": shelf, "pricing": "free", "attributes": {"github_stars": count} if count else {}}
+        return rec
     else:
         folder = {"huggingface-spaces": "spaces/", "huggingface-datasets": "datasets/"}.get(source, "")
         rec |= {"website_url": f"{HUGGING_FACE}{folder}{ref}", "pricing": "free" if source != "huggingface" else "unknown", "license": (more or [""])[0] or None}

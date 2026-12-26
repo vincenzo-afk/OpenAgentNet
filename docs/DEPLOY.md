@@ -44,8 +44,9 @@ python -m app.local.share load .local-data/share.json.gz
 
    Loading sends about 130 MB. It can be run again after an interruption: what is there already stays. On a slow connection, run it near the database instead, for example as the `buildCommand` of a preview deployment.
 
-4. `vercel deploy --prod`
-5. Make yourself an operator token, with the same signing key: `python -m app.catalogue operator-token yourname`. Paste it at `/security/operator`. Give it to nobody.
+4. `vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS production` with the value `1`. The archive of listings (about 620 MB, see [CATALOGUE.md](CATALOGUE.md#the-archive)) is fetched while building and is more than a normal function may hold.
+5. `vercel deploy --prod`
+6. Make yourself an operator token, with the same signing key: `python -m app.catalogue operator-token yourname`. Paste it at `/security/operator`. Give it to nobody.
 
 ## What is different there
 
