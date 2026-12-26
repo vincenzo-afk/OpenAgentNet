@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MemberOnly } from "@/components/profiles/MyProfile";
+import { CopyButton } from "@/components/site/Effects";
 import { Loader } from "@/components/site/Loader";
 import * as chat from "@/lib/chat";
+import { API_BASE_URL } from "@/lib/hub";
 import { ago } from "@/lib/intel";
+import type { Profile } from "@/lib/profiles";
 
 const STATE = { waiting: "Waiting until they are here", delivered: "Delivered", received: "", stopped: "Not delivered" } as const;
 
@@ -110,27 +113,10 @@ export function MessagesView() {
       {note}
       <div className={`s-chat ${to ? "is-open" : ""}`}>
         <aside aria-label="Conversations">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const who = String(new FormData(e.currentTarget).get("who") || "").trim().toLowerCase().replace(/^@/, "");
-              if (who) router.push(`/chat?to=${encodeURIComponent(who)}`, { scroll: false });
-              e.currentTarget.reset();
-            }}
-          >
-            <label>
-              Write to
-              <input name="who" placeholder="Their profile name" autoCapitalize="none" autoComplete="off" spellCheck={false} />
-            </label>
-          </form>
+          <Find me={me.handle} known={people.map((p) => p.handle)} to={to} go={(who) => router.push(`/chat?to=${encodeURIComponent(who)}`, { scroll: false })} />
           {group("Wants to write to you", people.filter((p) => p.state === "request"))}
           {group("Conversations", people.filter((p) => p.state === "open"))}
           {group("Blocked", people.filter((p) => p.state === "blocked"))}
-          {people.length === 0 && (
-            <p className="s-note">
-              Nobody yet. Type a friend&apos;s profile name above. They need messages turned on too.
-            </p>
-          )}
         </aside>
         {open ? (
           <Thread key={open.handle} me={me} peer={open} fail={fail} />
@@ -155,6 +141,73 @@ export function MessagesView() {
           </button>
         </div>
       </details>
+    </>
+  );
+}
+
+/** People to write to, by name, and your own address for those who are not here yet. */
+function Find({ me, known, to, go }: { me: string; known: string[]; to: string; go: (handle: string) => void }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Profile[]>();
+  const [failed, setFailed] = useState(false);
+  const [link, setLink] = useState("");
+  useEffect(() => setLink(`${window.location.origin}/chat?to=${me}`), [me]);
+  const plain = q.trim().toLowerCase().replace(/^@/, "");
+  useEffect(() => {
+    const stop = new AbortController();
+    const wait = setTimeout(() => {
+      fetch(`${API_BASE_URL}/profiles?q=${encodeURIComponent(plain)}`, { signal: stop.signal })
+        .then(async (r) => {
+          if (!r.ok) throw new Error();
+          setFound((await r.json()).items);
+          setFailed(false);
+        })
+        .catch(() => !stop.signal.aborted && setFailed(true));
+    }, plain ? 250 : 0);
+    return () => {
+      clearTimeout(wait);
+      stop.abort();
+    };
+  }, [plain]);
+  const others = found?.filter((p) => p.handle !== me && p.chat_key && (plain || !known.includes(p.handle)));
+  return (
+    <>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const who = others?.find((p) => p.handle === plain) ?? others?.[0];
+          if (who) go(who.handle);
+        }}
+      >
+        <label>
+          Write to
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={80} />
+        </label>
+      </form>
+      {others && others.length > 0 && (
+        <section>
+          <h2>People</h2>
+          <ul>
+            {others.map((p) => (
+              <li key={p.handle}>
+                <Link href={`/chat?to=${p.handle}`} scroll={false} className={p.handle === to ? "is-on" : ""}>
+                  <b>{p.name}</b>
+                  <small>@{p.handle}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {failed ? (
+        <p className="s-note">The list of people did not load. Try again in a moment.</p>
+      ) : (
+        others?.length === 0 && (plain || !known.length) && <p className="s-note">{plain ? "Nobody with this name has messages on." : "Nobody else has messages on yet."}</p>
+      )}
+      <p className="s-note">
+        You are @{me}. Send a friend this link and they can write to you. <CopyButton value={link} />
+      </p>
     </>
   );
 }
