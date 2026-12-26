@@ -20,6 +20,7 @@ from app.catalogue.identity import (
     normalize_url,
     slugify,
     verification_summary,
+    without_keys,
 )
 from app.catalogue import facts, semantic
 from app.catalogue.query import BROADEN_BELOW, ParsedQuery, parse_query, typed_words
@@ -560,6 +561,12 @@ def prepare(record: dict[str, Any]) -> dict[str, Any]:
         weights = "open-weight" in (rec["attributes"].get("availability") or [])
         rec["license_class"] = license_class(rec.get("license"), weights=weights)
     rec.setdefault("summary", "")
+    for key in ("name", "summary", "description"):
+        if rec.get(key):
+            clean = without_keys(rec[key])
+            if clean != rec[key] and not re.search(r"\w", clean):
+                raise ValueError(f"{key} is only a secret key")
+            rec[key] = clean
     rec["subcategories"] = [slugify(s) for s in rec.get("subcategories") or []]
     rec["tags"] = sorted({t.strip().lower() for t in rec.get("tags") or [] if t and t.strip()})[:30]
     facts.derive(rec)

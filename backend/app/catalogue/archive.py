@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from app.catalogue.identity import fold, slugify
+from app.catalogue.identity import fold, slugify, without_keys
 from app.catalogue.taxonomy import BY_SLUG
 
 log = logging.getLogger(__name__)
@@ -66,12 +66,8 @@ VOCABULARY = (
 ).encode()
 
 
-# People paste their keys into descriptions. They are not repeated here.
-_KEYS = re.compile(r"\b(AIza[\w-]{30,}|(sk|pk|rk)[-_](?=[\w-]*\d)[\w-]{24,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|hf_\w{30,}|AKIA[A-Z0-9]{16}|xox[abpr]-[\w-]{20,})")
-
-
 def tidy(text: object, most: int = 160) -> str:
-    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", _KEYS.sub("…", str(text or "")))).strip(" |>-\"'")
+    line = re.sub(r"\s+", " ", re.sub(r"<[^>]{1,80}>|[\x00-\x1f]", " ", without_keys(str(text or "")))).strip(" |>-\"'")
     return line if len(line) <= most else line[:most].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
