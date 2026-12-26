@@ -32,7 +32,7 @@ Names of topics, menu entries and buttons are now one word where one word is eno
 | `/connect` | One message to copy. The manual steps are closed |
 | `/collaborate` | **Teamwork**: Computers, Agents, Teams |
 
-The home page opens with "Agents, networked." again and its animated letters. The logo is three dots without lines. An entry without a logo
+The home page opens with "Agents, networked." again and its animated letters. The logo (`components/site/Logo.tsx`) is three shining agents joined by arcs; it turns slowly in the header. An entry without a logo
 shows a small drawing of its kind instead of a letter. The page that listed people is gone; `/published` lists what was published.
 
 ## 2. The simplified flow
@@ -69,7 +69,7 @@ Coming back ─► bell (what changed) · messages · For you
 | Plain words | `frontend/src/lib/plain.ts` | The only place for display names of topics, filters and options, the goals and the glossary |
 | Closed depth | `.s-under` on a native `<details>` | Every "Technical details" looks and works the same |
 | Hint | `components/site/Hint.tsx` | A question mark that explains one word on hover, focus and tap |
-| Loading | `components/site/Loader.tsx` | Three dots of the logo that find each other. `RouteProgress` shows it only when a page takes longer than 0.2 s |
+| Loading | `components/site/Loader.tsx` | The logo turns faster and its three agents light up one after another. It stands still for visitors who asked for less motion. `RouteProgress` shows it only when a page takes longer than 0.2 s |
 | Empty and failed | `components/catalogue/Unavailable.tsx`, `(site)/error.tsx`, `(site)/not-found.tsx` | One voice for trouble |
 
 ## 4. Before and after

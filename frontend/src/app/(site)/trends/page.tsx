@@ -29,11 +29,11 @@ function MoverTable({ rows, unit }: { rows: Mover[]; unit: string }) {
             </td>
             <td>
               {m.change > 0 ? "+" : ""}
-              {m.change.toLocaleString()} {unit} ({m.change_pct > 0 ? "+" : ""}
+              {m.change.toLocaleString("en-GB")} {unit} ({m.change_pct > 0 ? "+" : ""}
               {m.change_pct}%)
             </td>
             <td>
-              {m.from.toLocaleString()} → {m.to.toLocaleString()}
+              {m.from.toLocaleString("en-GB")} → {m.to.toLocaleString("en-GB")}
             </td>
             <td className="s-muted">
               {day(m.measured_from)} – {day(m.measured_to)}
@@ -151,7 +151,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         {t.coverage.length > 0 && (
           <p className="s-muted">
             Measured so far:{" "}
-            {t.coverage.map((c) => `${t.metrics[c.metric] || c.metric} for ${c.resources.toLocaleString()} listings since ${day(c.since)}`).join("; ")}.
+            {t.coverage.map((c) => `${t.metrics[c.metric] || c.metric} for ${c.resources.toLocaleString("en-GB")} listings since ${day(c.since)}`).join("; ")}.
           </p>
         )}
       </section>

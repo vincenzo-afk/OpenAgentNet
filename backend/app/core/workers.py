@@ -339,15 +339,16 @@ async def catalogue_refresh_worker(session_factory) -> None:
 
 
 async def forget_old(_factory=None) -> None:
-    """Remove security events past their age and tokens that ended anyway."""
+    """Remove security events past their age and tokens and request counts that ended anyway."""
     from sqlalchemy import delete
 
-    from app.models.security import RevokedToken
+    from app.models.security import RequestCount, RevokedToken
 
     async with events.session() as db:
         if (days := get_settings().security_event_days) > 0:
             await events.forget(db, days)
         await db.execute(delete(RevokedToken).where(RevokedToken.expires_at < utcnow()))
+        await db.execute(delete(RequestCount).where(RequestCount.ends_at < utcnow()))
         await db.commit()
 
 

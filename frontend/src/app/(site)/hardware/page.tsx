@@ -26,7 +26,7 @@ function Fits({ items }: { items: HardwareMatch["items"] }) {
             {m.name}
           </Link>
           <span>
-            {Number(m.attributes.parameters_b).toLocaleString()}B parameters · ~{m.estimate.q4_gb} GB at 4-bit · ~{m.estimate.fp16_gb} GB at 16-bit
+            {Number(m.attributes.parameters_b).toLocaleString("en-GB")}B parameters · ~{m.estimate.q4_gb} GB at 4-bit · ~{m.estimate.fp16_gb} GB at 16-bit
             {m.estimate.best_fit && <b> · {BEST[m.estimate.best_fit]}</b>}
           </span>
           <span className="s-muted">{m.license || label(m.license_class)}</span>

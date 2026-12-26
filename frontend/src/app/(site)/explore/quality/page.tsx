@@ -15,7 +15,7 @@ export default async function QualityPage() {
   const q = await getQuality();
   if (!q) return <Unavailable />;
   const tiles: [string, string, string][] = [
-    ["Resources", q.resources.toLocaleString(), "Visible listings"],
+    ["Resources", q.resources.toLocaleString("en-GB"), "Visible listings"],
     ["Source attribution", pct(q.source_attribution_pct), "Link to an official source"],
     ["Licence identified", pct(q.license_identified_pct), "Licence class known"],
     ["Metadata completeness", pct(q.metadata_completeness_pct), "Summary, publisher, licence, version, docs, link"],
@@ -59,8 +59,8 @@ export default async function QualityPage() {
             {q.verification.map((c) => (
               <tr key={c.key}>
                 <th scope="row">{c.label}</th>
-                <td>{c.checked.toLocaleString()}</td>
-                <td>{c.passed.toLocaleString()}</td>
+                <td>{c.checked.toLocaleString("en-GB")}</td>
+                <td>{c.passed.toLocaleString("en-GB")}</td>
               </tr>
             ))}
           </tbody>
@@ -74,7 +74,7 @@ export default async function QualityPage() {
             .sort((a, b) => b[1] - a[1])
             .map(([source, n]) => (
               <li key={source}>
-                <span>{source}</span> <span className="s-muted">{n.toLocaleString()} listings</span>
+                <span>{source}</span> <span className="s-muted">{n.toLocaleString("en-GB")} listings</span>
               </li>
             ))}
           <li>

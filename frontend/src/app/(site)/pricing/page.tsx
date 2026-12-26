@@ -22,7 +22,7 @@ export default async function PricingPage({ searchParams }: Props) {
         <span className="s-eyebrow">Pricing</span>
         <h1>What hosted models cost, and when it changed.</h1>
         <p className="s-lead">
-          {data.total.toLocaleString()} models as listed by OpenRouter, in US dollars per million tokens. These are
+          {data.total.toLocaleString("en-GB")} models as listed by OpenRouter, in US dollars per million tokens. These are
           OpenRouter&apos;s list prices; the provider&apos;s own price can differ. A new row is recorded only when a price,
           context length or listing changes, so the history below is a change log.
         </p>
@@ -77,7 +77,7 @@ export default async function PricingPage({ searchParams }: Props) {
                 </td>
                 <td>{usd(m.prompt_usd_per_mtok)}</td>
                 <td>{usd(m.completion_usd_per_mtok)}</td>
-                <td>{m.context_length ? m.context_length.toLocaleString() : "—"}</td>
+                <td>{m.context_length ? m.context_length.toLocaleString("en-GB") : "—"}</td>
                 <td>{m.available ? "Listed" : `Withdrawn ${day(m.at)}`}</td>
               </tr>
             ))}

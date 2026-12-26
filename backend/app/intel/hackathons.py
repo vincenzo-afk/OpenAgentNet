@@ -1,10 +1,11 @@
 """Hackathon and competition directory.
 
 Events come from organisers and the community (held for moderation) and from
-Kaggle's official API when an API key is configured, and Devpost's public
-hackathon listing (the JSON its own site uses), Unstop's public API and
-HackerEarth's public events feed. Pages are never scraped; MLH is not included
-because its site sits behind bot protection. The
+Kaggle's official API when an API key is configured, Unstop's public API,
+HackerEarth's public events feed, Hack Club's list and Codabench's public API
+(competitions that are still open). Pages are never scraped. Devpost is not read
+because its terms forbid automated reading, and MLH because its site sits behind
+bot protection. The
 phase shown (upcoming / registration open / running / judging / ended) is
 computed from the organiser's dates; when a date is missing the phase says so
 rather than guessing.
@@ -12,7 +13,10 @@ rather than guessing.
 
 from __future__ import annotations
 
+import asyncio
 import os
+import random
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -223,75 +227,6 @@ class KaggleCompetitions:
         }
 
 
-class DevpostHackathons:
-    """Devpost's public hackathon listing (JSON). Dates come as a display range."""
-
-    name = "devpost"
-    API = "https://devpost.com/api/hackathons"
-
-    def __init__(self, client: httpx.AsyncClient | None = None):
-        self.client = client or httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT})
-
-    async def fetch(self, pages: int = 25) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        for page in range(1, pages + 1):
-            try:
-                resp = await self.client.get(self.API, params=[("page", page), ("status[]", "upcoming"),
-                                                               ("status[]", "open")])
-            except httpx.HTTPError as exc:
-                raise SourceUnavailable(f"devpost: {exc.__class__.__name__}") from exc
-            if resp.status_code >= 400:
-                raise SourceUnavailable(f"devpost: HTTP {resp.status_code}")
-            items = (resp.json() or {}).get("hackathons") or []
-            if not items:
-                break
-            out += [m for m in (self.map(i) for i in items) if m]
-            if len(items) < 9:  # Devpost shows nine a page
-                break
-        return out
-
-    @staticmethod
-    def dates(text: str | None) -> tuple[datetime | None, datetime | None]:
-        """Parse "Oct 27 - Dec 22, 2026" or "Dec 01 - 05, 2026" (dates only, UTC)."""
-        import re
-        m = re.match(r"^\s*([A-Z][a-z]{2})\s+(\d{1,2})(?:,\s*(\d{4}))?\s*-\s*(?:([A-Z][a-z]{2})\s+)?(\d{1,2}),\s*(\d{4})\s*$",
-                     text or "")
-        if not m:
-            return None, None
-        m1, d1, y1, m2, d2, y2 = m.groups()
-        try:
-            end = datetime.strptime(f"{m2 or m1} {d2} {y2}", "%b %d %Y").replace(tzinfo=UTC)
-            start = datetime.strptime(f"{m1} {d1} {y1 or y2}", "%b %d %Y").replace(tzinfo=UTC)
-        except ValueError:
-            return None, None
-        if start > end and not y1:
-            start = start.replace(year=start.year - 1)
-        return start, end.replace(hour=23, minute=59)
-
-    @staticmethod
-    def map(item: dict[str, Any]) -> dict[str, Any] | None:
-        import re
-        if not item.get("id") or not item.get("title") or not item.get("url"):
-            return None
-        if item.get("invite_only"):
-            return None
-        start, end = DevpostHackathons.dates(item.get("submission_period_dates"))
-        loc = ((item.get("displayed_location") or {}).get("location") or "").strip()
-        online = loc.lower() == "online"
-        prize = re.sub(r"<[^>]+>", "", item.get("prize_amount") or "").strip() or None
-        return {
-            "name": item["title"], "organizer": item.get("organization_name") or "Devpost",
-            "organizer_type": "company", "description": "", "url": item["url"],
-            "registration_url": item["url"], "format": "online" if online else "offline",
-            "city": None if online else loc or None,
-            "starts_at": start, "ends_at": end, "submission_deadline": end, "registration_deadline": None,
-            "themes": [t["name"].lower() for t in item.get("themes") or [] if t.get("name")][:10],
-            "prize": prize if prize not in ("$0", "0") else None, "individuals": True, "free": True,
-            "source": "devpost", "source_id": str(item["id"]), "status": "published",
-            "details": {"registrations": item.get("registrations_count")},
-        }
-
-
 def _parse_iso(v: Any) -> datetime | None:
     try:
         d = datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
@@ -381,8 +316,6 @@ class HackerEarthHackathons:
 
     @staticmethod
     def map(item: dict[str, Any]) -> dict[str, Any] | None:
-        import re
-
         url = item.get("url") or ""
         if not item.get("title") or "/challenges/hackathon/" not in url:
             return None
@@ -434,6 +367,81 @@ class HackClubHackathons:
             "submission_deadline": None, "registration_deadline": None, "themes": [], "prize": None,
             "students": True, "source": "hackclub", "source_id": str(item["id"]), "status": "published",
             "details": {},
+        }
+
+
+class CodabenchCompetitions:
+    """Machine learning competitions that are still open, from Codabench's public API. Class exercises are left out."""
+
+    API = "https://www.codabench.org/api/competitions/"
+    NEWEST_DAYS, PAGES = 270, 16  # how old a competition may be, and how many pages that is
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=60, headers={"User-Agent": USER_AGENT})
+
+    async def _ask(self, path: str, **params: Any) -> dict[str, Any]:
+        try:
+            resp = await self.client.get(self.API + path, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SourceUnavailable(f"Codabench: {exc.__class__.__name__}") from exc
+        if not isinstance(data, dict):
+            raise SourceUnavailable("Codabench: unexpected response shape")
+        return data
+
+    async def fetch(self) -> list[dict[str, Any]]:
+        """The newest page and one older page at random. Each answer takes ten seconds or more, so the whole list
+        is read over many rounds."""
+        since = _now() - timedelta(days=self.NEWEST_DAYS)
+        rows: list[dict[str, Any]] = []
+        for page in (1, random.randint(2, self.PAGES)):  # nosec B311 - which page to read is no secret
+            try:
+                data = await self._ask("public/", page=page)
+            except SourceUnavailable:
+                if page == 1:
+                    raise
+                break  # there are fewer pages than that
+            rows += [x for x in data.get("results") or [] if isinstance(x, dict)]
+        wanted = {x["id"] for x in rows if self.serious(x) and (_parse_iso(x.get("created_when")) or since) >= since}
+        few = asyncio.Semaphore(3)
+
+        async def one(cid: int) -> dict[str, Any] | None:
+            async with few:
+                try:
+                    return self.map(await self._ask(f"{cid}/"))
+                except SourceUnavailable:  # one that was taken down does not stop the others
+                    return None
+
+        return [e for e in await asyncio.gather(*(one(c) for c in sorted(wanted))) if e]
+
+    @staticmethod
+    def serious(x: dict[str, Any]) -> bool:
+        from app.catalogue.live_wide import _COURSEWORK, _VENUE
+
+        title = str(x.get("title") or "")
+        text = f"{title} {x.get('description') or ''}"
+        if not x.get("id") or not title or x.get("competition_type") != "competition" or int(x.get("participants_count") or 0) < 10:
+            return False
+        return bool(_VENUE.search(text)) or not (_COURSEWORK.search(title) or re.search(r"\b(homework|assignment|coursework|class project|for the course)\b", text, re.I))
+
+    @staticmethod
+    def map(x: dict[str, Any]) -> dict[str, Any] | None:
+        phases = [p for p in x.get("phases") or [] if isinstance(p, dict)]
+        starts, ends = ([d for p in phases if (d := _parse_iso(p.get(k)))] for k in ("start", "end"))
+        end = max(ends) if ends and len(ends) == len(phases) else None  # a phase without an end stays open for good
+        if not x.get("id") or not x.get("published") or end is None or end < _now():
+            return None
+        url = f"https://www.codabench.org/competitions/{x['id']}/"
+        return {
+            "name": re.sub(r"\s+", " ", str(x["title"])).strip()[:200], "organizer": x.get("owner_display_name") or x.get("created_by") or "Codabench",
+            "organizer_type": "community", "description": re.sub(r"\s+", " ", str(x.get("description") or "")).strip()[:500],
+            "url": url, "registration_url": url, "format": "online", "starts_at": min(starts) if starts else None, "ends_at": end,
+            "submission_deadline": end, "registration_deadline": None,
+            "themes": ["machine learning", *(t["name"].lower() for t in x.get("tags") or [] if isinstance(t, dict) and t.get("name") and t["name"] != "Other")][:10],
+            "prize": str(x.get("reward") or "").strip()[:200] or None, "individuals": True, "free": True,
+            "source": "codabench", "source_id": str(x["id"]), "status": "published",
+            "details": {"registrations": x.get("participants_count")},
         }
 
 

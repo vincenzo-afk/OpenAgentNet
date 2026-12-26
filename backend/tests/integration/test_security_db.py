@@ -84,3 +84,16 @@ async def test_a_share_can_be_loaded_twice(db, tmp_path):  # noqa: F811
             await other.execute(delete(ArenaRecord).where(ArenaRecord.source == slug))
             await other.commit()
         await database.close_connections()
+
+
+async def test_requests_are_counted_together_until_the_time_is_up(db):  # noqa: F811
+    from app.core.rate_limit import _COUNT
+
+    async def ask(key):
+        return tuple((await db.execute(text(_COUNT), {"key": key, "window": 60})).one())
+
+    me = uuid.uuid4().hex
+    assert [await ask(me) for _ in range(3)] == [(1, 60), (2, 60), (3, 60)]
+    assert (await ask(me + "x"))[0] == 1
+    await db.execute(text("UPDATE request_counts SET ends_at = now() - interval '1 second' WHERE key = :k"), {"k": me})
+    assert await ask(me) == (1, 60)

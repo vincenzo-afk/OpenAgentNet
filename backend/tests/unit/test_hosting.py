@@ -131,3 +131,29 @@ def test_a_share_keeps_every_category_and_leaves_out_what_visitors_did(tmp_path,
         json.dump(out | {"arena": {"runs": {}, "records": {}}}, f)
     again = share.read(tmp_path / "s.gz")
     assert len(again["resources"]) == 20 and again["arena"] == {"runs": {}, "records": {}}
+
+
+async def test_copies_of_the_server_count_what_matters_together(monkeypatch):
+    asked = []
+
+    async def together(who, bucket, window):
+        asked.append(who)
+        return 9, 30
+
+    monkeypatch.setattr(rate_limit, "_here", {})
+    monkeypatch.setattr(rate_limit, "_count_together", together)
+    monkeypatch.setattr(rate_limit, "get_settings", lambda: SimpleNamespace(serverless=True))
+    assert await rate_limit._count("a", "b", 5, 60, True) == (9, 30)
+    assert (await rate_limit._count("r", "b", 5, 60, False))[0] == 1 and asked == ["a"]  # plain reading stays here
+    for _ in range(5):
+        last = await rate_limit._count("a", "b", 5, 60, True)
+    assert last[0] == 6 and len(asked) == 5  # over the limit already: nothing to ask
+
+    async def broken(*_):
+        raise OSError("no database")
+
+    monkeypatch.setattr(rate_limit, "_count_together", broken)
+    assert (await rate_limit._count("c", "b", 5, 60, True))[0] == 1
+    monkeypatch.setattr(rate_limit, "get_settings", lambda: SimpleNamespace(serverless=False))
+    monkeypatch.setattr(rate_limit, "_count_together", together)
+    assert (await rate_limit._count("d", "b", 5, 60, True))[0] == 1

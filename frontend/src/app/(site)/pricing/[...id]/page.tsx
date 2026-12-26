@@ -58,7 +58,7 @@ export default async function PriceHistoryPage({ params }: Props) {
                 <td>{day(h.at)}</td>
                 <td>{usd(h.prompt_usd_per_mtok)}</td>
                 <td>{usd(h.completion_usd_per_mtok)}</td>
-                <td>{h.context_length ? h.context_length.toLocaleString() : "—"}</td>
+                <td>{h.context_length ? h.context_length.toLocaleString("en-GB") : "—"}</td>
                 <td>{i === 0 ? "First seen" : !h.available ? "Withdrawn" : !data.history[i - 1].available ? "Listed again" : "Changed"}</td>
               </tr>
             ))}

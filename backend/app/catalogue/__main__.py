@@ -121,8 +121,8 @@ async def run_intel(cmd: str, limit: int) -> dict:
             return await releases.refresh_releases(db, limit=limit)
         if cmd == "hackathons-kaggle":
             return await hackathons.store(db, await hackathons.KaggleCompetitions().fetch())
-        if cmd in ("hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth", "hackathons-hackclub"):
-            src = {"hackathons-devpost": hackathons.DevpostHackathons, "hackathons-unstop": hackathons.UnstopHackathons,
+        if cmd in ("hackathons-codabench", "hackathons-unstop", "hackathons-hackerearth", "hackathons-hackclub"):
+            src = {"hackathons-codabench": hackathons.CodabenchCompetitions, "hackathons-unstop": hackathons.UnstopHackathons,
                    "hackathons-hackerearth": hackathons.HackerEarthHackathons,
                    "hackathons-hackclub": hackathons.HackClubHackathons}[cmd]()
             try:
@@ -141,7 +141,7 @@ async def run_intel(cmd: str, limit: int) -> dict:
 
 
 INTEL_COMMANDS = ("papers", "citations", "scholar", "crossref", "changelogs", "prices", "announcements", "leaderboard",
-                  "exec-check", "releases", "hackathons-kaggle", "hackathons-devpost", "hackathons-unstop", "hackathons-hackerearth",
+                  "exec-check", "releases", "hackathons-kaggle", "hackathons-codabench", "hackathons-unstop", "hackathons-hackerearth",
                   "hackathons-hackclub",
                   "send-digests", "install-check", "seed-prompts", "arena")
 

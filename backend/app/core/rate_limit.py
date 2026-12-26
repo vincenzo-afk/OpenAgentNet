@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
+import logging
 import time
 from collections.abc import Callable
 
@@ -11,7 +13,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.anomaly import is_anomaly_flagged, observe_anomaly
 from app.core.config import get_settings
-from app.core.database import get_redis
+from app.core.database import get_redis, get_session_factory
+
+logger = logging.getLogger(__name__)
 
 # Endpoint -> (limit, window_seconds)
 RATE_LIMIT_MAP: dict[str, tuple[int, int]] = {
@@ -147,6 +151,39 @@ def _count_here(key: str, window: int) -> tuple[int, int]:
     return count + 1, max(1, int(ends - at))
 
 
+# One statement, so that two requests at the same moment are both counted.
+_COUNT = """INSERT INTO request_counts AS c (key, count, ends_at) VALUES (:key, 1, now() + make_interval(secs => :window))
+ON CONFLICT (key) DO UPDATE SET count = CASE WHEN c.ends_at <= now() THEN 1 ELSE c.count + 1 END,
+    ends_at = CASE WHEN c.ends_at <= now() THEN excluded.ends_at ELSE c.ends_at END
+RETURNING count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM ends_at - now())))::int"""
+
+
+async def _count_together(who: str, bucket: str, window: int) -> tuple[int, int]:
+    """One count for all copies of the server, kept in the database. Who asked is stored as a keyed hash only."""
+    from sqlalchemy import text
+
+    secret = get_settings().cron_secret or get_settings().oan_site_secret
+    key = hmac.new(secret.encode(), f"{who}:{bucket}".encode(), hashlib.sha256).hexdigest()
+    async with get_session_factory()() as db:
+        count, left = (await db.execute(text(_COUNT), {"key": key, "window": window})).one()
+        await db.commit()
+    return count, left
+
+
+async def _count(who: str, bucket: str, limit: int, window: int, strict: bool) -> tuple[int, int]:
+    """The count without Redis. Each process counts for itself; where several run side by side, what matters is counted together
+    as well. Plain reading is not: it would cost every page a trip to the database, and guards nothing."""
+    here = _count_here(f"{who}:{bucket}", window)
+    if not strict or here[0] > limit or not get_settings().serverless:
+        return here
+    try:
+        together = await _count_together(who, bucket, window)
+    except Exception:
+        logger.warning("Requests could not be counted together", exc_info=True)
+        return here
+    return max(here, together)
+
+
 def caller_address(request: Request) -> str | None:
     """Where the request comes from. The website's own server may say whom it asks for, if it knows the shared secret."""
     secret, headers = get_settings().oan_site_secret, request.headers
@@ -189,8 +226,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 await redis.expire(key, window)
             retry_after = await redis.ttl(key) if current > limit else 0
         except Exception:
-            # Without Redis each process counts for itself: looser than one shared count, and far better than none.
-            current, retry_after = _count_here(f"{client_id}:{bucket}", window)
+            strict = window > 60 or bucket.startswith("write:")
+            current, retry_after = await _count(client_id, bucket, limit, window, strict)
 
         if current > limit:
             await observe_anomaly(client_id, "flood", threshold=3, window_seconds=window)

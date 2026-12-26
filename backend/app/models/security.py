@@ -91,6 +91,15 @@ class RevokedToken(Base):
     expires_at: Mapped[datetime] = mapped_column(Moment, nullable=False, index=True)
 
 
+class RequestCount(Base):
+    """How often somebody asked for something, for servers that run in several copies without Redis. The key is a hash."""
+
+    __tablename__ = "request_counts"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(Moment, nullable=False, index=True)
+
+
 class AccessGrant(Base):
     """The owner of an agent lets one other agent call it."""
 

@@ -32,15 +32,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <div className="s-quality-tiles">
         <div className="s-quality-tile">
           <span className="s-muted">listings released</span>
-          <strong>{r.released_by_type.reduce((a, b) => a + b.count, 0).toLocaleString()}</strong>
+          <strong>{r.released_by_type.reduce((a, b) => a + b.count, 0).toLocaleString("en-GB")}</strong>
         </div>
         <div className="s-quality-tile">
           <span className="s-muted">published releases</span>
-          <strong>{r.releases.toLocaleString()}</strong>
+          <strong>{r.releases.toLocaleString("en-GB")}</strong>
         </div>
         <div className="s-quality-tile">
           <span className="s-muted">papers submitted</span>
-          <strong>{r.papers.toLocaleString()}</strong>
+          <strong>{r.papers.toLocaleString("en-GB")}</strong>
         </div>
       </div>
 
@@ -103,7 +103,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               <li key={m.slug}>
                 <Link href={`/r/${m.slug}`}>{m.name}</Link>{" "}
                 <span className="s-muted">
-                  +{m.change.toLocaleString()} ({m.change_pct}%) between {day(m.measured_from)} and {day(m.measured_to)}
+                  +{m.change.toLocaleString("en-GB")} ({m.change_pct}%) between {day(m.measured_from)} and {day(m.measured_to)}
                 </span>
               </li>
             ))}

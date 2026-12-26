@@ -34,13 +34,13 @@ export default async function PaperPage({ params }: Props) {
     ["arXiv", p.arxiv_id || "—"],
     ["DOI", p.doi || "—"],
     ["arXiv categories", p.source_categories.join(", ")],
-    ["Citations", p.citation_count !== null ? `${p.citation_count.toLocaleString()} (${p.citation_source}, checked ${day(p.last_checked_at)})` : "Not known yet"],
+    ["Citations", p.citation_count !== null ? `${p.citation_count.toLocaleString("en-GB")} (${p.citation_source}, checked ${day(p.last_checked_at)})` : "Not known yet"],
     ...(p.scholar && !p.scholar.not_found
       ? ([
           [
             "Semantic Scholar",
             <span key="s2">
-              {p.scholar.citations?.toLocaleString() ?? "?"} citations, {p.scholar.influential_citations?.toLocaleString() ?? "?"} marked
+              {p.scholar.citations?.toLocaleString("en-GB") ?? "?"} citations, {p.scholar.influential_citations?.toLocaleString("en-GB") ?? "?"} marked
               influential by Semantic Scholar
               {p.scholar.url && (
                 <>

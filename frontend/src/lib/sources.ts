@@ -159,6 +159,12 @@ const SOURCES: Record<string, string> = {
   "public-datasets": "Awesome Public Datasets",
   drupal: "Drupal",
   jsr: "JSR",
+  "microsoft-learn": "Microsoft Learn",
+  "inspect-evals": "Inspect Evals",
+  "coqui-tts": "Coqui TTS",
+  webllm: "WebLLM",
+  toolhive: "ToolHive",
+  "awesome-selfhosted": "Awesome Self-Hosted",
 };
 
 export const sourceName = (id: string) => SOURCES[id] ?? label(id);

@@ -179,7 +179,7 @@ The API answers with `nosniff`, `X-Frame-Options: DENY`, a policy that forbids r
 
 ### Request limits
 
-Bodies over 1 MB are refused, counted as they arrive rather than trusted from the header. Writes are counted together per rule, so changing the id in the address does not start a new allowance. Reads count per address.
+Bodies over 1 MB are refused, counted as they arrive rather than trusted from the header. Writes are counted together per rule, so changing the id in the address does not start a new allowance. Reads count per address. On a host without Redis that runs several copies of the server, writes and hourly limits are counted together in the database, under a keyed hash of the caller.
 
 ### Automated checks
 

@@ -126,26 +126,33 @@ body:has(.s-root) {
   letter-spacing: -0.02em;
   font-size: 1.05rem;
 }
-.s-logo-mark {
-  position: relative;
-  width: 22px;
-  height: 22px;
+.s-mark {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  overflow: visible;
+  animation: s-spin 24s linear infinite;
 }
-.s-logo:hover .s-logo-mark {
-  animation: s-spin 6s linear infinite;
+.s-mark-glow {
+  animation: s-shine 4s ease-in-out infinite;
 }
-.s-logo-mark i {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--white);
+.s-mark.is-busy {
+  animation-duration: 3.2s;
 }
-.s-logo-mark i:nth-child(1) { left: 7.5px; top: 0; }
-.s-logo-mark i:nth-child(2) { left: 0; bottom: 1px; }
-.s-logo-mark i:nth-child(3) { right: 0; bottom: 1px; }
+.s-mark.is-busy .s-mark-node {
+  animation: s-meet 1.5s ease-in-out infinite;
+}
+.s-mark.is-busy g:nth-of-type(5) .s-mark-node { animation-delay: 0.5s; }
+.s-mark.is-busy g:nth-of-type(6) .s-mark-node { animation-delay: 1s; }
 @keyframes s-spin {
   to { transform: rotate(360deg); }
+}
+@keyframes s-shine {
+  50% { opacity: 0.45; }
+}
+@keyframes s-meet {
+  0%, 60%, 100% { transform: scale(0.8); }
+  25% { transform: scale(1.3); }
 }
 
 .s-nav nav {
@@ -4689,59 +4696,23 @@ body:has(.s-root) {
   transform: translate(-50%, 0);
 }
 
-/* ---------- loading: three dots that find each other ---------- */
+/* ---------- loading: the mark turns and its agents light up ---------- */
 .s-loader {
   display: inline-flex;
   align-items: center;
   gap: 0.9rem;
   color: var(--g5);
 }
-.s-loader svg {
-  width: 2.1rem;
-  height: 1.75rem;
-  overflow: visible;
-}
 .s-loader.is-big {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1.4rem;
-  min-height: 14rem;
+  gap: 1.6rem;
+  min-height: 16rem;
 }
-.s-loader.is-big svg {
-  width: 4.8rem;
-  height: 4rem;
-}
-.s-loader circle {
-  fill: var(--white);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: s-meet 2.4s var(--ease) infinite;
-}
-.s-loader path {
-  fill: none;
-  stroke: var(--white);
-  stroke-width: 1.5;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: s-join 2.4s ease-in-out infinite;
-}
-.s-loader circle:nth-of-type(2),
-.s-loader path:nth-of-type(2) {
-  animation-delay: 0.25s;
-}
-.s-loader circle:nth-of-type(3),
-.s-loader path:nth-of-type(3) {
-  animation-delay: 0.5s;
-}
-@keyframes s-meet {
-  0%, 100% { transform: scale(0.45); }
-  25%, 65% { transform: scale(1); }
-}
-@keyframes s-join {
-  0%, 12% { stroke-dashoffset: 1; }
-  40%, 62% { stroke-dashoffset: 0; }
-  90%, 100% { stroke-dashoffset: -1; }
+.s-loader.is-big .s-mark {
+  width: 7.5rem;
+  height: 7.5rem;
 }
 .s-moving {
   position: fixed;
@@ -4820,11 +4791,9 @@ body:has(.s-root) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .s-loader path {
-    stroke-dashoffset: 0;
-    animation: none;
-  }
-  .s-loader circle,
+  .s-mark,
+  .s-mark.is-busy .s-mark-node,
+  .s-mark-glow,
   .s-ghost {
     animation: none;
   }
