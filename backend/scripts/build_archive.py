@@ -116,6 +116,10 @@ OTHER_FIELDS = "(?i)quantum|solar|photovolt|cryptograph|wireless|chaos"  # OpenA
 ACL = "hf://datasets/KRLabsOrg/acl-anthology-md/metadata/*.parquet"
 INTELLORO = "https://huggingface.co/datasets/sultan57/ai-tools-and-agents/resolve/main/intelloro-data.jsonl"
 FASTGPU = "hf://datasets/fastgpu/cloud-gpu-prices/gpu-prices-current.csv"
+PYPI = "hf://datasets/semvec/pypi-packages/packages_data/*.parquet"
+REVIEWED = "hf://datasets/creativityschapiro/openreview_raw/data/*.parquet"
+SKILLS_SH = "https://huggingface.co/datasets/tickleliu/all-skills-from-skills-sh/resolve/main/skills.sh.jsonl"
+TANOD = "https://huggingface.co/datasets/tanod/mcp-registry-servers/resolve/main/mcp-registry-servers.csv"
 ABOUT_AI = r"(^| )(cs\.(AI|CL|CV|LG|MA|NE|RO)|stat\.ML)( |$)"
 PRODUCTS = {"agents", "browsers", "coding-agents", "compute", "evaluation", "low-code", "memory", "observability", "orchestration", "providers", "rag", "security",
             "tooling", "ui", "vector-databases", "voice", "workflows"}
@@ -269,6 +273,12 @@ def skills(known: Known) -> Iterator[tuple[float, Out]]:
         folder = str(url).partition("/tree/")[2].partition("/")[2]
         if found := take("skills-2m", where, folder, name, about):
             yield found
+    log("after the two million", len(known.skills))
+    for ref, name, about in rows(f"SELECT name, skill_name, left(description, 400) FROM read_json('{whole(SKILLS_SH)}', format='newline_delimited', maximum_object_size=50000000, "
+                                 "columns={name: 'VARCHAR', skill_name: 'VARCHAR', description: 'VARCHAR'})"):
+        if str(ref).count("/") == 2 and (found := take("skills-sh", ref.rpartition("/")[0], ref.rpartition("/")[2], name, about)):
+            rank, (kind, source, n, label, _, owner, text, _) = found
+            yield rank, (kind, source, n, label, ref, owner, text, (None, f"https://github.com/{ref.rpartition('/')[0]}", None, "free"))
 
 
 def servers(known: Known) -> Iterator[tuple[float, Out]]:
@@ -318,12 +328,25 @@ def hub(known: Known) -> Iterator[tuple[float, Out]]:
         yield downloads or 0, ("datasets", "huggingface-datasets", downloads or 0, short, ref, org, text if len(text) > 25 else f"Dataset published by {org} on Hugging Face.", (tidy(marks.get("license"), 40),))
 
 
+def _get(url: str) -> bytes:
+    """Fetch a small file. A server that is busy for a moment is asked again; a missing file is an error at once."""
+    import urllib.request
+    from urllib.error import HTTPError
+
+    for turn in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InterAgentProtocol-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
+                return answer.read()
+        except OSError as exc:  # HTTPError is one too
+            if turn == 4 or (isinstance(exc, HTTPError) and exc.code < 500 and exc.code != 429):
+                raise
+            time.sleep(10 * (turn + 1))
+    raise AssertionError
+
+
 def _lines(url: str) -> list[dict]:
     """A file of JSON lines of one of the smaller collections, or one document with a list of tools."""
-    import urllib.request
-
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "InterAgentProtocol-catalogue"}), timeout=120) as answer:  # noqa: S310 - fixed https addresses
-        data = answer.read()
+    data = _get(url)
     text = (gzip.decompress(data) if url.endswith(".gz") else data).decode("utf-8")
     return next(v for v in json.loads(text).values() if isinstance(v, list)) if url.endswith(".json") else [json.loads(line) for line in text.split("\n") if line.strip()]
 
@@ -474,6 +497,42 @@ def intelloro(known: Known) -> Iterator[tuple[float, Out]]:
                   tidy(r.get("companyName"), 60) or host, text, (site, None, None, price.get(str(r.get("pricing_type")))))
 
 
+def packages(known: Known) -> Iterator[tuple[float, Out]]:
+    """AI packages for Python that people download. Most of the half million have nothing to do with AI."""
+    copied = Copies()
+    for name, about, words, links, home, licence, weekly in rows(
+            f"SELECT name, left(summary, 400), left(keywords, 300), project_urls, home_page, coalesce(license_expression, left(license, 60)), recent_7d_downloads FROM '{PYPI}' "
+            "WHERE length(summary) >= 20 AND recent_7d_downloads >= 20 ORDER BY recent_7d_downloads DESC, name"):
+        kind = shelving.shelf(name, about, [w.strip().lower().replace(" ", "-") for w in re.split(r"[,;]", words or "")])
+        places = [str(link).partition(",")[2].strip() for link in links or []] + [str(home or "")]
+        repo = next((r for place in places if (r := repository(place)) and not r.lower().startswith("sponsors/")), "")
+        if not kind or f"pypi|{name}".lower() in known.ids or ecosystem.generated(repo.partition("/")[0], weekly) or copied(about):
+            continue
+        link = f"https://github.com/{repo}" if repo else None
+        if known.mark(kind, ecosystem.SOURCE, f"pypi/{name}", name, link):
+            yield weekly / 1000, (kind, "pypi-packages", weekly, tidy(name, 90), name, repo.partition("/")[0], tidy(about), (None, link, tidy(licence, 40) or None, "free"))
+
+
+def reviewed(known: Known) -> Iterator[tuple[float, Out]]:
+    """Papers discussed in the open before a conference, with their reviews."""
+    for ref, name, about, authors, venue, year in rows(
+            f"SELECT forum_id, any_value(forum_title), left(any_value(forum_abstract), 500), any_value(forum_authors), any_value(venue), TRY_CAST(any_value(year) AS INTEGER) FROM '{REVIEWED}' GROUP BY forum_id ORDER BY forum_id"):
+        name, text = tidy(_plain(name), 200), tidy(_plain(about), 200)
+        if len(name) > 12 and len(text) > 40 and year and re.fullmatch(r"[\w-]+", ref) and _title(name) not in known.titles:
+            known.titles.add(_title(name))
+            yield (year - 2000) * 12, ("research", "openreview", 0, name, ref, tidy(", ".join(authors or []), 60) or None, text, (None, None, None, "free"))
+
+
+def tanod(known: Known) -> Iterator[tuple[float, Out]]:
+    """Servers of the official MCP Registry that no other part of the build has."""
+    for name, title, about, repo in rows(f"SELECT name, title, left(description, 400), repository_url FROM read_csv('{TANOD}', header=true, all_varchar=true) WHERE status = 'active' AND length(description) >= 20 ORDER BY name"):
+        maker, _, short = name.rpartition("/")
+        repo = repository(repo)
+        link = f"https://github.com/{repo}" if repo else None
+        if f"mcp-registry|{name}".lower() not in known.ids and repo.lower() not in known.repos["mcp-servers"] and known.mark("mcp-servers", "mcp-registry", name, title or short, link):
+            yield 0, ("mcp-servers", "tanod", 0, tidy(title or short, 90), name, repo.partition("/")[0] or maker, tidy(about), (None, link, None, None))
+
+
 def _title(text: str) -> int:
     return hash(re.sub(r"\W+", "", text.lower()))
 
@@ -570,10 +629,7 @@ def entries(page: str) -> Iterator[tuple[str, str]]:
 
 
 def _page(url: str) -> str:
-    import urllib.request
-
-    with urllib.request.urlopen(url, timeout=60) as answer:  # noqa: S310 - fixed https addresses
-        return answer.read().decode("utf-8", "replace")
+    return _get(url).decode("utf-8", "replace")
 
 
 def lists(known: Known) -> Iterator[tuple[float, Out]]:
@@ -749,7 +805,7 @@ def lately(file: Path, known: Known) -> tuple[list[tuple[float, Out]], str]:
 
 def remember(known: Known, row: Out) -> None:
     kind, source, _, name, ref, _, _, more = row
-    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else repository(more[1]) if source in ("hostedmcp", "pluginindex") else ""
+    repo = "/".join(ref.split("/")[:2]) if source in ("gitskills", "skills-2m", "skills-sh") else more[0] if source == "mcptoplist" else (more[0] or ref.partition("#")[0]) if source == "plugins-atlas" else repository(more[1]) if source in ("hostedmcp", "pluginindex") else ""
     known.mark(kind, "mcp-registry" if source == "mcptoplist" else source, ref, name, f"https://github.com/{repo}" if repo else None)
 
 
@@ -765,11 +821,11 @@ def main(export: Path, target: Path) -> None:
         if row[1] != archive.OWN:
             found[row[0]].append((rank, row))
     log("found lately", len(late), folded)
-    for part in (hosted, plugin_index, servers, answering, hub, plugins, lists, projects, github, newer, pi, directories, companies, intelloro, buzz, offers, more_offers, papers, articles, skills):
+    for part in (hosted, plugin_index, servers, answering, hub, plugins, lists, projects, github, newer, packages, tanod, pi, directories, companies, intelloro, buzz, offers, more_offers, papers, articles, reviewed, skills):
         n = 0
         for rank, row in part(known):
             found[row[0]].append((rank, row))
-            if part not in (lists, projects, github, newer, answering):
+            if part not in (lists, projects, github, newer, packages, tanod, answering):
                 remember(known, row)
             n += 1
         log(part.__name__, n)

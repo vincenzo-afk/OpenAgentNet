@@ -135,3 +135,18 @@ def test_papers_and_offers_link_to_where_they_live(tmp_path, monkeypatch):
     assert pi["source_url"] == "https://pi.dev/packages/@ann/pi-notes" and pi["attributes"] == {}  # downloads are no stars
     assert len(list(archive.entries(archive.page("research", "", 0, 5)[1]))) == 2
     archive.reset()
+
+
+def test_newer_collections_link_to_the_page_of_each_entry():
+    from app.catalogue.archive import SEP, SOURCES, _record, pack
+
+    def made(kind, source, ref, *more, count=0):
+        return _record((0, 1, SOURCES.index(source), count, pack("A name", ref, "maker", "What it does", *more)), kind)
+
+    assert SEP and SOURCES.index("fastgpu") == 27  # files hold the place in the list, so nothing may move
+    package = made("sdks", "pypi-packages", "openai", None, "https://github.com/openai/openai-python", "Apache-2.0", "free", count=9)
+    assert package["source_url"] == "https://pypi.org/project/openai/"
+    assert package["popularity"] == 9 and not package["attributes"]  # downloads are not stars
+    assert made("research", "openreview", "x-1", None, None, None, "free")["website_url"] == "https://openreview.net/forum?id=x-1"
+    assert made("skills", "skills-sh", "a/b/c", None, "https://github.com/a/b", None, "free")["source_url"] == "https://skills.sh/a/b/c"
+    assert made("mcp-servers", "tanod", "io.a/b")["website_url"].endswith("?q=io.a/b")
