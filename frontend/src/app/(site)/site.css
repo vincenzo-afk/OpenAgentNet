@@ -4837,6 +4837,14 @@ body:has(.s-root) {
 .s-feed-item.s-bones b:nth-child(2) { width: 62%; height: 1rem; }
 .s-feed-item.s-bones b:nth-child(4) { width: 80%; }
 
+/* Whoever scrolls faster than results arrive ends up here or at the footer. The browser would hold on to
+   these and push the new entries out of sight above; let it stay where it is, so they appear in view. */
+.s-bones,
+.s-endless-foot,
+.s-footer {
+  overflow-anchor: none;
+}
+
 /* ---------- scrolling ----------
    The header steps aside while reading on and returns on the way back. The line
    under it shows how far down the page is, except where a list has no end. */
