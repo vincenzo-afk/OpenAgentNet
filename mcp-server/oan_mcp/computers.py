@@ -12,6 +12,7 @@ permissions it has when nobody is there to answer it.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import re
@@ -80,11 +81,17 @@ class _Back(BaseHTTPRequestHandler):
         """The pass is in the address, so nothing is written down."""
 
 
+def code_of(public_key: str) -> str:
+    """Six signs of this computer's key. The page shows the same ones, so you see that it is about this computer."""
+    code = hashlib.sha256(public_key.encode()).hexdigest()[:6].upper()
+    return f"{code[:3]} {code[3:]}"
+
+
 def ask_in_browser(site: str, public_key: str, computer: str, *, wait: float = 900, show: Callable[[str], Any] = webbrowser.open, say: Callable[[str], None] = print) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Back)
     server.state, server.given, server.computer, server.timeout = secrets.token_urlsafe(24), None, computer, 1  # type: ignore[attr-defined]
     address = f"{site}/pair#" + urlencode({"port": server.server_port, "state": server.state, "key": public_key, "name": computer})  # type: ignore[attr-defined]
-    say(f"\nClick Connect on the page that opens in your browser.\nIf none opens, open this on this computer:\n\n  {address}\n")
+    say(f"\nClick Connect on the page that opens in your browser. It shows this code: {code_of(public_key)}\nIf none opens, open this on this computer:\n\n  {address}\n")
     try:
         show(address)
     except Exception:  # noqa: BLE001 - the address is on the screen as well

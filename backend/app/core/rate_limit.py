@@ -53,11 +53,11 @@ WRITE_LIMIT_MAP: dict[str, tuple[int, int]] = {
     "/v1/security/check": (30, 60),
     "/v1/security/tools": (300, 60),  # asked before every tool a worker runs
     "/v1/security": (120, 60),
-    "/v1/computers": (30, 3600),  # saying yes to a computer
-    "/v1/friends": (60, 3600),  # asking, saying yes and ending it
+    "/v1/computers": (120, 3600),  # saying yes to a computer. A whole class may do it from one address
+    "/v1/friends": (300, 3600),  # asking, saying yes and ending it
     "/v1/profiles/messages": (120, 60),  # 120/min: messages, receipts and retries. Nothing is stored
     "/v1/profiles/": (60, 3600),  # 60/hour: edits, entries and reports
-    "/v1/profiles": (5, 3600),  # 5/hour per IP: new profiles
+    "/v1/profiles": (60, 3600),  # 60/hour per IP: new profiles. Clerk's sign-in already allows only one for each person
 }
 
 
@@ -261,6 +261,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             payload = decode_token(token)
             if payload:
                 return payload.get("agent_id", payload.get("sub", ""))
+            if request.url.path == "/v1/agents/register":  # people who join a computer count for themselves, not for their network
+                from app.api.v1.computers import said_yes
+
+                if person := said_yes(token):
+                    return f"person:{person['sub']}"
         # Fall back to IP
         return caller_address(request)
 

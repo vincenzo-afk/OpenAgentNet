@@ -167,7 +167,7 @@ async def test_a_hidden_profile_is_gone_everywhere_but_keeps_its_name(site):
 
 def test_new_profiles_and_edits_are_limited_apart_from_reading():
     limit = RateLimitMiddleware(app=None)._get_rate_limit
-    assert limit("/v1/profiles", "POST") == (5, 3600)
+    assert limit("/v1/profiles", "POST") == (60, 3600)
     assert limit("/v1/profiles/me/entries", "POST") == limit("/v1/profiles/ada/report", "POST") == (60, 3600)
     assert limit("/v1/profiles", "GET") == limit("/v1/profiles/ada") == (240, 60)
 

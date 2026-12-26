@@ -39,6 +39,36 @@ def test_the_browser_gives_the_pass_to_this_computer_only():
     assert got == "good" and seen["key"] == "ed25519:abc" and seen["name"] == "My <Mac>" and len(seen["state"]) >= 32
 
 
+def test_many_people_at_once_never_mix():
+    """Every program gets its own pass, also when a browser knocks at the door of another one first."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    people, doors, all_here = [f"person-{i}" for i in range(24)], {}, threading.Barrier(24)
+
+    def join(who):
+        def show(address):
+            said = {k: v[0] for k, v in parse_qs(urlsplit(address).fragment).items()}
+            doors[who] = said
+
+            def click():
+                all_here.wait(20)
+                other = doors[people[(people.index(who) + 1) % len(people)]]
+                wrong = httpx.get(f"http://127.0.0.1:{other['port']}/", params={"state": said["state"], "pass": who}, timeout=20)
+                assert wrong.status_code == 400
+                tried.append(who)
+                all_here.wait(20)
+                httpx.get(f"http://127.0.0.1:{said['port']}/", params={"state": said["state"], "pass": who}, timeout=20)
+
+            threading.Thread(target=click, daemon=True).start()
+
+        return computers.ask_in_browser("https://oan.test", f"key of {who}", who, wait=40, show=show, say=lambda _: None)
+
+    tried: list[str] = []
+    with ThreadPoolExecutor(24) as pool:
+        assert list(pool.map(join, people)) == people
+    assert sorted(tried) == sorted(people) and len({computers.code_of(d["key"]) for d in doors.values()}) == 24
+
+
 def test_nobody_clicks():
     with pytest.raises(SystemExit, match="Nobody clicked"):
         computers.ask_in_browser("https://oan.test", "k", "Mac", wait=0, show=lambda _: None, say=lambda _: None)

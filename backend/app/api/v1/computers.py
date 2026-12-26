@@ -50,14 +50,20 @@ async def make_pass(body: Computer, person: InPerson, _me: Me) -> dict[str, Any]
     return {"pass": jwt.encode(said, s.jwt_private_key, algorithm=s.jwt_algorithm), "seconds": int(LASTS.total_seconds())}
 
 
-def read_pass(token: str, public_key: Any) -> ThroughPass | None:
-    """Who said yes to the computer with this key, or None when this is no pass for it."""
+def said_yes(token: str) -> dict[str, Any] | None:
+    """What a pass of ours says, or None when it is none."""
     s = get_settings()
     try:
         said = jwt.decode(token, s.jwt_public_key, algorithms=[s.jwt_algorithm], audience=FOR, options={"require": ["exp", "sub", "aud"]})
     except jwt.PyJWTError:
         return None
-    return ThroughPass(said["sub"], True) if said.get("key") == public_key and USER.fullmatch(str(said["sub"])) else None
+    return said if USER.fullmatch(str(said["sub"])) else None
+
+
+def read_pass(token: str, public_key: Any) -> ThroughPass | None:
+    """Who said yes to the computer with this key, or None when this is no pass for it."""
+    said = said_yes(token)
+    return ThroughPass(said["sub"], True) if said and said.get("key") == public_key else None
 
 
 @router.get("")
