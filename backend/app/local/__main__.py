@@ -7,6 +7,8 @@ import logging
 
 import uvicorn
 
+from app.catalogue import archive
+
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="python -m app.local", description=__doc__)
@@ -14,6 +16,7 @@ def main() -> None:
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    archive.serve()  # look for newer listings while running
     uvicorn.run("app.local.api:app", host="localhost", port=args.port, log_level="warning")
 
 

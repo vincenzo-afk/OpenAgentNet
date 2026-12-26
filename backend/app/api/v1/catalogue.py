@@ -87,10 +87,12 @@ SHARED = [Depends(_shared)]
 
 @router.get("/categories", dependencies=SHARED)
 async def list_categories(db: DB) -> dict[str, Any]:
+    archive.keep_fresh()
     counts, more = await service.category_overview(db), archive.counts()
     return {
         "categories": [{**c.to_dict(), "count": counts.get(c.slug, 0) + more.get(c.slug, 0)} for c in CATEGORIES],
         "total_resources": await _total(db) + sum(more.values()),
+        "news": archive.news(),
     }
 
 

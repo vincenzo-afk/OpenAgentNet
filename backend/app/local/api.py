@@ -264,9 +264,10 @@ async def status() -> dict[str, Any]:
 @app.get("/v1/catalogue/categories")
 @_brief
 async def categories() -> dict[str, Any]:
+    archive.keep_fresh()
     n, more = _counts(), archive.counts()
     return {"categories": [{**c.to_dict(), "count": n[c.slug] + more.get(c.slug, 0)} for c in CATEGORIES],
-            "total_resources": len(store.resources) + sum(more.values())}
+            "total_resources": len(store.resources) + sum(more.values()), "news": archive.news()}
 
 
 @app.get("/v1/catalogue/categories/{slug}")
